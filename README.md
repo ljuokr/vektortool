@@ -10,9 +10,12 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 24 November 2026 release uses the tested `VT-20261109-local-r53` build
+The 2 December 2026 release uses the tested `VT-20261201-local-r54` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `161544b331613db6a28b3db886a28d87ee090cfc752cad1191a2452a4b0793f8`).
+to the tested file; SHA-256 `8af1a67168c8577f92d709f408f6ae13d81abc18faff37306cc1c007057f7515`).
+r54 closes three ways for dropped text and embroidery files to insert active content,
+revises the translations in all 31 languages, keeps embroidery caches out of the undo
+history and autosave, and raises the laser point limit for engraving areas.
 r53 makes embroidery reproducible on every device (work-based limits, software letter raster),
 cuts the fill bucket exactly at line centres and adds smaller usability fixes.
 r52 plans satin lettering word by word (jumps 310 → 257, trims 218 → 182 on 30 words),

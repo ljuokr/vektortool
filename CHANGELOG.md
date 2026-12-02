@@ -1,5 +1,31 @@
 # Changelog
 
+## 2 December 2026 — r54
+
+Release build `VT-20261201-local-r54`, byte-identical to the tested local file
+(SHA-256 `8af1a67168c8577f92d709f408f6ae13d81abc18faff37306cc1c007057f7515`).
+Security fixes for dropped content and embroidery files, translations, a memory fix for several photos, laser export and smaller fixes. Embroidery is unchanged: the stitch cache version stays at 275, so designs are not recalculated.
+
+- Security: dropping text or a link onto the window, or loading a prepared embroidery file in the embroidery preview, could insert active content into the page. A dropped image link is now only accepted if its bytes are a raster image (PNG, JPEG, GIF, WebP, BMP or AVIF); the image type is taken from the bytes, never from the link or the file name. The tracer builds its preview image as an element instead of from text. Header fields of an embroidery file are shown as plain text, and the label is cut to the 16 characters of the DST format. These issues existed since r52 or earlier. Path text in the side panel now shows characters such as «&» exactly as stored.
+- Translations: 3,382 entries changed and 3,055 added across the 31 interface languages, and 100 previously missing texts are translated, including the guide page. Portuguese is now Brazilian Portuguese and English is American English throughout. All translations are stored in one table, so the file is smaller than r53 (10.13 instead of 10.49 MB). Four texts that no longer fitted keep their r53 wording (Russian, Dutch, Hungarian, Hebrew). The translations have not been reviewed by native speakers.
+- Memory with several photos: embroidery calculation caches are no longer stored in undo steps, autosave and project files. In Chrome, a run with several traced and stitched photos crashed 2 of 2 times in r53 and ran through with this change. Undo or redo with the embroidery window open now recalculates and can take noticeably longer (largest test photo 1.6 s → 7.5 s); the embroidery file after undo is the same as before.
+- Undo history: with very large drawings, older steps are now dropped from 20 steps upwards once the history exceeds 200 million characters, with the existing message.
+- Laser export: an engraving area may now have up to 8,192 points per contour instead of 2,048 (up to 16,384 points per shape as soon as one contour exceeds 2,048), and a self-intersecting area loses loops of up to 0.5 mm instead of being skipped. Everything r53 exported is exported unchanged. The boolean operations use the same check.
+- Image tracer: when the laser export would skip a traced shape, the message says so and why.
+- Pointed ellipse: a newly drawn upright pointed ellipse has its points at top and bottom and keeps its full height. The panel shows it as a landscape shape rotated by 90°. Existing drawings are unchanged.
+- Mirroring: deleting a selected mirror or repeat copy still deletes the whole set, and now says so with the undo shortcut (Ctrl/⌘+Z). Deleting the original gives no message.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (74 test runs, 1 December 2026).
+Traced motifs (T08) and the shape matrix (T21) give the same embroidery files as r53 in all compared browsers, and
+the largest photo motif finishes in all three browsers. Known deviations are unchanged from r53: one SVG text layout
+case per browser (T03) and the travel length of one small tatami text in Firefox (T23). Ten designs give
+byte-identical DST and PES files when calculated twice and with a four times throttled CPU, and the same DST files
+as r53. The security fixes were checked with harmless test files in all three browsers: the prepared drops and the
+prepared embroidery file no longer run anything, while dropping and opening PNG, JPEG and SVG files, dropped image
+links, embroidery previews of normal DST and PES files and pasting SVG work as in r53. A run with several traced and
+stitched photos completed in Chrome and WebKit, and two tabs with r54 and r53 at once lost no shape (a conflict keeps the other version as a draft). Embroidery
+has not yet been checked on a physical machine, and the translations have not been reviewed by native speakers.
+
 ## 24 November 2026 — r53
 
 Release build `VT-20261109-local-r53`, byte-identical to the tested local file
