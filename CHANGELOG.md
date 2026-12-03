@@ -1,5 +1,15 @@
 # Changelog
 
+## 3 December 2026 — r54.1
+
+Release build `VT-20261203-local-r54.1`, byte-identical to the tested local file
+(SHA-256 `3692aefddfd3211746c28aa280558b9124e5d8443360cf8fe4322a7daa96dd09`).
+Restores the visit counter of the web version. Everything else, including embroidery, is unchanged from r54.
+
+- Visit counter: since 6 September 2026 the published file was a local copy without the GoatCounter script, so visits to the web version were no longer counted although the privacy note said they were. The counter is back and only runs on https://vektortool.app. Local copies and copies on other servers do not load the counting script and do not request the visit total.
+
+Verification: the counter was checked in Chrome, WebKit and Firefox with intercepted requests (3 December 2026). On the web address one count request is sent and the visit total is read. A copy on another host and a local file send nothing. Apart from the counter block and the build identifier the file is identical to r54 (17 changed lines), so no full regression was run.
+
 ## 2 December 2026 — r54
 
 Release build `VT-20261201-local-r54`, byte-identical to the tested local file

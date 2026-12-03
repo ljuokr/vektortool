@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261201-local-r54 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261203-local-r54.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -58946,15 +58946,21 @@ _boxBtnEl.addEventListener('click', function() {
 })();
 </script>
 <!-- Aufruf-Statistik: cookielos, nur Web-Version. Offline-Kopien senden nichts. -->
-<!-- Analytics in lokaler Kopie deaktiviert. -->
 <script>
 (function(){
+  /* [r54.1-zaehler-1] Gezählt wird nur auf der Web-Adresse. Lokale Kopien und Kopien auf
+     fremden Servern laden das Zählskript nicht und fragen keine Aufrufzahl ab. */
   var line = document.getElementById('hitCountLine');
   var el = document.getElementById('hitCount');
+  var web = location.protocol === 'https:' && location.hostname === 'vektortool.app';
+  if (!web) { if (line) line.style.display='none'; return; }
+  var gc = document.createElement('script');
+  gc.async = true;
+  gc.src = 'https://gc.zgo.at/count.js';
+  gc.setAttribute('data-goatcounter', 'https://lujokr.goatcounter.com/count');
+  document.head.appendChild(gc);
   if (!el) return;
-  // Lokale/Offline-Kopie: keine Statistik anzeigen
-  if (location.protocol === 'file:') { if (line) line.style.display='none'; return; }
-  Promise.reject(new Error('Lokale Kopie: kein Besucherzähler'))
+  fetch('https://lujokr.goatcounter.com/counter/TOTAL.json')
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(d){
       var v = d && (d.count_unique != null && d.count_unique !== '' ? d.count_unique : d.count);
@@ -62546,6 +62552,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-03', t:'VT-20261203-local-r54.1', c:null},
     {d:'2026-12-01', t:'VT-20261201-local-r54', c:null},
     {d:'2026-11-09', t:'VT-20261109-local-r53', c:null},
     {d:'2026-11-09', t:'VT-20261109-local-r52', c:null},
