@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261207-local-r54.2 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261207-local-r56 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -5376,7 +5376,7 @@ function canonicalShapeCopy(shape) {
   var _src = normalizeShapeSchema(shape);
   if (_src && typeof _src === 'object') { /* [r54-absturz] Stick-Caches nicht mitklonen und nicht speichern */
     _src = Object.assign({}, _src); delete _src._stitchFillGeomCache; delete _src._stitchCleanD; delete _src._stitchCleanKey;
-    if (_src.stitch && typeof _src.stitch === 'object') { _src.stitch = Object.assign({}, _src.stitch); _src.stitch.needlePoints = []; _src.stitch._needleCacheKey = ''; delete _src.stitch._materialGuardInfo; }
+    if (_src.stitch && typeof _src.stitch === 'object') { _src.stitch = Object.assign({}, _src.stitch); _src.stitch.needlePoints = []; _src.stitch._needleCacheKey = ''; delete _src.stitch._materialGuardInfo; _src.stitch._angleCcw = true; /* [r55-fuellwinkel-1] Winkel im neuen Drehsinn gespeichert */ _src.stitch._satinZz = true; /* [r56-satin-6] Satin-Abstand Spitze zu Spitze */ }
   }
   var clone = _vtDeepClone(_src);
   _vtNormalizePaintFields(clone);
@@ -23543,6 +23543,27 @@ function _vtValidateProjectImport(data) {
   /* Normalize/migrate the candidate only; a bad later canvas cannot partially
      replace an earlier one. Assignment happens in the existing commit below. */
   (data.canvases || [data]).forEach(function(c) { c.shapes = normalizeShapesList(c.shapes || []); c.shapes.forEach(migrateEllipseVariant); });
+  /* [r55-fuellwinkel-2] Füllwinkel zählt ab r55 gegen den Uhrzeigersinn wie Ink/Stitch. Stichobjekte ohne
+     Kennzeichen _angleCcw stammen aus r54 oder älter: Winkel einmal negieren, dann sticken sie wie vorher.
+     Das Kennzeichen verhindert doppeltes Umrechnen, auch in Verlaufsschritten aus der Datei. */
+  function _r55AngleCcw(s) { var st = s && s.stitch; if (!st || typeof st !== 'object' || st._angleCcw) return false;
+    if (st.params && isFinite(st.params.angle) && Number(st.params.angle) !== 0) st.params.angle = 0 - Number(st.params.angle);
+    st._angleCcw = true; return true; }
+  /* [r56-satin-6] Satin-Abstand zaehlt ab r56 von Spitze zu Spitze derselben Kante (Ink/Stitch). Stichobjekte ohne Kennzeichen
+     _satinZz stammen aus r55 oder aelter: Satin-Abstand (satinPitch, bei Satin ohne eigenen Wert die Stichlaenge) und Umriss-Dichte
+     (rimDensity) einmal verdoppeln, dann sticken sie gleich dicht wie vorher. Zwei-Schienen-Saeulen rechnen unveraendert. */
+  function _r56SatinZz(s) { var st = s && s.stitch; if (!st || typeof st !== 'object' || st._satinZz) return false;
+    var p = st.params;
+    if (p && typeof p === 'object') {
+      if (Number(p.satinPitch) > 0) p.satinPitch = 2 * Number(p.satinPitch);
+      else if ((st.type === 'satin' || st.type === 'satincol') && !(s.satinRail2 && s.satinRail2.length >= 2)) p.satinPitch = 2 * (Number(p.stitchLength) > 0 ? Number(p.stitchLength) : 0.4);
+      if (Number(p.rimDensity) > 0) p.rimDensity = 2 * Number(p.rimDensity);
+    }
+    st._satinZz = true; return true; }
+  (data.canvases || [data]).forEach(function(c) { c.shapes.forEach(function(s) { _r55AngleCcw(s); _r56SatinZz(s); });
+    ['undoStack', 'redoStack'].forEach(function(k) { if (Array.isArray(c[k])) c[k] = c[k].map(function(snap) {
+      var list = JSON.parse(snap), changed = false; list.forEach(function(s) { if (_r55AngleCcw(s)) changed = true; if (_r56SatinZz(s)) changed = true; });
+      return changed ? JSON.stringify(list) : snap; }); }); });
   return data;
 }
 function _vtImportProjectText(projectText) {
@@ -37387,7 +37408,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 275; /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 279; /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -38135,6 +38156,7 @@ function _stitchCacheKey(shape, st) {
       isFinite(params.underlayAngle) ? params.underlayAngle : 90,
       params.underlaySpacing || 3,
       params.underlayStitchLength || 2.5,
+      (params.underlaySpacingOwn === true ? 1 : 0) + '' + (params.underlayStitchLengthOwn === true ? 1 : 0), /* [r55-regler] */
       params.outline === true ? 1 : 0,
       params.outlineScope === 'all' ? 'all' : 'outer',
       !!_stitchOutlineColorFor(shape),
@@ -38593,8 +38615,14 @@ function _stitchMiterBandPoints(shape, pitchMM) {
     cumI[ic] = cumI[ic - 1] + Math.hypot(I[ic].x - I[ic - 1].x, I[ic].y - I[ic - 1].y);
   }
   var lenO = cumO[n - 1], lenI = cumI[n - 1];
+  /* [qualitaet-paarung] Gemeinsame Bogenlaenge beider Kanten je Stuetzpunkt: Sprosse k liegt auf beiden Kanten im selben
+     Abschnitt P[j]..P[j+1] und an derselben Stelle darin. Vorher eigener Anteil je Kante: in Spiralen/Wellen wanderte die
+     Innenkante gegen die Aussenkante (schraege Stiche, Stau an der Innenkante). */
+  var _qpOn = true, cumM = new Array(n);
+  for (var iq = 0; iq < n; iq++) cumM[iq] = (cumO[iq] + cumI[iq]) / 2;
   if (closed) { lenO += Math.hypot(O[0].x - O[n - 1].x, O[0].y - O[n - 1].y); lenI += Math.hypot(I[0].x - I[n - 1].x, I[0].y - I[n - 1].y); }
   var _railAt = function (rail, cum, total, frac) {
+    if (_qpOn) { cum = cumM; total = (lenO + lenI) / 2; }
     var s = Math.max(0, Math.min(1, frac)) * total, k = 0;
     while (k < n - 1 && cum[k + 1] < s) k++;
     if (k >= n - 1) {
@@ -38628,11 +38656,19 @@ function _stitchMiterBandPoints(shape, pitchMM) {
   if (Math.hypot(lr.o.x - endO.x, lr.o.y - endO.y) > 0.1 * _mmpx || Math.hypot(lr.i.x - endI.x, lr.i.y - endI.y) > 0.1 * _mmpx) rungs.push({ o: endO, i: endI });
   var pts = [];
   var shortDist = 0.25 * _mmpx, insetD = [0.15, 0.30, 0.45], lfO = null, lfI = null, ixO = 0, ixI = 0;
+  /* [r56-satin-1] Zickzack wie Ink/Stitch 3.3 (runs/r56/satin/regeln.md): jede Sprosse O->I, danach schraeg zur naechsten O.
+     Der Abstand gilt von Spitze zu Spitze derselben Kante: zwei Querstiche je Abstand (bisher Leiter O-I, I-I, I-O mit einem
+     Querstich und einem Kantenstich je Abstand, also halbe Dichte bei gleicher Zahl). Kurzstich wie gemessen: liegt ein Einstich
+     naeher als 0,25 mm am vorigen Einstich derselben Kante, rueckt er um 15 % der Sprosse nach innen. Die Grenze hat dieselbe
+     Toleranz von 5 % wie die Taktung der Sprossen oben (bei genau 0,25 mm also jeder zweite). */
+  var _r56Kurz = shortDist * 1.05;
+  var _r56pO = null, _r56pI = null;
   for (var r = 0; r < rungs.length; r++) {
     var ro = rungs[r].o, ri = rungs[r].i, oo = ro, ii = ri;
-    if (lfO && Math.hypot(ro.x - lfO.x, ro.y - lfO.y) < shortDist) { var fO = insetD[Math.min(ixO, 2)]; oo = { x: ro.x + (ri.x - ro.x) * fO, y: ro.y + (ri.y - ro.y) * fO }; ixO++; } else { lfO = ro; ixO = 0; }
-    if (lfI && Math.hypot(ri.x - lfI.x, ri.y - lfI.y) < shortDist) { var fI = insetD[Math.min(ixI, 2)]; ii = { x: ri.x + (ro.x - ri.x) * fI, y: ri.y + (ro.y - ri.y) * fI }; ixI++; } else { lfI = ri; ixI = 0; }
-    if (r % 2 === 0) { pts.push(oo); pts.push(ii); } else { pts.push(ii); pts.push(oo); }
+    if (_r56pO && Math.hypot(ro.x - _r56pO.x, ro.y - _r56pO.y) < _r56Kurz) oo = { x: ro.x + (ri.x - ro.x) * 0.15, y: ro.y + (ri.y - ro.y) * 0.15 };
+    if (_r56pI && Math.hypot(ri.x - _r56pI.x, ri.y - _r56pI.y) < _r56Kurz) ii = { x: ri.x + (ro.x - ri.x) * 0.15, y: ri.y + (ro.y - ri.y) * 0.15 };
+    _r56pO = oo; _r56pI = ii;
+    pts.push(oo); pts.push(ii);
   }
   /* [stichteilung v1] Lange Satin-Stiche (breites Band) teilen: kein Stich > ~6 mm.
      Sonst schlaufen/haengen die Faeden. Mittel-Einstiche gestaffelt (ungerade Legs
@@ -38653,7 +38689,7 @@ function _stitchSplitLongLegs(pts, maxLenPx) {
     var L = Math.hypot(b.x - a.x, b.y - a.y);
     if (L > maxLenPx) {
       var m = Math.ceil(L * (window._vtK34Off ? 1 : 1.25) / maxLenPx); /* [K34] mit Versatz bleibt jedes Teilstueck <= Grenze */
-      var bias = window._vtK34Off ? ((i & 1) ? (0.5 / m) : 0) : ((k34n++ & 1) ? 0.25 / m : -0.25 / m); /* [K34] */
+      var bias = window._vtK34Off ? ((i & 1) ? (0.5 / m) : 0) : ((((k34n >> 1)) & 1) ? 0.25 / m : -0.25 / m); k34n++ /* [qualitaet-teilung] */; /* [K34] */
       for (var k = 1; k < m; k++) {
         var t = Math.min(0.97, Math.max(0.03, k / m + bias));
         out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -38704,7 +38740,7 @@ function _stitchOutlineAreaPoints(shape, strictExport) {
     try { var k33 = _calcFillOutlineStitch(shape); if (k33 && k33.length >= 2) return k33; } catch (e33) { if (strictExport) throw e33; }
   }
   var pitch = (shape.stitch && shape.stitch.params && Number(shape.stitch.params.rimDensity) > 0)
-    ? Number(shape.stitch.params.rimDensity) : 0.2;
+    ? Number(shape.stitch.params.rimDensity) : 0.4; /* [r56-satin-3] war 0.2 als Leiter, gleich dicht */
   /* [gehrung v1] Zuerst die echte Gehrung (scharfe, saubere Ecken). */
   if (typeof _stitchMiterBandPoints === 'function') {
     try { var mp = _stitchMiterBandPoints(shape, pitch); if (mp && mp.length >= 4) return mp; } catch (e) { if (strictExport) throw e; }
@@ -39025,8 +39061,57 @@ function _stitchParamValueInfo(shapes, prop) {
   return { value: first, mixed: mixed };
 }
 
+/* [r55-regler] Unterlage «Auto»: Standardwert (leer, Abstand 4.5 / 3.5, Stichlaenge 2.5) ohne Kennzeichen <key>Own
+   gilt bei Stichart Fuellung als automatisch. Wirksam: Abstand 3 x Reihenabstand, Stichlaenge = Stichlaenge der Fuellung.
+   Reglerwert unter 1 = Stellung «Auto». Ein bewusst gesetzter Wert bekommt <key>Own = true und wirkt auch als 4.5 / 2.5. */
+function _vtUlAuto(st, key) {
+  var p = (st && st.params) || {}, v = p[key];
+  if (!st || st.type !== 'fill' || p[key + 'Own'] === true) return false;
+  return !isFinite(v) || (key === 'underlaySpacing' ? (v === 4.5 || v === 3.5) : v === 2.5);
+}
+function _vtUlEff(p, key) {
+  p = p || {};
+  if (key === 'underlaySpacing') return 3 * ((isFinite(p.rowSpacing) && Number(p.rowSpacing) > 0) ? Number(p.rowSpacing) : FILL_ROWSPACING_FALLBACK_MM);
+  return (isFinite(p.stitchLength) && Number(p.stitchLength) > 0) ? Number(p.stitchLength) : 3;
+}
+function _vtUlSetOwn(key, own) {
+  (window.shapes || []).forEach(function(s) {
+    var t = s && s.stitch && s.stitch.params ? s.stitch.type : '';
+    if (t !== 'fill' && t !== 'satin' && t !== 'zigzag' && t !== 'satincol') return;
+    if (own) s.stitch.params[key + 'Own'] = true; else delete s.stitch.params[key + 'Own'];
+  });
+  var pf = _STITCH_TYPE_PRESETS.fill; /* fuer neu gezeichnete Formen wie _v44BulkSetParam */
+  if (own) pf[key + 'Own'] = true; else delete pf[key + 'Own'];
+}
+function _vtUlStatus(key) {
+  var ss = window.shapes || [];
+  for (var i = 0; i < ss.length; i++) {
+    var s = ss[i];
+    if (s && s.stitch && s.stitch.params && (s.stitch.type === 'fill' || s.stitch.type === 'satin' || s.stitch.type === 'zigzag')) {
+      return _vtUlAuto(s.stitch, key) ? { auto: true, eff: _vtUlEff(s.stitch.params, key) } : { auto: false };
+    }
+  }
+  return { auto: false };
+}
+function _vtUlPanelText(rule, v, mixed, shapes) {
+  if ((rule.key !== 'underlaySpacing' && rule.key !== 'underlayStitchLength') || mixed || !(Number(v) < 1)) return _stitchParamValueText(rule.key, v, mixed);
+  var effs = shapes.map(function(s) { return Number(_vtUlEff(s.stitch && s.stitch.params, rule.key).toFixed(6)); });
+  return effs.every(function(e) { return e === effs[0]; }) ? 'Auto · ' + effs[0] + ' mm' : 'Auto';
+}
+/* Wertbox im Stickfenster (68 px): Auto zweizeilig in kleiner Schrift («Auto» / «1.5 mm»), passt in allen Sprachen */
+function _vtUlZeige(el, auto, eff, text) {
+  if (!el) return;
+  var mm1 = function(v) { v = Number(v); return Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? v.toFixed(1) : v.toFixed(2); };
+  if (auto) { el.style.setProperty('font-size', 'var(--fs-xs)', 'important'); el.style.whiteSpace = 'pre-line'; el.style.lineHeight = '13px';
+    el.textContent = (window.t ? window.t('Auto') : 'Auto') + (eff != null ? '\n' + mm1(eff) + ' mm' : ''); }
+  else { el.style.removeProperty('font-size'); el.style.whiteSpace = 'nowrap'; el.style.lineHeight = ''; el.textContent = text; }
+}
+/* Das Stickfenster liegt in einem eigenen Skriptblock und erreicht diese Funktionen über window */
+window._vtUlAuto = _vtUlAuto; window._vtUlEff = _vtUlEff; window._vtUlSetOwn = _vtUlSetOwn; window._vtUlStatus = _vtUlStatus; window._vtUlZeige = _vtUlZeige;
+
 function _stitchParamValueText(prop, value, mixed) {
   if (value == null || !isFinite(value)) return mixed ? 'gemischt' : '—';
+  if ((prop === 'underlaySpacing' || prop === 'underlayStitchLength') && Number(value) < 1) return mixed ? 'gemischt' : 'Auto'; /* [r55-regler] */
   var suffix = (prop === 'angle' || prop === 'underlayAngle') ? '°' : prop === 'beanRepeat' ? ' ×' : prop === 'shortStitchInset' ? ' %' : ' mm';
   var display = Number((Number(value) * (prop === 'shortStitchInset' ? 100 : 1)).toFixed(6));
   return display + suffix + (mixed ? ' • gemischt' : '');
@@ -39041,7 +39126,7 @@ var _STITCH_PARAM_INFO = {
   pullCompensation:    'Zugausgleich der Parallel-Füllung: Plus erweitert die Stichreihen, Minus setzt sie nach innen. Standard: -0.10 mm. Bei Kontur nur für die Unterlage; bei Text nicht verfügbar. Auf dem vorgesehenen Stoff testen.',
   underlay:            'Zusätzliche Stütz-Reihen, die VOR der sichtbaren Füllung gestickt und von ihr überdeckt werden. Stabilisieren den Stoff und schaffen einen Untergrund, damit die Hauptstickerei deckend wirkt.',
   underlayAngle:       'Versatz der Unterlage-Linien ZUR Füllrichtung (relativ zur Füllung). 90° = senkrecht zur Hauptfüllung (stabilste Basis), unabhängig davon wie die Füllung gedreht ist.',
-  underlaySpacing:     'Abstand zwischen den Unterlage-Reihen in mm. Standard: 4.5 mm. Reihen unter 5 mm Länge werden ausgelassen; in schmalen Bereichen kann deshalb keine Unterlage entstehen.',
+  underlaySpacing:     'Abstand zwischen den Unterlage-Reihen in mm. Auto (ganz links, nur Füllungen): dreifacher Reihenabstand der Füllung.', /* [r55-regler] */
   adjustLastStitch:    'Verteilt die Stiche pro Reihe gleichmässig, sodass der letzte Stich präzise am Shape-Rand endet. Verhindert Treppenstufen-Optik am Rand.',
   beanRepeat:          'Anzahl der Hin-/Her-Bewegungen über jeden Stich-Abschnitt. 3 = klassischer Dreifach-Stich für extra dicke Konturen.',
   zigzagWidth:         'Gesamtbreite der Zickzack-Linie senkrecht zum Pfad in mm.',
@@ -39050,7 +39135,7 @@ var _STITCH_PARAM_INFO = {
   ,satinPitch:         'Abstand entlang des Satin-Bands in mm. Kleiner = dichter. Bei zwei Rails wird der Abstand im Parameter stitchLength gespeichert; die Breite kommt aus den Rails.'
   ,shortStitchInset:   'Einzug der kurzen Kurvenstiche als Anteil der lokalen Satinbreite in Prozent. Standard: 15 %. Nur bei zwei Rails wirksam.'
   ,satinUnderlay:      'Unterlage vor dem Satin. Einzelne Mittellinie: nur Mittellinien-Unterlage. Zwei Rails: zusätzlich Kontur und Zickzack. Geschlossene Satin-Fläche: Flächen-Unterlage.'
-  ,underlayStitchLength: 'Maximale Länge der Unterlage-Stiche in mm. Standard: 2.5 mm.'
+  ,underlayStitchLength: 'Länge der Unterlage-Stiche in mm. Auto (ganz links, nur Füllungen): wie die Stichlänge der Füllung.' /* [r55-regler] */
 };
 
 function _paramInfoIcon(key) {
@@ -39092,8 +39177,8 @@ function _stitchUiProfile(shape) {
       number('pullCompensation','Unterlage-Zugausgleich',-0.5,2,-0.1);
     }
     number('underlayAngle','Unterlage-Winkelversatz',0,360,90,'°');
-    number('underlaySpacing','Unterlage-Reihenabstand',1,8,4.5);
-    number('underlayStitchLength','Unterlage-Stichlänge',1,6,2.5);
+    number('underlaySpacing','Unterlage-Reihenabstand',0.9,8,4.5); /* [r55-regler] 0.9 = Auto */
+    number('underlayStitchLength','Unterlage-Stichlänge',0.9,6,2.5);
   }
   if (type === 'fill') {
     if (shape.type === 'text') {
@@ -39160,6 +39245,7 @@ function _stitchUiParamValue(shape, rule) {
   if (rule.key === 'satinUnderlay' && rule.options && rule.options.some(function(o){return o[1]==='Flächen-Unterlage';}) && p.underlay===false) value='none';
   if (value == null || (!rule.kind && !isFinite(value))) value = rule.defaultValue;
   if (rule.key === 'satinUnderlay' && rule.options && !rule.options.some(function(o){return o[0]===value;})) value = value === 'none'?'none':'center';
+  if ((rule.key === 'underlaySpacing' || rule.key === 'underlayStitchLength') && _vtUlAuto(shape.stitch, rule.key)) value = 0.9; /* [r55-regler] Stellung Auto */
   return rule.kind ? value : Number(value);
 }
 function _stitchUiSharedProfile(shapes) {
@@ -39180,6 +39266,9 @@ function _stitchUiEscape(value) { return String(value).replace(/[&<>"']/g,functi
 function _stitchUiSetParam(shape, key, value) {
   var profile=_stitchUiProfile(shape);
   if(!profile.params.some(function(rule){return rule.key===key;}))return false;
+  if((key==='underlaySpacing'||key==='underlayStitchLength')&&shape.stitch.type==='fill'){ /* [r55-regler] Auto oder eigener Wert */
+    if(Number(value)<1){value=key==='underlaySpacing'?4.5:2.5;delete shape.stitch.params[key+'Own'];}else shape.stitch.params[key+'Own']=true;
+  }
   shape.stitch.params[key]=value;
   /* Closed Satin has two existing underlay gates. One UI switch operates both. */
   if(key==='satinUnderlay' && profile.label==='Geschlossene Satin-Fläche')shape.stitch.params.underlay=value!=='none';
@@ -39204,7 +39293,7 @@ function _stitchParamSectionHtml(type, shapes) {
       rule.options.forEach(function(o){html+='<option value="'+o[0]+'"'+(!mixed&&o[0]===v?' selected':'')+'>'+_stitchUiEscape(o[1])+'</option>';});html+='</select><span class="val"></span>';
     } else {
       var range=_stitchUiNumberRange(rule,values),display=Number((v*(rule.scale||1)).toFixed(6));
-      html+='<input type="range" class="stitch-param"'+attrs+' data-scale="'+(rule.scale||1)+'" min="'+range.min+'" max="'+range.max+'" step="'+range.step+'" value="'+display+'"><span class="val">'+_stitchParamValueText(rule.key,v,mixed)+'</span>';
+      html+='<input type="range" class="stitch-param"'+attrs+' data-scale="'+(rule.scale||1)+'" min="'+range.min+'" max="'+range.max+'" step="'+range.step+'" value="'+display+'"><span class="val">'+_vtUlPanelText(rule,v,mixed,shapes)+'</span>'; /* [r55-regler] */
     }
     html+='</div>';
   });
@@ -42250,7 +42339,7 @@ function _calcFillStitchV7(shape, opts) {
        nicht durch das JS `0 || 45` Idiom stillschweigend auf 45° gesetzt
        wird. Matches v48's fix — critical for traced shapes whose saved
        params encode the desired angle as 0. */
-    var angleDeg = (opts && isFinite(opts.angle)) ? opts.angle : (isFinite(params.angle) ? Number(params.angle) : 45);
+    var angleDeg = (opts && isFinite(opts.angle)) ? opts.angle : (isFinite(params.angle) ? ((((Number(params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(params.angle)) : 45); /* [r55-fuellwinkel-3] [r55-winkel90] */
     var rowSpacingMM = Math.max(0.1, (opts && isFinite(opts.rowSpacing)) ? opts.rowSpacing : (params.rowSpacing || FILL_ROWSPACING_FALLBACK_MM)); /* [VT-STITCH-F8 v1] war 2.5; [VT-UIFIX v1] Boden 0.1mm wie Inkstitch (fill_stitch.py:359 max(...,0.1*PIXELS_PER_MM)) */
     var stitchLenMM = (opts && isFinite(opts.stitchLength)) ? opts.stitchLength : (params.stitchLength || 3);
     var pullCompMM = (opts && isFinite(opts.pullCompensation)) ? opts.pullCompensation : (params.pullCompensation || 0);
@@ -42812,7 +42901,7 @@ function _fillSnapRowStartsToOuterEdge(shape, pts) {
   var ol = geom.outline, outer = [];
   for (var oi = 0; oi < ol.length; oi++) { if (ol[oi]._subpathBreak) break; outer.push(ol[oi]); }
   if (outer.length < 3) return pts;
-  var ang = (shape.stitch && shape.stitch.params && isFinite(shape.stitch.params.angle)) ? Number(shape.stitch.params.angle) * Math.PI / 180 : 0;
+  var ang = (shape.stitch && shape.stitch.params && isFinite(shape.stitch.params.angle)) ? ((((Number(shape.stitch.params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(shape.stitch.params.angle)) * Math.PI / 180 : 0; /* [r55-fuellwinkel-4] [r55-winkel90] */
   var fdx0 = Math.cos(ang), fdy0 = Math.sin(ang);     /* Reihenrichtung */
   var pdx0 = -Math.sin(ang), pdy0 = Math.cos(ang);    /* senkrecht (Reihe-zu-Reihe) */
   var maxR = _mm2px(3.2), perpTol = _mm2px(0.5), minShort = _mm2px(STITCH_LIMITS.shortStitchMM) /* [VT-STITCH-O15 v1] war 0.6 */, minPerpJump = _mm2px(0.45), minFillStep = _mm2px(1);
@@ -43479,7 +43568,7 @@ function _stitchScanFillD(d, shape, opts) {
     if (!(rowSp > _mm2px(0.15))) rowSp = _mm2px(0.15); /* [uxfix v1] war 0.4 - selber invertierender Sprung wie im Kontur-Fill; dichteste Stellung darf nicht lockerer werden */
     var stLen = _mm2px((opts && isFinite(opts.stitchLength)) ? opts.stitchLength : (isFinite(params.stitchLength) ? params.stitchLength : 2.5));
     if (!(stLen > _mm2px(0.8))) stLen = _mm2px(2.5);
-    var angleDeg = (opts && isFinite(opts.angle)) ? Number(opts.angle) : (isFinite(params.angle) ? Number(params.angle) : 0);
+    var angleDeg = (opts && isFinite(opts.angle)) ? Number(opts.angle) : (isFinite(params.angle) ? ((((Number(params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(params.angle)) : 0); /* [r55-fuellwinkel-5] [r55-winkel90] */
     ca = Math.cos(angleDeg * Math.PI / 180); sa = Math.sin(angleDeg * Math.PI / 180);
     var nums = (d.match(/-?\d+\.?\d*/g) || []).map(Number);
     var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
@@ -45138,7 +45227,7 @@ function* _calcFillStitchSteps(shape, opts) {
     } else {
       if (!window._stitchGlobal || window._stitchGlobal.deComb !== false) {
         var _dcParams = (shape.stitch && shape.stitch.params) || {};
-        var _dcAngle = (opts && isFinite(opts.angle)) ? Number(opts.angle) : (isFinite(_dcParams.angle) ? Number(_dcParams.angle) : 45);
+        var _dcAngle = (opts && isFinite(opts.angle)) ? Number(opts.angle) : (isFinite(_dcParams.angle) ? ((((Number(_dcParams.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(_dcParams.angle)) : 45); /* [r55-fuellwinkel-6] [r55-winkel90] */
         pts = _fillDecombRows(pts, _dcAngle);
       }
       /* Nearest-Neighbor-Reorder (_fillReorderRuns) ABSICHTLICH NICHT mehr aktiv: es senkte zwar
@@ -45209,7 +45298,9 @@ function* _calcFillStitchSteps(shape, opts) {
     if (opts && opts.unifyWithUnderlay === false && _finPts && _finPts.length > 1) {
       var _ulSplit = [_finPts[0]];
       for (var _ui = 1; _ui < _finPts.length; _ui++) { var _ua = _finPts[_ui - 1], _ub = _finPts[_ui];
-        if (!_ub.jump) { var _uL = Math.hypot(_ub.x - _ua.x, _ub.y - _ua.y); if (_uL > _mm2px(3)) { var _un = Math.ceil(_uL / _mm2px(2.5)); for (var _um = 1; _um < _un; _um++) _ulSplit.push({ x: _ua.x + (_ub.x - _ua.x) * _um / _un, y: _ua.y + (_ub.y - _ua.y) * _um / _un }); } }
+        /* [r55-unterlage-3] Grenze und Stueck folgen der Unterlage-Stichlaenge (bis 2.7 mm wie bisher 3 / 2.5 mm) */
+        var _r55L = isFinite(opts.stitchLength) ? Number(opts.stitchLength) : 0;
+        if (!_ub.jump) { var _uL = Math.hypot(_ub.x - _ua.x, _ub.y - _ua.y); if (_uL > _mm2px(Math.max(3, 1.1 * _r55L))) { var _un = Math.ceil(_uL / _mm2px(Math.max(2.5, _r55L))); for (var _um = 1; _um < _un; _um++) _ulSplit.push({ x: _ua.x + (_ub.x - _ua.x) * _um / _un, y: _ua.y + (_ub.y - _ua.y) * _um / _un }); } }
         _ulSplit.push(_ub); }
       _finPts = _ulSplit;
     }
@@ -45279,7 +45370,7 @@ function _calcClosedSatinFill(shape) {
     : Math.max(0.35, Math.min(1.15, widthMM * 0.38));
   var satinLen = Math.max(1.4, Math.min(2.4, stitchLenMM * 2.0));
   var fill = _calcFillStitch(shape, {
-    angle: isFinite(params.angle) ? params.angle : 0,
+    angle: isFinite(params.angle) ? ((((Number(params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(params.angle)) : 0, /* [r55-fuellwinkel-7] [r55-winkel90] */
     rowSpacing: satinSpacing,
     stitchLength: satinLen,
     pullCompensation: 0
@@ -45559,6 +45650,9 @@ function _calcStrokeBandStitch(shape) {
   var _spK = (st.params && st.type !== 'zigzag' && Number(st.params.satinPitch) > 0)
     ? Number(st.params.satinPitch) : ((st.params && st.params.stitchLength) || 0.4);
   var stitchLen = _mm2px(_spK);
+  /* [r56-satin-2] Abstand von Spitze zu Spitze derselben Kante (Ink/Stitch): jeder Punkt wechselt die Seite, also halber Schritt.
+     Nicht fuer die Zickzack-Linie (eigene Stichart, unveraendert). */
+  if (st.type !== 'zigzag') stitchLen = stitchLen / 2;
   if (stitchLen < 0.5) stitchLen = 0.5;
   var closed = !!(shape.closed || shape.type === 'polygon' || shape.type === 'rect' || shape.type === 'ellipse' || shape.type === 'star' || shape.type === 'gear' || shape.type === 'wheel');
   var totalLen = 0, i;
@@ -45694,9 +45788,7 @@ function _calcSatinUnderlay(shape) {
        werden in _stitchRecalc über die subpath-bewusste, grid-geroutete
        Fill-Underlay-Pipeline geführt (sonst stickt/springt das rail-basierte
        Underlay quer über die Loch-Brücken). */
-    var ns = Math.max(2, Math.round(_satinArcLen(rail1) / ulLen));
-    for (i = 0; i <= ns; i++) { p = _satinPointAt(rail1, i/ns); pts.push({ x:p.x, y:p.y }); }
-    return pts.reverse();
+    return _r56SatinUnderlay(shape, rail1, mode); /* [r56-satin-5] bisher: Mittellinie einmal rueckwaerts, 2,5-mm-Stiche */
   }
   var r2 = rail2.slice();
   var a0=rail1[0], a1=rail1[rail1.length-1], b0=r2[0], b1=r2[r2.length-1];
@@ -45718,9 +45810,76 @@ function _calcSatinUnderlay(shape) {
      Hauptstich beginnt — vermeidet den langen Rücksprung über die ganze Säule. */
   return pts.reverse();
 }
+/* [r56-satin-5] Satin-Unterlage fuer das Satinband aus einer Mittellinie, wie bei Ink/Stitch 3.3 gemessen (runs/r56/satin/regeln.md):
+   Mitte = Mittellinie hin und zurueck. Kontur = beide Kanten 0,4 mm innen, Enden 0,4 mm eingerueckt, eine Kante hin, die andere
+   zurueck. Zickzack = 0,2 mm innen, Spitze zu Spitze 3 mm, hin und versetzt zurueck. Stiche 3 mm, gleichmaessig geteilt,
+   Verbindungen hoechstens 2,5 mm. Kombinierbar mit «+» (z. B. 'center+contour+zigzag'), Reihenfolge immer Mitte, Kontur, Zickzack.
+   Die Verbindung zum ersten Deckstich setzt _withSatinUnderlay. */
+function _r56SatinUnderlay(shape, P, mode) {
+  var w = String(mode || '').split(/[+,\s]+/), wC = w.indexOf('center') >= 0, wK = w.indexOf('contour') >= 0, wZ = w.indexOf('zigzag') >= 0;
+  var out = []; out._r56 = true;
+  if (!wC && !wK && !wZ) return out;
+  var Q = [], i, k;
+  for (i = 0; i < P.length; i++) if (!Q.length || Math.hypot(P[i].x - Q[Q.length - 1].x, P[i].y - Q[Q.length - 1].y) > 1e-6) Q.push({ x: P[i].x, y: P[i].y });
+  if (Q.length < 2) return out;
+  var closed = Q.length > 3 && Math.hypot(Q[0].x - Q[Q.length - 1].x, Q[0].y - Q[Q.length - 1].y) < 0.5;
+  if (closed) Q[Q.length - 1] = { x: Q[0].x, y: Q[0].y };
+  var st = shape.stitch || {}, mm = _mm2px(1);
+  var half = _mm2px((st.params && st.params.zigzagWidth) || _px2mm(shape.strokeWidth || 1) || 2) / 2;
+  var sn = [];
+  for (k = 0; k < Q.length - 1; k++) { var dx = Q[k + 1].x - Q[k].x, dy = Q[k + 1].y - Q[k].y, l = Math.hypot(dx, dy) || 1; sn.push({ x: dy / l, y: -dx / l }); }
+  function off(d) { /* Parallele im Abstand d (+ = Seite O des Satinbands), Gehrung begrenzt */
+    var n = Q.length, r = [];
+    for (var j = 0; j < n; j++) {
+      var a = j > 0 ? sn[j - 1] : (closed ? sn[n - 2] : null), b = j < n - 1 ? sn[j] : (closed ? sn[0] : null);
+      var ex = (a ? a.x : 0) + (b ? b.x : 0), ey = (a ? a.y : 0) + (b ? b.y : 0), el = Math.hypot(ex, ey);
+      if (el < 1e-9) { var c0 = b || a; ex = c0.x; ey = c0.y; el = 1; }
+      ex /= el; ey /= el;
+      var ref = b || a, cs = ex * ref.x + ey * ref.y, dd = d / Math.max(cs, 0.5);
+      r.push({ x: Q[j].x + ex * dd, y: Q[j].y + ey * dd });
+    }
+    return r;
+  }
+  function cum(R) { var c = [0]; for (var j = 1; j < R.length; j++) c.push(c[j - 1] + Math.hypot(R[j].x - R[j - 1].x, R[j].y - R[j - 1].y)); return c; }
+  function at(R, c, sv) { sv = Math.max(0, Math.min(c[c.length - 1], sv)); var j = 1; while (j < c.length - 1 && c[j] < sv) j++;
+    var f = (sv - c[j - 1]) / ((c[j] - c[j - 1]) || 1); return { x: R[j - 1].x + (R[j].x - R[j - 1].x) * f, y: R[j - 1].y + (R[j].y - R[j - 1].y) * f }; }
+  function add(p) { if (out.length && Math.hypot(p.x - out[out.length - 1].x, p.y - out[out.length - 1].y) < 1e-6) return; out.push(p); }
+  function conn(p) { if (out.length) { var a = out[out.length - 1], dl = Math.hypot(p.x - a.x, p.y - a.y), nn = Math.ceil(dl / (2.5 * mm) - 1e-9);
+    for (var j = 1; j < nn; j++) out.push({ x: a.x + (p.x - a.x) * j / nn, y: a.y + (p.y - a.y) * j / nn }); } add(p); }
+  function walk(R, s0, s1) { var c = cum(R), n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / (3 * mm) - 1e-9));
+    conn(at(R, c, s0)); for (var j = 1; j <= n; j++) add(at(R, c, s0 + (s1 - s0) * j / n)); }
+  var cQ = cum(Q), LQ = cQ[cQ.length - 1];
+  if (!(LQ > 0)) return out;
+  if (wC) { walk(Q, 0, LQ); walk(Q, LQ, 0); }
+  if (wK) {
+    var dK = Math.max(0, half - 0.4 * mm), A = off(-dK), B = off(dK), cA = cum(A), cB = cum(B), LA = cA[cA.length - 1], LB = cB[cB.length - 1];
+    var eA = (!closed && LA > 0.8 * mm) ? 0.4 * mm : 0, eB = (!closed && LB > 0.8 * mm) ? 0.4 * mm : 0;
+    walk(A, eA, LA - eA); walk(B, LB - eB, eB);
+  }
+  if (wZ) {
+    var dZ = Math.max(0, half - 0.2 * mm), Zp = off(dZ), Zm = off(-dZ), cP = cum(Zp), cM = cum(Zm), LP = cP[cP.length - 1], LM = cM[cM.length - 1], stn = [];
+    for (k = 0; k * 1.5 * mm < LQ - 1e-6; k++) stn.push(k * 1.5 * mm / LQ);
+    stn.push(1);
+    var zz = function (f, side) { return side > 0 ? at(Zp, cP, f * LP) : at(Zm, cM, f * LM); };
+    for (k = 0; k < stn.length; k++) { var pz = zz(stn[k], k % 2 ? 1 : -1); if (k === 0) conn(pz); else add(pz); }
+    for (k = stn.length - 1; k >= 0; k--) { var qz = zz(stn[k], k % 2 ? -1 : 1); if (k === stn.length - 1) conn(qz); else add(qz); }
+  }
+  return out;
+}
 function _withSatinUnderlay(shape, mainPts) {
   var ul = _calcSatinUnderlay(shape);
   if (!ul.length) return mainPts;
+  if (mainPts && mainPts.length && ul._r56) {
+    /* [r56-satin-5] Unterlage endet am ersten Deckstich (Verbindung hoechstens 2,5 mm je Stich, liegt unter den Deckstichen).
+       Der Sprung-Kennzeichner bleibt, damit der Export Unterlage und Deckstiche als zwei Laeufe fuehrt (keine Umkehr). */
+    var u = ul.slice(), z = mainPts[0], a = u[u.length - 1], dl = Math.hypot(z.x - a.x, z.y - a.y), nn = Math.ceil(dl / _mm2px(2.5) - 1e-9);
+    for (var j = 1; j < nn; j++) u.push({ x: a.x + (z.x - a.x) * j / nn, y: a.y + (z.y - a.y) * j / nn });
+    if (dl > 1e-6) { if (nn <= 1 && dl < _mm2px(0.5) && u.length > 1) u[u.length - 1] = { x: z.x, y: z.y }; /* kein Stich unter 0,5 mm: letzten Einstich auf den Deckstich-Anfang legen */
+      else u.push({ x: z.x, y: z.y }); }
+    var m2 = mainPts.slice();
+    m2[0] = { x: m2[0].x, y: m2[0].y, jump: true };
+    return u.concat(m2);
+  }
   if (mainPts && mainPts.length) {
     var m = mainPts.slice();
     m[0] = { x: m[0].x, y: m[0].y, jump: true };
@@ -45736,6 +45895,10 @@ function _calcFillUnderlayStitch(shape, asSteps) {
   var params = (st && st.params) || {};
   if (params.underlay === false) return [];
   var spacingMM = isFinite(params.underlaySpacing) ? Number(params.underlaySpacing) : 3.0;
+  /* [r55-unterlage-1] Wie Ink/Stitch: steht der Unterlage-Abstand auf einem Standardwert (leer, 4.5 = Preset, 3.5 = V33),
+     gilt der dreifache Reihenabstand der Deckschicht. Eigene Werte bleiben. Nur Stichart Fuellung, nicht Satin-Flaeche. */
+  var _r55Auto = !!(st && st.type === 'fill');
+  if (_vtUlAuto(st, 'underlaySpacing')) spacingMM = _vtUlEff(params, 'underlaySpacing'); /* [r55-regler] eigener Wert mit Kennzeichen wirkt */
   if (!(spacingMM > 0)) return [];
   /* Underlay-Winkel RELATIV zur Füllung (Default = Füllwinkel + 90°,
      also IMMER quer zur Hauptfüllung — egal wie diese gedreht/getract ist).
@@ -45743,10 +45906,12 @@ function _calcFillUnderlayStitch(shape, asSteps) {
      nicht mehr ein absoluter Winkel. Vorher war es absolut → bei gedrehter Füllung
      (z. B. 90°) lag das Underlay parallel und stützte nicht. Konvention:
      Underlay-Default = Fuellwinkel + 90 Grad (quer zur Fuellung). */
-  var _ulFillAngle = isFinite(params.angle) ? Number(params.angle) : 0;
+  var _ulFillAngle = isFinite(params.angle) ? ((((Number(params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(params.angle)) : 0; /* [r55-winkel90] [r55-fuellwinkel-8] Versatz underlayAngle bleibt im alten Sinn */
   var _ulOffset = isFinite(params.underlayAngle) ? Number(params.underlayAngle) : 90;
   var angleDeg = _ulFillAngle + _ulOffset;
   var lenMM = isFinite(params.underlayStitchLength) ? Number(params.underlayStitchLength) : 2.5;
+  /* [r55-unterlage-2] Wie Ink/Stitch: Standardwert (leer oder 2.5) = Stichlaenge der Deckschicht (Fallback 3 wie die Fuellung). */
+  if (_vtUlAuto(st, 'underlayStitchLength')) lenMM = _vtUlEff(params, 'underlayStitchLength'); /* [r55-regler] */
   /* Underlay erbt die pullCompensation vom Main-Fill (PROPAGIERT). Wichtig
      für boundary-inset: wenn Main negative pullComp hat, sollte Underlay
      auch nach innen versetzt sein, sonst lugt Underlay-Halo über Main-Fill
@@ -45770,7 +45935,7 @@ function _calcFillUnderlayStitch(shape, asSteps) {
     /* Underlay-Reihen < 5 mm überspringen: dünne Form-Stellen brauchen kein
        Underlay (verschwendet Faden, häuft Mikro-Stiche am Boundary). Der
        Main-Fill deckt dort allein. Universelle Empfehlung. */
-    minRowLengthMM: STITCH_LIMITS.underlayMinRowLengthMM /* [VT-STITCH-O15 v1] war 5.0 */
+    minRowLengthMM: _r55Auto ? 2 : STITCH_LIMITS.underlayMinRowLengthMM /* [qualitaet-mindestreihe] */ /* [VT-STITCH-O15 v1] war 5.0 */ /* [r55-unterlage-4] wie Ink/Stitch keine Mindestlaenge */
   };
   return asSteps ? _calcFillStitchSteps(shape, underlayOpts) : _calcFillStitch(shape, underlayOpts);
 }
@@ -45818,7 +45983,7 @@ function _fillTrimTravelsInPlace(pts, shape, opts, startIdx) {
      (opts.angle = Füllwinkel + 90) der falsche Winkel griff: die Quer-
      Klassifikation lief 90° verdreht, Underlay-Travels wurden nie als Travel
      erkannt und nur die 15-mm-Notbremse fing sie ab. */
-  var ang = ((opts && isFinite(opts.angle)) ? opts.angle : (isFinite(params.angle) ? params.angle : 0)) * Math.PI / 180;
+  var ang = ((opts && isFinite(opts.angle)) ? opts.angle : (isFinite(params.angle) ? ((((Number(params.angle) % 180) + 180) % 180) === 90 ? 90 : 0 - Number(params.angle)) : 0)) * Math.PI / 180; /* [r55-fuellwinkel-9] [r55-winkel90] */
   var ca = Math.cos(ang), sa = Math.sin(ang);
   var perpMax = rs * 1.5;   /* quer > 1.5 Reihenabstände = überquert ≥2 fertige Reihen → Travel */
   for (var i = Math.max(1, startIdx | 0); i < pts.length; i++) {
@@ -45853,7 +46018,7 @@ function _vtFillIslands(shape) {
     if (Math.abs(area) / 2 < 1e-6) continue;
     rings.push({ pts: pts, area: Math.abs(area) / 2, x0: x0, y0: y0, x1: x1, y1: y1 });
   }
-  if (rings.length < 2 || rings.length > 400) return null;
+  if (rings.length < 2 || rings.length > 4000) return null; /* [r56-inseln] war 400 */
   function cross(r, x, y) { /* Strahl nach +x: [Parität, Umlaufzahl] eines Rings */
     var par = false, w = 0, p = r.pts;
     if (y < r.y0 || y > r.y1 || x > r.x1) return [false, 0];
@@ -45872,7 +46037,7 @@ function _vtFillIslands(shape) {
   for (var ri = 0; ri < rings.length; ri++) {
     var r = rings[ri], p = r.pts, best = -1, bl = 0;
     for (var e = 0; e < p.length; e++) { var q = p[e], n = p[(e + 1) % p.length], l = Math.hypot(n.x - q.x, n.y - q.y); if (l > bl) { bl = l; best = e; } }
-    if (best < 0 || bl < eps * 4) return null;
+    if (best < 0 || bl < eps * 4) continue; /* [r56-inseln] winzigen Ring überspringen statt die Planung abzubrechen */
     var qa = p[best], qb = p[(best + 1) % p.length], mx = (qa.x + qb.x) / 2, my = (qa.y + qb.y) / 2, nx = -(qb.y - qa.y) / bl, ny = (qb.x - qa.x) / bl;
     var s1 = cross(r, mx + nx * eps, my + ny * eps)[0], s2 = cross(r, mx - nx * eps, my - ny * eps)[0];
     if (s1 === s2) return null;
@@ -45886,7 +46051,7 @@ function _vtFillIslands(shape) {
     if (B.x0 < A.x0 || B.x1 > A.x1 || B.y0 < A.y0 || B.y1 > A.y1) return false;
     var step = Math.max(1, Math.floor(B.pts.length / 12)), inn = 0, out = 0;
     for (var k = 0; k < B.pts.length; k += step) { if (cross(A, B.pts[k].x, B.pts[k].y)[0]) inn++; else out++; }
-    return inn && out ? null : inn > 0;
+    return inn && out ? (inn >= 3 * out ? true : (out >= 3 * inn ? false : null)) : inn > 0; /* [r56-inseln] Mehrheit 3:1 */
   }
   var owner = {};
   for (var hi = 0; hi < holes.length; hi++) {
@@ -48451,12 +48616,13 @@ function _stitchUiGearBody(profile, members) {
       rule.options.forEach(function(o){body+='<option value="'+o[0]+'"'+(!mixed&&o[0]===v?' selected':'')+'>'+_stitchUiEscape(o[1])+'</option>';});body+='</select>';
     } else {
       var range=_stitchUiNumberRange(rule,values),display=Number((v*(rule.scale||1)).toFixed(6));
+      var _ulA=(rule.key==='underlaySpacing'||rule.key==='underlayStitchLength')&&!mixed&&Number(v)<1; /* [r55-regler] Stellung Auto */
       var common=' data-key="'+rule.key+'" data-scale="'+(rule.scale||1)+'" min="'+range.min+'" max="'+range.max+'" step="'+range.step+'"';
       body+='<input class="stitch-gear-slider"'+common+' type="range" value="'+display+'" style="min-width:0;width:100%;accent-color:var(--ac);" aria-label="'+_stitchUiEscape(rule.label)+(mixed?' (gemischt)':'')+'">';
       body+='<span style="display:flex;align-items:center;gap:3px;justify-content:flex-end;">'
-        +'<input class="stitch-gear-num"'+common+' type="number" value="'+(mixed?'':display)+'" placeholder="'+(mixed?'gemischt':'')+'" aria-label="'+_stitchUiEscape(rule.label)+(mixed?' (gemischt)':'')+'" '
+        +'<input class="stitch-gear-num"'+common+' type="number" value="'+(mixed||_ulA?'':display)+'" placeholder="'+(mixed?'gemischt':_ulA?Number(_vtUlEff(members[0].stitch.params,rule.key).toFixed(2)):'')+'" aria-label="'+_stitchUiEscape(rule.label)+(mixed?' (gemischt)':'')+'" '
         +'style="width:'+(mixed?58:48)+'px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ac);font-weight:700;padding:1px 3px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--white);">'
-        +'<span style="color:var(--fg3);min-width:14px;">'+rule.unit+'</span></span>';
+        +'<span style="color:var(--fg3);min-width:14px;">'+rule.unit+(_ulA?' Auto':'')+'</span></span>';
     }
   });
   body+='</div>';
@@ -48573,6 +48739,13 @@ function _stitchOpenGearPopover(sid, anchorEl, pending) {
       /* Pending-Modus: alte Stiche sichtbar lassen, bis Berechnen läuft. */
       if (live) mst.needlePoints = [];
     }
+    ['underlaySpacing', 'underlayStitchLength'].forEach(function (k) { /* [r55-regler] Auto-Anzeige nachführen (auch nach Reihenabstand/Stichlänge) */
+      var sl = pop.querySelector('.stitch-gear-slider[data-key="' + k + '"]'), n = pop.querySelector('.stitch-gear-num[data-key="' + k + '"]');
+      if (!sl || !n || n.placeholder === 'gemischt') return;
+      var a = parseFloat(sl.value) < 1;
+      if (a) { n.value = ''; n.placeholder = String(Number(_vtUlEff(members[0].stitch.params, k).toFixed(2))); }
+      if (n.nextElementSibling) n.nextElementSibling.textContent = 'mm' + (a ? ' ' + (window.t ? window.t('Auto') : 'Auto') : '');
+    });
     _stitchMarkCheckDirty();
     if (typeof window._v44SyncDstvGlobalParams === 'function') { try { window._v44SyncDstvGlobalParams(); } catch (eS) {} } /* [r51-stick] sticken#4 */
     if (typeof window._dgpSyncTextStitch === 'function') window._dgpSyncTextStitch();
@@ -49433,6 +49606,30 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
       if (!hit) return false; }
     return true;
   }
+  /* [r56-offen] Liegt die Sprunglinie a-b zu mindestens 80 % unter späteren Stichen (Form nach esi, oder späterer Lauf derselben
+     Form)? Raster 1 mm, Abstand höchstens 0,2 mm, Proben alle 0,1 mm. */
+  var _r56oGrid = null, _r56oCell = _mm2px(1), _r56oTol = _mm2px(0.2);
+  function _r56SpaeterGedeckt(ax, ay, bx, by, esiNow, riNow) {
+    if (!_r56oGrid) {
+      _r56oGrid = new Map();
+      for (var ge = 0; ge < exportShapes.length; ge++) { var gs = exportShapes[ge];
+        for (var gr = 0; gr < gs.runs.length; gr++) { var gq = gs.runs[gr], ord = ge * 1e6 + gr;
+          for (var gk = 1; gk < gq.length; gk++) { var p0 = gq[gk - 1], p1 = gq[gk];
+            var x0 = Math.floor((Math.min(p0.x, p1.x) - _r56oTol) / _r56oCell), x1 = Math.floor((Math.max(p0.x, p1.x) + _r56oTol) / _r56oCell);
+            var y0 = Math.floor((Math.min(p0.y, p1.y) - _r56oTol) / _r56oCell), y1 = Math.floor((Math.max(p0.y, p1.y) + _r56oTol) / _r56oCell);
+            if ((x1 - x0) * (y1 - y0) > 400) continue;
+            for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var gkey = gx + ',' + gy, gl = _r56oGrid.get(gkey); if (!gl) _r56oGrid.set(gkey, gl = []); gl.push(p0.x, p0.y, p1.x, p1.y, ord); }
+          } } }
+    }
+    var now = esiNow * 1e6 + riNow, L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.1))), t2 = _r56oTol * _r56oTol, hits = 0;
+    for (var si = 0; si <= n; si++) { var px = ax + (bx - ax) * si / n, py = ay + (by - ay) * si / n;
+      var cl = _r56oGrid.get(Math.floor(px / _r56oCell) + ',' + Math.floor(py / _r56oCell)), hit = false;
+      if (cl) for (var ci = 0; ci < cl.length && !hit; ci += 5) { if (cl[ci + 4] < now) continue; var sx = cl[ci + 2] - cl[ci], sy = cl[ci + 3] - cl[ci + 1], ll = sx * sx + sy * sy;
+        var tt = ll > 0 ? Math.max(0, Math.min(1, ((px - cl[ci]) * sx + (py - cl[ci + 1]) * sy) / ll)) : 0;
+        var ex = cl[ci] + sx * tt - px, ey = cl[ci + 1] + sy * tt - py; if (ex * ex + ey * ey <= t2) hit = true; }
+      if (hit) hits++; }
+    return hits >= 0.8 * (n + 1);
+  }
   /* GLOBAL Pre-Pass: optimale Forward/Reverse-Wahl für ALLE Shapes berechnen
      bevor Emission. Iteriere paarweise: für jedes Paar (A, B) wähle B's
      Richtung so dass B's Start-Position nahe bei A's End-Position liegt.
@@ -49708,13 +49905,24 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
         /* [r53-export] Direkt nach einem Farbwechsel kein Schnittzeichen: der Faden ist dort schon getrennt, die drei
            Leer-Spruenge wuerden hoechstens den neuen, noch nicht vernaehten Faden schneiden. Leerfahrt bleibt. */
         var _r53NachFW = !window._vtR53ExportOff && dstPts.length > 0 && !!dstPts[dstPts.length - 1].colorChange;
-        if (trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) {
+        var _r56Offen = !m1Stich && !!(es.shape && es.shape.type !== 'text' && es.shape.stitch && es.shape.stitch.type === 'fill') /* [r56-offen-flaeche] nur Füllungen */
+          && trimSet.enabled && alreadyStitched && !_r53NachFW && jumpDistMM >= 2.0 && jumpDistMM < trimSet.thresholdMM
+          && !_r56SpaeterGedeckt(lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y, esi, ri); /* [r56-offen] offener kurzer Sprung wird geschnitten */
+        if ((trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) || _r56Offen) {
           finishThreadSection();
           for (var trI = 0; trI < 3; trI++) {
             dstPts.push({ x: curDstX, y: curDstY, jump: true });
           }
         }
         dstPts.push(m1Stich ? { x: firstQ.x, y: firstQ.y } : { x: firstQ.x, y: firstQ.y, jump: true });
+        /* [r56-satin-4] Wie Ink/Stitch: nach dem Sprung an den Anfang einer offenen Linie (Laufstich, Bohnenstich, Satinband,
+           offene Satinlinie) dort einstechen, als Stich der Laenge null. Bisher lag der erste Einstich erst beim naechsten
+           Punkt. Geschlossene Laeufe, Flaechen und Text bleiben wie bisher. */
+        var _r56Sh = es.shape, _r56T = _r56Sh && _r56Sh.type !== 'text' && _r56Sh.stitch && _r56Sh.stitch.type, _r56L = qRun[qRun.length - 1];
+        if (!m1Stich && (_r56T === 'running' || _r56T === 'bean' || _r56T === 'zigzag' ||
+            ((_r56T === 'satin' || _r56T === 'satincol') && (_r56Sh.stitch._strokeBand || (_r56Sh.satinRail2 && _r56Sh.satinRail2.length >= 2) ||
+              !(_r56Sh.closed || /^(rect|ellipse|polygon|star|gear|wheel|svgpath)$/.test(_r56Sh.type))))) &&
+            (_r56L.x !== firstQ.x || _r56L.y !== firstQ.y)) dstPts.push({ x: firstQ.x, y: firstQ.y, forceEmit: true }); /* DST: Nullstich nicht verwerfen; PES setzt ihn ohnehin */
         curDstX = firstQ.x; curDstY = firstQ.y;
         havePos = true;
       }
@@ -49726,6 +49934,15 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
          zum Rand - der Knoten liegt damit unter den Folgestichen, sicher unsichtbar. */
       var _lkCmd = (es.shape && es.shape.stitch && es.shape.stitch.commands) || {};
       var _lkOn = (qRun.length > 1 && window._stitchGlobal && window._stitchGlobal.lockEnabled);
+      /* [qualitaet-mikroknoten] Lauf mit weniger als 1,6 mm Ausdehnung (2 x Vernaehstich): kein eigenes Vernaehen, sonst
+         entstehen 8 Vernaehstiche von 0,1 bis 0,3 mm auf einem Fleck. Anfangsvernaehen bleibt fuer den naechsten Lauf offen. */
+      var _qMikro = false;
+      if (_lkOn) {
+        var _qx0 = Infinity, _qy0 = Infinity, _qx1 = -Infinity, _qy1 = -Infinity;
+        for (var _qi = 0; _qi < qRun.length; _qi++) { var _qp = qRun[_qi]; if (_qp.x < _qx0) _qx0 = _qp.x; if (_qp.x > _qx1) _qx1 = _qp.x; if (_qp.y < _qy0) _qy0 = _qp.y; if (_qp.y > _qy1) _qy1 = _qp.y; }
+        _qMikro = Math.hypot(_qx1 - _qx0, _qy1 - _qy0) < 16;
+        if (_qMikro) _lkOn = false;
+      }
       var _lsIdx = (_lkOn && threadNeedsTieIn && _lkCmd.lockStart) ? _dstLockInset(qRun, true) : -1;
       var _leIdx = (_lkOn && _lkCmd.lockEnd) ? _dstLockInset(qRun, false) : -1;
       var runTieOff = null, runSewn = false;
@@ -49750,7 +49967,7 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
             dx: _pL.x - qp.x, dy: _pL.y - qp.y, isText: isTextRun };
         }
       }
-      if (runSewn) { shapeSewn = true; threadNeedsTieIn = false; pendingTieOff = runTieOff; }
+      if (runSewn) { shapeSewn = true; if (!_qMikro) { threadNeedsTieIn = false; pendingTieOff = runTieOff; } } /* [qualitaet-mikroknoten] */
       /* Letzte Stitch-Position in Pixeln tracken für Coverage-Test des
          nächsten Inter-Run/Inter-Shape Übergangs */
       var lastP = run[run.length - 1];
@@ -51450,13 +51667,13 @@ window.__LINEA_DEBUG__ = {
             <input id="dgpUnderlayAngle" type="range" min="0" max="180" value="90" step="5" style="accent-color:var(--fg);">
             <span id="dgpUnderlayAngleVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;">90°</span>
 
-            <label for="dgpUnderlaySpacing" title="Abstand zwischen den Unterlage-Reihen in mm">Reihenabstand</label>
-            <input id="dgpUnderlaySpacing" type="range" min="1.0" max="6.0" value="4.5" step="0.1" style="accent-color:var(--fg);">
-            <span id="dgpUnderlaySpacingVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;">4.5 mm</span>
+            <label for="dgpUnderlaySpacing" title="Abstand zwischen den Unterlage-Reihen in mm. Auto (ganz links, nur Füllungen): dreifacher Reihenabstand der Füllung.">Reihenabstand</label><!-- [r55-regler] 0.9 = Auto -->
+            <input id="dgpUnderlaySpacing" type="range" min="0.9" max="6.0" value="0.9" step="0.1" style="accent-color:var(--fg);">
+            <span id="dgpUnderlaySpacingVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;">Auto</span>
 
-            <label for="dgpUnderlayStitchLength" title="Länge der Unterlage-Stiche in mm">Stichlänge</label>
-            <input id="dgpUnderlayStitchLength" type="range" min="1.0" max="5.0" value="2.5" step="0.1" style="accent-color:var(--fg);">
-            <span id="dgpUnderlayStitchLengthVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;">2.5 mm</span>
+            <label for="dgpUnderlayStitchLength" title="Länge der Unterlage-Stiche in mm. Auto (ganz links, nur Füllungen): wie die Stichlänge der Füllung.">Stichlänge</label>
+            <input id="dgpUnderlayStitchLength" type="range" min="0.9" max="5.0" value="0.9" step="0.1" style="accent-color:var(--fg);">
+            <span id="dgpUnderlayStitchLengthVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;">Auto</span>
           </div>
         </div>
         <!-- Faden trimmen -->
@@ -51509,7 +51726,7 @@ window.__LINEA_DEBUG__ = {
         <div id="dgpLineBody" style="display:grid;grid-template-columns:auto 1fr 70px;gap:var(--space-2) var(--space-4);align-items:center;font-size:var(--fs-sm);color:var(--fg);">
           <!-- Satin-Dichte (satinPitch): Stichabstand wenn eine Linie/Kontur als Satin gestickt wird -->
           <label for="dgpSatinPitch" title="Abstand der Satin-Stiche in mm. Kleiner = dichter. Wirkt nur auf Linien, die als Satin gestickt werden." style="font-weight:600;">Reihenabstand (Satin)</label>
-          <input id="dgpSatinPitch" type="range" min="0.15" max="0.60" value="0.4" step="0.05" style="accent-color:var(--fg);">
+          <input id="dgpSatinPitch" type="range" min="0.15" max="1.20" value="0.4" step="0.05" style="accent-color:var(--fg);">
           <span id="dgpSatinPitchVal" style="font-family:'SF Mono',Menlo,monospace;text-align:right;font-weight:700;">0.40 mm</span>
         </div>
       </div>
@@ -53820,6 +54037,10 @@ window.__LINEA_DEBUG__ = {
             return;
           }
         } catch (e) { console.warn('[dgp] apply param failed', e); }
+        if (paramName === 'rowSpacing' || paramName === 'stitchLength') { /* [r55-regler] Auto-Anzeige der Unterlage folgt */
+          [['underlaySpacing', 'dgpUnderlaySpacingVal'], ['underlayStitchLength', 'dgpUnderlayStitchLengthVal']].forEach(function (k) {
+            var _us = _vtUlStatus(k[0]); if (_us.auto) _vtUlZeige(document.getElementById(k[1]), true, _us.eff); });
+        }
         _dgpScheduleRefresh();
       }
 
@@ -54099,18 +54320,22 @@ window.__LINEA_DEBUG__ = {
       var dgpUSV = document.getElementById('dgpUnderlaySpacingVal');
       if (dgpUS && dgpUSV) {
         dgpUS.addEventListener('input', function() {
-          var v = parseFloat(this.value) || 3.0;
-          dgpUSV.textContent = _dgpMm1(v) + ' mm'; /* [r51-stick] sticken#8 */
-          _dgpApplyParam('underlaySpacing', v, this); /* [r51-stick] Geste für Undo */
+          var v = parseFloat(this.value) || 3.0, _auto = v < 1; /* [r55-regler] 0.9 = Auto */
+          _dgpApplyParam('underlaySpacing', _auto ? 4.5 : v, this); /* [r51-stick] Geste für Undo */
+          _vtUlSetOwn('underlaySpacing', !_auto); /* nach dem Undo-Schnappschuss, vor der Neuberechnung */
+          var _us = _vtUlStatus('underlaySpacing');
+          _vtUlZeige(dgpUSV, _auto, _us.auto ? _us.eff : null, _dgpMm1(v) + ' mm');
         });
       }
       var dgpUSL = document.getElementById('dgpUnderlayStitchLength');
       var dgpUSLV = document.getElementById('dgpUnderlayStitchLengthVal');
       if (dgpUSL && dgpUSLV) {
         dgpUSL.addEventListener('input', function() {
-          var v = parseFloat(this.value) || 2.5;
-          dgpUSLV.textContent = _dgpMm1(v) + ' mm'; /* [r51-stick] sticken#8 */
-          _dgpApplyParam('underlayStitchLength', v, this); /* [r51-stick] Geste für Undo */
+          var v = parseFloat(this.value) || 2.5, _auto = v < 1; /* [r55-regler] 0.9 = Auto */
+          _dgpApplyParam('underlayStitchLength', _auto ? 2.5 : v, this); /* [r51-stick] Geste für Undo */
+          _vtUlSetOwn('underlayStitchLength', !_auto);
+          var _us = _vtUlStatus('underlayStitchLength');
+          _vtUlZeige(dgpUSLV, _auto, _us.auto ? _us.eff : null, _dgpMm1(v) + ' mm');
         });
       }
       /* [VT-UIFIX v1] Underlay-Sub standardmaessig eingeklappt; Zahnrad #dgpUnderlayGear klappt auf/zu (Lukas).
@@ -54338,16 +54563,18 @@ window.__LINEA_DEBUG__ = {
           /* Winkel + Underlay sub-params */
           var dgpAngEl = document.getElementById('dgpAngle');
           var dgpAngVEl = document.getElementById('dgpAngleVal');
-          if (dgpAngEl && isFinite(_aP.angle)) { dgpAngEl.value = _aP.angle; if (dgpAngVEl) _dgpMixWert(dgpAngVEl, +Number(_aP.angle).toFixed(2) + '°' /* [r52-rest] */, _amAng); } /* [uxfix v1] Misch-Hinweis, [r54.2-layout-4] */
+          if (dgpAngEl && isFinite(_aP.angle)) { var _r55A = Number(_aP.angle); _r55A = _r55A >= 0 && _r55A <= 180 ? _r55A : ((_r55A % 180) + 180) % 180; /* [r55-fuellwinkel-10] */ dgpAngEl.value = _r55A; if (dgpAngVEl) _dgpMixWert(dgpAngVEl, +_r55A.toFixed(2) + '°' /* [r52-rest] */, _amAng); } /* [uxfix v1] Misch-Hinweis, [r54.2-layout-4] */
           var dgpUAEl = document.getElementById('dgpUnderlayAngle');
           var dgpUAVEl = document.getElementById('dgpUnderlayAngleVal');
           if (dgpUAEl && isFinite(p.underlayAngle)) { dgpUAEl.value = p.underlayAngle; if (dgpUAVEl) dgpUAVEl.textContent = +Number(p.underlayAngle).toFixed(2) + '°' /* [r52-rest] */; }
           var dgpUSEl = document.getElementById('dgpUnderlaySpacing');
           var dgpUSVEl = document.getElementById('dgpUnderlaySpacingVal');
-          if (dgpUSEl && isFinite(p.underlaySpacing)) { dgpUSEl.value = p.underlaySpacing; if (dgpUSVEl) dgpUSVEl.textContent = _dgpMm1(p.underlaySpacing) + ' mm'; /* [r51-stick] sticken#8 */ }
+          if (dgpUSEl && _vtUlAuto(firstFill.stitch, 'underlaySpacing')) { dgpUSEl.value = 0.9; _vtUlZeige(dgpUSVEl, true, _vtUlEff(p, 'underlaySpacing')); } /* [r55-regler] */
+          else if (dgpUSEl && isFinite(p.underlaySpacing)) { dgpUSEl.value = p.underlaySpacing; _vtUlZeige(dgpUSVEl, false, null, _dgpMm1(p.underlaySpacing) + ' mm'); if (dgpUSVEl) dgpUSVEl.textContent = _dgpMm1(p.underlaySpacing) + ' mm'; /* [r51-stick] sticken#8 */ }
           var dgpUSLEl = document.getElementById('dgpUnderlayStitchLength');
           var dgpUSLVEl = document.getElementById('dgpUnderlayStitchLengthVal');
-          if (dgpUSLEl && isFinite(p.underlayStitchLength)) { dgpUSLEl.value = p.underlayStitchLength; if (dgpUSLVEl) dgpUSLVEl.textContent = _dgpMm1(p.underlayStitchLength) + ' mm'; /* [r51-stick] sticken#8 */ }
+          if (dgpUSLEl && _vtUlAuto(firstFill.stitch, 'underlayStitchLength')) { dgpUSLEl.value = 0.9; _vtUlZeige(dgpUSLVEl, true, _vtUlEff(p, 'underlayStitchLength')); } /* [r55-regler] */
+          else if (dgpUSLEl && isFinite(p.underlayStitchLength)) { dgpUSLEl.value = p.underlayStitchLength; _vtUlZeige(dgpUSLVEl, false, null, _dgpMm1(p.underlayStitchLength) + ' mm'); if (dgpUSLVEl) dgpUSLVEl.textContent = _dgpMm1(p.underlayStitchLength) + ' mm'; /* [r51-stick] sticken#8 */ }
           /* [VT-UIFIX v1] Underlay-Sub-Sichtbarkeit folgt dem Zahnrad-Status (sub.dataset.open), nicht dem on/off-Haken */
           var subEl = document.getElementById('dgpUnderlaySub');
           if (subEl) subEl.style.display = (subEl.dataset.open === '1') ? 'grid' : 'none';
@@ -61295,6 +61522,8 @@ installBriefToolPreview();
 ["Schwelle",0,null,"Threshold","Seuil","Soglia","Llindar","Prag","Tærskel","Terskel","Κατώφλι","Eşik","Umbral","Limiar","Kynnys","Küszöb","סף","آستانه","थ्रेशोल्ड / सीमा मान","ค่าเกณฑ์","Ambang batas","العتبة","임계값","Ngưỡng","Drempel","Tröskel","Próg","Práh","Порог","Поріг","Prah","Праг","阈值","しきい値"],
 ["Wie der Faden von einer Form zur nächsten geführt wird - durchgehend oder als Sprung.",0,null,"How the thread is routed from one shape to the next - continuous or as a jump.","Comment le fil est conduit d'une forme à la suivante - en continu ou par saut.","Come il filo viene condotto da una forma alla successiva - in continuo o con un salto.","Com es condueix el fil d'una forma a la següent - de manera contínua o com a salt.","Cum este condus firul de la o formă la următoarea - continuu sau ca salt.","Hvordan tråden føres fra en figur til den næste - gennemgående eller som spring.","Hvordan tråden føres fra én figur til den neste - gjennomgående eller som hopp.","Πώς οδηγείται η κλωστή από το ένα σχήμα στο επόμενο - συνεχόμενα ή ως άλμα.","İpliğin bir şekilden diğerine nasıl yönlendirildiği - sürekli veya atlama olarak.","Cómo se conduce el hilo de una forma a la siguiente - de forma continua o como salto.","Como o fio é conduzido de uma forma para a seguinte - de forma contínua ou como salto.","Miten lanka ohjataan muodosta toiseen - jatkuvana vai hyppynä.","Hogyan vezeti a szálat az egyik alakzattól a következőig - folyamatosan vagy ugrásként.","כיצד החוט מנותב מצורה אחת לבאה - ברצף או כקפיצה.","چگونگی هدایت نخ از یک شکل به شکل بعدی - پیوسته یا به‌صورت پرش.","धागा एक आकृति से अगली तक कैसे ले जाया जाता है - निरंतर या छलांग के रूप में।","วิธีการนำด้ายจากรูปร่างหนึ่งไปยังรูปร่างถัดไป - ต่อเนื่องหรือแบบกระโดด","Cara benang dialihkan dari satu bentuk ke bentuk berikutnya - berkelanjutan atau sebagai lompatan.","كيفية توجيه الخيط من شكل إلى آخر - بشكل متواصل أو كقفزة.","실을 한 도형에서 다음 도형으로 어떻게 연결하는지 - 연속 또는 점프로.","Cách chỉ được dẫn từ hình này sang hình tiếp theo - liên tục hoặc dưới dạng bước nhảy.","Hoe de draad van de ene vorm naar de volgende wordt geleid - doorlopend of als sprong.","Hur tråden förs från en form till nästa - löpande eller som hopp.","Sposób prowadzenia nici od jednego kształtu do następnego - ciągły lub jako skok.","Jak je nit vedena z jednoho tvaru do dalšího - souvisle nebo jako skok.","Как нить ведётся от одной фигуры к следующей - непрерывно или переходом.","Як нитка проходить від однієї фігури до наступної - безперервно або переходом.","Ako sa niť vedie z jedného tvaru do ďalšieho - súvisle alebo ako skok.","Как конецът се води от една фигура към следващата - непрекъснато или като прескок.","线如何从一个形状引向下一个形状 - 连续或以跳针方式。","糸を一つの形から次の形へどのように渡すか - 連続または渡り糸を使って。"],
 ["Abstand px",0,null,"Spacing px","Espacement px","Spaziatura px","Espaiat px","Spațiere px","Afstand px","Avstand px","Απόσταση px","Aralık px","Espaciado px","Espaçamento px","Väli px","Távolság px","מרווח px","فاصله px","दूरी px","ระยะห่าง px","Jarak px","المسافة px","간격 px","Khoảng cách px","Afstand px","Avstånd px","Odstęp px","Rozestup px","Расстояние px","Відстань px","Rozostup px","Разстояние px","间距 px","間隔 px"],
+["Abstand zwischen den Unterlage-Reihen in mm. Auto (ganz links, nur Füllungen): dreifacher Reihenabstand der Füllung.",0,null,"Spacing between underlay rows in mm. Auto (far left, fills only): three times the fill row spacing.","Espacement entre les rangées de sous-couche en mm. Auto (tout à gauche, remplissages uniquement) : trois fois l’espacement des rangées du remplissage.","Spaziatura tra le righe del sottostrato in mm. Auto (tutto a sinistra, solo riempimenti): tre volte la spaziatura righe del riempimento.","Espaiat entre les fileres de la subcapa en mm. Auto (tot a l’esquerra, només farciments): el triple de l’espaiat de fileres del farciment.","Spațiere între rândurile stratului de bază în mm. Auto (complet la stânga, doar umpleri): de trei ori spațierea rândurilor umplerii.","Afstand mellem underlag-rækkerne i mm. Auto (helt til venstre, kun fyld): tre gange fyldets rækkeafstand.","Avstand mellom underlag-radene i mm. Auto (helt til venstre, kun fyll): tre ganger fyllets radavstand.","Απόσταση μεταξύ των σειρών του υποστρώματος σε mm. Auto (τέρμα αριστερά, μόνο γεμίσματα): τριπλάσια από την απόσταση σειρών του γεμίσματος.","Alt katman sıraları arasındaki aralık mm cinsinden. Otomatik (en solda, yalnızca dolgular): dolgunun sıra aralığının üç katı.","Espaciado entre las filas de la base en mm. Auto (totalmente a la izquierda, solo rellenos): el triple del espaciado de filas del relleno.","Espaçamento entre as fileiras da base em mm. Auto (totalmente à esquerda, só preenchimentos): o triplo do espaçamento de fileiras do preenchimento.","Aluspistorivien väli millimetreinä. Auto (aivan vasemmalla, vain täytöt): kolme kertaa täytön riviväli.","Az alátét sorai közötti távolság mm-ben. Auto (teljesen balra, csak kitöltések): a kitöltés sortávolságának háromszorosa.","המרווח בין שורות תפר הבסיס ב-mm. אוטומטי (בתחילת המחוון, מילויים בלבד): פי שלושה ממרווח השורות של המילוי.","فاصله بین ردیف‌های زیرلایه به mm. خودکار (ابتدای لغزنده، فقط پُرکن‌ها): سه برابر فاصله ردیف پُرکن.","अंडरले पंक्तियों के बीच की दूरी mm में। ऑटो (बिल्कुल बाईं ओर, केवल भराव): भराव की पंक्ति दूरी का तीन गुना।","ระยะห่างระหว่างแถวชั้นรองเป็นมม. อัตโนมัติ (ซ้ายสุด เฉพาะการเติม): สามเท่าของระยะห่างแถวของการเติม","Jarak antar baris lapisan dasar dalam mm. Auto (paling kiri, hanya isian): tiga kali jarak baris isian.","المسافة بين صفوف الطبقة السفلية بالـ mm. تلقائي (بداية المنزلق، للتعبئة فقط): ثلاثة أضعاف تباعد صفوف التعبئة.","밑자수 행 사이의 간격(mm). 자동(맨 왼쪽, 채움만): 채움 행 간격의 3배.","Khoảng cách giữa các hàng lớp lót tính bằng mm. Auto (ngoài cùng bên trái, chỉ phần tô): gấp ba khoảng cách hàng của phần tô.","Afstand tussen de onderlaagrijen in mm. Auto (helemaal links, alleen vullingen): drie keer de rijafstand van de vulling.","Avstånd mellan underlagsraderna i mm. Auto (längst till vänster, endast fyllningar): tre gånger fyllningens radavstånd.","Odstęp między rzędami podkładu w mm. Auto (skrajnie z lewej, tylko wypełnienia): trzykrotny odstęp rzędów wypełnienia.","Rozestup mezi řadami podkladu v mm. Auto (úplně vlevo, jen výplně): trojnásobek rozestupu řad výplně.","Расстояние между рядами подложки в мм. Авто (крайнее левое положение, только заливки): тройное расстояние между рядами заливки.","Відстань між рядами підкладки в мм. Авто (крайнє ліве положення, лише заливки): потрійна відстань між рядами заливки.","Rozostup medzi radmi podkladu v mm. Auto (úplne vľavo, len výplne): trojnásobok rozostupu radov výplne.","Разстояние между редовете на подложката в мм. Авто (най-вляво, само запълвания): три пъти разстоянието между редовете на запълването.","打底行之间的间距，单位 mm。自动（最左侧，仅限填充）：填充行间距的 3 倍。","下打ちの行間隔（mm）。自動（左端、塗りのみ）：塗りの行間隔の3倍。"],
+["Länge der Unterlage-Stiche in mm. Auto (ganz links, nur Füllungen): wie die Stichlänge der Füllung.",0,null,"Length of the underlay stitches in mm. Auto (far left, fills only): same as the fill stitch length.","Longueur des points de sous-couche en mm. Auto (tout à gauche, remplissages uniquement) : identique à la longueur de point du remplissage.","Lunghezza dei punti di sottostrato in mm. Auto (tutto a sinistra, solo riempimenti): uguale alla lunghezza punto del riempimento.","Longitud de les puntades de subcapa en mm. Auto (tot a l’esquerra, només farciments): igual que la longitud de puntada del farciment.","Lungimea cusăturilor stratului de bază în mm. Auto (complet la stânga, doar umpleri): la fel ca lungimea cusăturii umplerii.","Længde af underlag-stingene i mm. Auto (helt til venstre, kun fyld): samme som fyldets stinglængde.","Lengde på underlag-stingene i mm. Auto (helt til venstre, kun fyll): samme som fyllets stinglengde.","Μήκος των βελονιών υποστρώματος σε mm. Auto (τέρμα αριστερά, μόνο γεμίσματα): ίδιο με το μήκος βελονιάς του γεμίσματος.","Alt katman dikişlerinin uzunluğu mm cinsinden. Otomatik (en solda, yalnızca dolgular): dolgunun dikiş uzunluğuyla aynı.","Longitud de las puntadas de base en mm. Auto (totalmente a la izquierda, solo rellenos): igual que la longitud de puntada del relleno.","Comprimento dos pontos de base em mm. Auto (totalmente à esquerda, só preenchimentos): igual ao comprimento do ponto do preenchimento.","Aluspistojen pituus millimetreinä. Auto (aivan vasemmalla, vain täytöt): sama kuin täytön pistopituus.","Az alátét öltéseinek hossza mm-ben. Auto (teljesen balra, csak kitöltések): megegyezik a kitöltés öltéshosszával.","אורך תפרי הבסיס ב-mm. אוטומטי (בתחילת המחוון, מילויים בלבד): כמו אורך התפר של המילוי.","طول کوک‌های زیرلایه به mm. خودکار (ابتدای لغزنده، فقط پُرکن‌ها): برابر با طول کوک پُرکن.","अंडरले टाँकों की लंबाई mm में। ऑटो (बिल्कुल बाईं ओर, केवल भराव): भराव की टाँका लंबाई के बराबर।","ความยาวฝีเข็มชั้นรองเป็นมม. อัตโนมัติ (ซ้ายสุด เฉพาะการเติม): เท่ากับความยาวฝีเข็มของการเติม","Panjang tusukan lapisan dasar dalam mm. Auto (paling kiri, hanya isian): sama dengan panjang tusukan isian.","طول غرز الطبقة السفلية بالـ mm. تلقائي (بداية المنزلق، للتعبئة فقط): مثل طول غرزة التعبئة.","밑자수 스티치의 길이(mm). 자동(맨 왼쪽, 채움만): 채움 스티치 길이와 같음.","Chiều dài mũi lớp lót tính bằng mm. Auto (ngoài cùng bên trái, chỉ phần tô): bằng chiều dài mũi của phần tô.","Lengte van de onderlaagsteken in mm. Auto (helemaal links, alleen vullingen): gelijk aan de steeklengte van de vulling.","Längd på underlagsstygnen i mm. Auto (längst till vänster, endast fyllningar): samma som fyllningens stygnlängd.","Długość ściegów podkładu w mm. Auto (skrajnie z lewej, tylko wypełnienia): taka sama jak długość ściegu wypełnienia.","Délka stehů podkladu v mm. Auto (úplně vlevo, jen výplně): stejná jako délka stehu výplně.","Длина стежков подложки в мм. Авто (крайнее левое положение, только заливки): как длина стежка заливки.","Довжина стібків підкладки в мм. Авто (крайнє ліве положення, лише заливки): як довжина стібка заливки.","Dĺžka stehov podkladu v mm. Auto (úplne vľavo, len výplne): rovnaká ako dĺžka stehu výplne.","Дължина на бодовете на подложката в мм. Авто (най-вляво, само запълвания): като дължината на бода на запълването.","打底针的长度，单位 mm。自动（最左侧，仅限填充）：与填充针长相同。","下打ちステッチの長さ（mm）。自動（左端、塗りのみ）：塗りのステッチ長と同じ。"],
 ["Abstand zwischen den Unterlage-Reihen in mm",0,null,"Spacing between underlay rows in mm","Espacement entre les rangées de sous-couche en mm","Spaziatura tra le righe del sottostrato in mm","Espaiat entre les fileres de la subcapa en mm","Spațiere între rândurile stratului de bază în mm","Afstand mellem underlag-rækkerne i mm","Avstand mellom underlag-radene i mm","Απόσταση μεταξύ των σειρών του υποστρώματος σε mm","Alt katman sıraları arasındaki aralık mm cinsinden","Espaciado entre las filas de la base en mm","Espaçamento entre as fileiras da base em mm","Aluspistorivien väli millimetreinä","Az alátét sorai közötti távolság mm-ben","המרווח בין שורות תפר הבסיס ב-mm","فاصله بین ردیف‌های زیرلایه به mm","अंडरले पंक्तियों के बीच की दूरी mm में","ระยะห่างระหว่างแถวชั้นรองเป็นมม.","Jarak antar baris lapisan dasar dalam mm","المسافة بين صفوف الطبقة السفلية بالـ mm","밑자수 행 사이의 간격(mm)","Khoảng cách giữa các hàng lớp lót tính bằng mm","Afstand tussen de onderlaagrijen in mm","Avstånd mellan underlagsraderna i mm","Odstęp między rzędami podkładu w mm","Rozestup mezi řadami podkladu v mm","Расстояние между рядами подложки в мм","Відстань між рядами підкладки в мм","Rozostup medzi radmi podkladu v mm","Разстояние между редовете на подложката в мм","打底行之间的间距，单位 mm","下打ちの行間隔（mm）"],
 ["Alle Stick-Einstellungen auf Standard zurücksetzen? Das kann nicht rückgängig gemacht werden.",0,null,"Reset all embroidery settings to default? This cannot be undone.","Réinitialiser tous les réglages de broderie aux valeurs par défaut ? Cette action est irréversible.","Ripristinare tutte le impostazioni di ricamo ai valori predefiniti? L'operazione non può essere annullata.","Voleu restablir tots els ajustos de brodat als valors predeterminats? Això no es pot desfer.","Resetați toate setările de broderie la valorile implicite? Această acțiune nu poate fi anulată.","Nulstil alle broderiindstillinger til standard? Dette kan ikke fortrydes.","Tilbakestille alle broderiinnstillinger til standard? Dette kan ikke angres.","Επαναφορά όλων των ρυθμίσεων κεντήματος στις προεπιλογές; Αυτό δεν μπορεί να αναιρεθεί.","Tüm nakış ayarları varsayılana sıfırlansın mı? Bu geri alınamaz.","¿Restablecer todos los ajustes de bordado a los valores predeterminados? Esto no se puede deshacer.","Redefinir todas as configurações de bordado para os valores padrão? Isso não pode ser desfeito.","Palautetaanko kaikki kirjonta-asetukset oletuksiksi? Tätä ei voi kumota.","Visszaállítja az összes hímzésbeállítást az alapértelmezettre? Ez nem vonható vissza.","לאפס את כל הגדרות הרקמה לברירת המחדל? לא ניתן לבטל פעולה זו.","همه تنظیمات گلدوزی به حالت پیش‌فرض بازنشانی شود؟ این کار قابل بازگردانی نیست.","सभी कढ़ाई सेटिंग्स डिफ़ॉल्ट पर रीसेट करें? इसे पूर्ववत नहीं किया जा सकता।","รีเซ็ตการตั้งค่างานปักทั้งหมดกลับเป็นค่าเริ่มต้นหรือไม่? การกระทำนี้ย้อนกลับไม่ได้","Setel ulang semua pengaturan bordir ke default? Ini tidak dapat dibatalkan.","إعادة تعيين جميع إعدادات التطريز إلى الوضع الافتراضي؟ لا يمكن التراجع عن ذلك.","모든 자수 설정을 기본값으로 재설정할까요? 이 작업은 되돌릴 수 없습니다.","Đặt lại tất cả cài đặt thêu về mặc định? Thao tác này không thể hoàn tác.","Alle borduurinstellingen resetten naar de standaardwaarden? Dit kan niet ongedaan worden gemaakt.","Återställa alla broderiinställningar till standard? Detta kan inte ångras.","Zresetować wszystkie ustawienia haftu do domyślnych? Tego nie można cofnąć.","Obnovit všechna nastavení výšivky na výchozí? Tuto akci nelze vrátit.","Сбросить все настройки вышивки к стандартным? Это нельзя отменить.","Скинути всі налаштування вишивки до стандартних? Це не можна скасувати.","Obnoviť všetky nastavenia výšivky na predvolené? Túto akciu nemožno vrátiť.","Да се нулират всички настройки за бродерия до стандартните? Това не може да бъде отменено.","将所有刺绣设置重置为默认值？此操作不可撤销。","すべての刺繍設定を初期値に戻しますか？この操作は元に戻せません。"],
 ["Ansicht - Regler wirken auf das Canvas-Design, erst „Neu berechnen\" wechselt dorthin",0,null,"View - sliders affect the canvas design, only \"Recalculate\" switches over to it","Aperçu - les curseurs agissent sur le design du plan de travail, seul « Recalculer » bascule vers celui-ci","Anteprima - i cursori agiscono sul design dell'area di disegno, solo «Ricalcola» passa a esso","Vista prèvia - els controls actuen sobre el disseny del llenç, només «Recalcular» hi canvia","Previzualizare - glisoarele acționează asupra designului de pe planșă, doar „Recalculează” comută la acesta","Visning - skyderne virker på designet på tegnefladen, først \"Genberegn\" skifter dertil","Visning - glidebryterne virker på designet på tegneflaten, først \"Beregn på nytt\" bytter dit","Προβολή - οι ρυθμιστές επιδρούν στο σχέδιο του καμβά, μόνο το «Επανυπολογισμός» μεταβαίνει εκεί","Görünüm - kaydırıcılar tuvaldeki tasarıma etki eder, ancak „Yeniden hesapla\" oraya aktarır","Vista previa - los controles actúan sobre el diseño del lienzo, solo «Recalcular» cambia a él","Pré-visualização - os controles atuam sobre o design da área de desenho, só «Recalcular» muda para ele","Näkymä - liukusäätimet vaikuttavat piirtoalueen suunnitelmaan, vasta \"Laske uudelleen\" vaihtaa siihen","Nézet - a csúszkák a rajzterületen lévő tervre hatnak, csak az „Újraszámítás\" viszi át oda","תצוגה - המחוונים משפיעים על העיצוב שעל משטח הציור, רק „חישוב מחדש“ מעביר לשם","نمایش - لغزنده‌ها روی طرح بوم اثر می‌گذارند، تنها „محاسبه مجدد“ به آنجا منتقل می‌کند","दृश्य - स्लाइडर कैनवास डिज़ाइन पर असर डालते हैं, केवल „फिर से गणना करें“ पर वहाँ स्थानांतरित होता है","มุมมอง - แถบเลื่อนมีผลกับดีไซน์บนพื้นที่วาด เมื่อกด „คำนวณใหม่“ เท่านั้นจึงจะย้ายไปที่นั่น","Tampilan - Penggeser memengaruhi desain di kanvas, hanya „Hitung ulang“ yang memindahkannya ke sana","العرض - تؤثر المنزلقات على تصميم لوحة الرسم، والانتقال إلى هناك يتم فقط عبر „إعادة الحساب“","보기 - 슬라이더는 캔버스 디자인에 적용되며, 「다시 계산」을 눌러야 그곳으로 전환됩니다","Xem trước - Các thanh trượt tác động lên thiết kế trên vùng vẽ, chỉ khi „Tính lại“ mới chuyển sang đó","Weergave - schuifregelaars werken op het ontwerp op het tekengebied, pas \"Opnieuw berekenen\" schakelt daarheen","Vy - reglagen verkar på designen på ritytan, först \"Beräkna om\" växlar dit","Widok - suwaki działają na projekt na obszarze roboczym, dopiero „Przelicz ponownie\" przenosi je tam","Zobrazení - posuvníky působí na návrh na plátně, teprve „Přepočítat\" je tam přenese","Вид - регуляторы действуют на дизайн холста, только «Пересчитать» переключает туда","Вигляд - регулятори діють на дизайн полотна, лише «Перерахувати» перемикає туди","Zobrazenie - posuvníky pôsobia na návrh na kresliacej ploche, až „Prepočítať\" ich tam prenesie","Изглед - плъзгачите действат върху дизайна на платното, само „Преизчисли“ превключва натам","视图 - 滑块作用于画布设计，需先点击「重新计算」才会切换过去","表示 - スライダーはキャンバスのデザインに作用します。「再計算」を押して初めてそこへ切り替わります"],
@@ -62630,6 +62859,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-07', t:'VT-20261207-local-r56', c:null},
     {d:'2026-12-07', t:'VT-20261207-local-r54.2', c:null},
     {d:'2026-12-03', t:'VT-20261203-local-r54.1', c:null},
     {d:'2026-12-01', t:'VT-20261201-local-r54', c:null},

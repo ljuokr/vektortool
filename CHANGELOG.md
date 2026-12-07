@@ -1,5 +1,58 @@
 # Changelog
 
+## 7 December 2026 — r56
+
+Release build `VT-20261207-local-r56`, byte-identical to the tested local file
+(SHA-256 `356f94a878454a68f6fe368f15129bac73f582cdaec8758fb74efd3e323be4e7`).
+Embroidery now follows Ink/Stitch 3.3 for fill angle, fill underlay and satin, and plans trims in traced areas anew.
+It includes r54.2. All designs are recalculated: the stitch cache version changes from 275 to 279. Most embroidery
+files differ from r54.1.
+
+- Fill angle: the angle of fill rows is now measured counterclockwise, as in Ink/Stitch. A fill set to 30° now runs
+  up to the right instead of down to the right. Projects, autosaves and files from earlier versions are converted once
+  when they are opened, so they keep their row direction. The conversion is not applied twice. Vertical rows (90°)
+  are calculated as before.
+- Fill underlay: every fill now gets an underlay like Ink/Stitch, also small shapes, with rows three times the fill row
+  spacing apart. Underlay rows shorter than 2 mm are left out, so narrow tips no longer collect stitches. The underlay
+  sliders have a new leftmost position «Auto», which follows the fill settings; values you set yourself are kept.
+  Fills therefore embroider differently from r54.1: the largest traced photos have about 12 % more stitches.
+- Satin: satin bands are now a true zigzag counted from tip to tip, as in Ink/Stitch, without stitches shorter than
+  0.5 mm. With the new default spacing of 0.4 mm, new satin shapes are twice as dense as in r54.1. Satin in projects
+  from earlier versions is converted once when opened (spacing doubled), so it embroiders with the same density as
+  before. Very wide satin that is split from 7 mm on now staggers the split points, and the stitch order in tight
+  curves no longer leaves long stitches (longest stitch in a test spiral 7.0 → 3.1 mm). Lettering is unchanged.
+- Start stitch: after a jump to an open line (running stitch, bean stitch, zigzag, satin band) the needle now goes down
+  at the start point, as in Ink/Stitch.
+- Trims in fills: the parts of a traced colour area are now embroidered one after another, underlay and fill per part,
+  instead of all underlays first. In fills, a jump between parts that would leave thread lying visibly on top is
+  trimmed from 2 mm on, longer jumps from 5 mm on as before. The largest test photos need fewer trims than in r54.1
+  (1372 → 935, 757 → 666) and leave less loose thread on top. Very short sections between two trims are no longer
+  tied off, which avoids knots of tiny stitches. Lettering keeps its trims.
+- Calculation time: the underlay of every fill and the new trim planning both take time. The trim planning alone adds
+  about 15 to 20 % for a large traced photo.
+- Translations: the two new help texts for the underlay sliders are available in all 31 interface languages. They have
+  not been reviewed by native speakers.
+- Opening r56 files in older versions: an older version shows fill angles of r56 files mirrored (30° as 150°) and
+  embroiders satin with half the density, without a warning. Open r56 files only with r56 or later.
+
+Embroidery has not been tested on a physical machine. A test sample (100 × 100 mm) with the same design in r54.1 and
+r56 is prepared for the first stitch-out.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 7 December 2026), run as
+four parallel strands, with the timing-sensitive tests (T04, T23) run alone afterwards. Embroidery is calculated by counted
+work, so the parallel run does not change any embroidery file. One upgrade check (T01b, a downloaded backup compared with
+the stored record) differed under the parallel load in all three browsers and passed 9 of 9 in each browser when run alone.
+Compared with the tested r56 build before the trim change in fills, all embroidery files are identical except multi-part
+fills with jumps of 2 to 5 mm that would leave thread on top: those now have additional trims (traced colour motifs
+9,120 → 10,102 trims in Chrome) and no other change, with the same coverage. Lettering, satin bands, the shape matrix
+without multi-part fills and black-and-white traced motifs are unchanged. Ten designs give byte-identical DST and PES files
+when calculated twice and with a four times throttled CPU. Known deviations are unchanged from r54: one SVG text layout
+case per browser (T03) and the travel length of one small tatami text in Firefox (T23). One island check of the lettering
+test (T23) now counts one more trim with island planning than without in one case, because a jump that left 7 mm of thread
+over bare fabric is now trimmed; this is intended. 61 further quality test cases (shapes, hard cases, lettering) give the
+same files as the r56 build before the trim change. Embroidery has not yet been checked on a physical machine; a 100 × 100 mm
+test sample for r54.1 and r56 is prepared.
+
 ## 7 December 2026 — r54.2
 
 Release build `VT-20261207-local-r54.2`, byte-identical to the tested local file

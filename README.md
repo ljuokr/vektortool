@@ -10,11 +10,16 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 7 December 2026 release uses the tested `VT-20261207-local-r54.2` build
+The 7 December 2026 release uses the tested `VT-20261207-local-r56` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `d7677b07212a863cee2558b45bcd9642ffbf827920149a978012a3c7d0e7b682`).
-r54.2 fixes layout problems with long translations, right-to-left languages and small screens,
-limits very large imports and adds a Content Security Policy. Embroidery is unchanged.
+to the tested file; SHA-256 `356f94a878454a68f6fe368f15129bac73f582cdaec8758fb74efd3e323be4e7`).
+r56 brings embroidery closer to Ink/Stitch 3.3: fill angles are counted counterclockwise, every fill gets an
+underlay, satin bands are a true zigzag (new satin shapes twice as dense), and traced photos need fewer trims
+and leave less loose thread on top. Projects from older versions are converted once when opened; r56 files
+opened in older versions show mirrored fill angles and half-density satin. Embroidery has not yet been tested
+on a physical machine.
+r54.2 fixed layout problems with long translations, right-to-left languages and small screens,
+limited very large imports and added a Content Security Policy.
 r54.1 restored the anonymous visit counter of the web version.
 r54 closes three ways for dropped text and embroidery files to insert active content,
 revises the translations in all 31 languages, keeps embroidery caches out of the undo
