@@ -1,5 +1,32 @@
 # Changelog
 
+## 7 December 2026 — r54.2
+
+Release build `VT-20261207-local-r54.2`, byte-identical to the tested local file
+(SHA-256 `d7677b07212a863cee2558b45bcd9642ffbf827920149a978012a3c7d0e7b682`).
+Layout fixes for long translations, right-to-left languages and small screens, limits for very large imports and a Content Security Policy. Embroidery is unchanged: the stitch cache version stays at 275, so designs are not recalculated.
+
+- Layout: the image tracer header wraps onto a second line when the texts do not fit, so «Test image» and «More options» no longer overlap in Russian, Ukrainian, Bulgarian and Greek at 1280 and 1440 px. The colour palette stays inside the window in Arabic, Hebrew and Persian. On phones the mirror and line style popups stay on screen. In the embroidery panel the «mixed» note of a slider value (for example «3.0 mm · mixed») moves to its own line instead of being cut off, and the embroidery preview shows its «Speed» label again at tablet width. The context menu is kept inside the window at the bottom, so its last entries can be reached, and its «Duplicate mirrored» submenu opens on the side with free space.
+- Import limits: an SVG file that expands to more than 100,000 elements (copies made through `use` references included) or to more than 50,000 shapes is refused with a message before anything is inserted. Before, 971 bytes of nested `use` references gave 10,000 shapes, and one more level could freeze the tab. Images larger than 40 MB or 100 megapixels are not opened, both when inserted unchanged and in the image tracer. The largest traced test motif has 10,589 shapes, and photos from current phones have 12 to 50 megapixels.
+- Images in drawings: an image object may only hold an embedded raster image (PNG, JPEG, GIF, WebP, AVIF or BMP), the same rule that already applied when opening project files. Nothing that could be saved before changes.
+- Content Security Policy: the page now declares which sources it may use. Scripts run only from the page itself and from the visit counter, network requests go only to the page itself and to the visit counter, and forms, plugins and frames are blocked. Images dragged in from other websites keep working. Because the app is a single file with inline code, the policy cannot stop injected code from running. It limits what such code could load or send.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (74 test runs, 7 December 2026).
+Traced motifs (T08) and the shape matrix (T21) give the same embroidery files as r54 in all compared browsers. Ten
+designs give byte-identical DST and PES files when calculated twice and with a four times throttled CPU, and the same
+DST and PES files as r54. Known deviations are unchanged from r54: one SVG text layout case per browser (T03) and the
+travel length of one small tatami text in Firefox (T23). The SVG text test had to be adapted because the new policy
+blocks string evaluation inside the page, which only the test itself used. The import limits were checked with
+harmless test files in all three browsers: nested `use` references, 120,000 elements, 60,000 shapes, an image of
+100 megapixels and a 41 MB file are refused with a message, while a 99 megapixel image, normal PNG, JPEG and SVG files
+and the largest traced test motif open as in r54.1. The Content Security Policy caused no violation when the file was
+opened locally, from a local server and under the vektortool.app address (simulated) in all three browsers: fonts,
+workers, the image tracer, the camera (simulated device), export, import, pasting and dragged web images work, and the
+visit counter runs only under vektortool.app. The five new messages were then added in all 31 languages. The release file differs from
+the first tested file only in six lines of the language table, and the full regression was repeated on it with the
+same result. Embroidery has not yet been checked on a physical machine, and the translations of the new messages
+have not been reviewed by native speakers.
+
 ## 3 December 2026 — r54.1
 
 Release build `VT-20261203-local-r54.1`, byte-identical to the tested local file

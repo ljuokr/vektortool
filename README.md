@@ -10,10 +10,12 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 3 December 2026 release uses the tested `VT-20261203-local-r54.1` build
+The 7 December 2026 release uses the tested `VT-20261207-local-r54.2` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `3692aefddfd3211746c28aa280558b9124e5d8443360cf8fe4322a7daa96dd09`).
-r54.1 restores the anonymous visit counter of the web version, everything else is r54.
+to the tested file; SHA-256 `d7677b07212a863cee2558b45bcd9642ffbf827920149a978012a3c7d0e7b682`).
+r54.2 fixes layout problems with long translations, right-to-left languages and small screens,
+limits very large imports and adds a Content Security Policy. Embroidery is unchanged.
+r54.1 restored the anonymous visit counter of the web version.
 r54 closes three ways for dropped text and embroidery files to insert active content,
 revises the translations in all 31 languages, keeps embroidery caches out of the undo
 history and autosave, and raises the laser point limit for engraving areas.

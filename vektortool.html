@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261203-local-r54.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261207-local-r54.2 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -68,6 +68,8 @@
 <!DOCTYPE html>
 <html lang="de-CH" translate="no">
 <head>
+<!-- [r54.2-csp] Content-Security-Policy, Begründung in runs/r54.2/sicherheit/make-r54-2-csp.py -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://gc.zgo.at; style-src 'unsafe-inline'; img-src data: blob: https: http:; font-src data:; connect-src 'self' blob: https://lujokr.goatcounter.com; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>
 /* This separate offline edition must never overwrite the main edition's autosave.
    Expose an isolated Storage-compatible facade before any application scripts run. */
@@ -1589,12 +1591,11 @@ body.stick-mode #stitchPanel .stitch-content[data-stab="type"] { display:none !i
    auf dem Handy (375px) hatte die Ergebnis-Spalte 0px, "Uebernehmen" und "x" lagen
    ausserhalb des Modals, die Topbar-Gruppen ueberdeckten sich bis ~1165px.
    Alle Regeln greifen NUR unter 1200px / 740px / 600px, Desktop bleibt unberuehrt. */
-@media (max-width:1199px) {
-  /* Topbar: rechte Gruppe rutscht in eine zweite Zeile, statt die linke zu ueberdecken */
-  .tracer-topbar { flex-wrap:wrap; row-gap:var(--space-3); }
-  .tracer-topbar > div:first-child { flex-wrap:wrap; row-gap:var(--space-3); }
-  .tracer-topbar-actions { margin-left:auto; }
-}
+/* [r54.2-layout-1] Umbruch in jeder Breite erlaubt (vorher nur unter 1200px): lange Texte (ru, uk, bg, el)
+   ueberdeckten bei 1280/1440px «Testbild» mit «Weitere Optionen». Passt alles in eine Zeile, bleibt es einzeilig. */
+.tracer-topbar { flex-wrap:wrap; row-gap:var(--space-3); }
+.tracer-topbar > div:first-child { flex-wrap:wrap; row-gap:var(--space-3); }
+.tracer-topbar-actions { margin-left:auto; }
 @media (max-width:740px) {
   /* Modal randlos, eine Spalte: Topbar / Vorschau (feste Hoehe) / Bedienung (scrollt) */
   #tracerModal { margin:0; border-radius:0; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 36vh minmax(0,1fr); grid-template-rows:auto 36dvh minmax(0,1fr); }
@@ -5277,8 +5278,8 @@ function normalizeShapeSchema(shape) {
   /* Import-Haertung (XSS): nicht vertrauenswuerdige Felder aus .linea/SVG neutralisieren */
   if (typeof shape.fontFamily === 'string') shape.fontFamily = shape.fontFamily.replace(/['"<>]/g, '');
   if (typeof shape.src === 'string') {
-    if (!/^(data:image\/|blob:|https?:)/i.test(shape.src)) shape.src = '';
-    else shape.src = shape.src.replace(/["'<>]/g, '');
+    /* [r54.2-sicherheit-7] gleiche Regel wie _vtValidateProjectImport: kein https:, kein blob:, nur Rasterbytes */
+    if (!/^data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,[A-Za-z0-9+/\s]*={0,2}$/i.test(shape.src)) shape.src = _vtRasterDataUrl(shape.src) || '';
   }
   /* security-farben v1: Farb-/Stroke-Felder aus .linea/SVG neutralisieren - sonst Attribut-Breakout/XSS via stroke="..." / fill="..." (renderShape -> innerHTML) */
   ['stroke', 'fill', 'textColor', 'pathStroke'].forEach(function (k) { if (typeof shape[k] === 'string') shape[k] = shape[k].replace(/["'<>]/g, ''); });
@@ -7074,12 +7075,23 @@ var paletteTarget = null; // 'stroke' or 'fill'
 
 var paletteExpanded = false;
 
+/* [r54.2-layout-2] Popup waagrecht im Bildschirm halten: links am Auslöser, sonst so weit nach links wie nötig.
+   Nach dem nächsten Bild nochmals, weil die Übersetzung die Texte erst danach austauscht und die Breite ändert. */
+window._vtPopupClampX = function(popup, left) {
+  function setzen() {
+    if (popup.style.display === 'none') return;
+    popup.style.left = '0px'; /* volle Breite messen, am rechten Rand wäre das Popup zusammengedrückt */
+    popup.style.left = Math.max(4, Math.min(left, window.innerWidth - popup.offsetWidth - 4)) + 'px';
+  }
+  setzen(); requestAnimationFrame(setzen);
+};
 function showPalettePopup(target, anchorEl) {
   paletteTarget = target;
   var popup = $('palettePopup');
   var rect = anchorEl.getBoundingClientRect();
   popup.style.left = rect.left + 'px';
   popup.style.display = 'block';
+  popup._vtAnkerLinks = rect.left; /* [r54.2-layout-2] auch fürs Aufklappen */
   buildPaletteContent(popup, target);
 }
 
@@ -7126,6 +7138,7 @@ function buildPaletteContent(popup, target) {
     paletteExpanded = !paletteExpanded;
     buildPaletteContent(popup, paletteTarget);
   });
+  if (popup._vtAnkerLinks != null) _vtPopupClampX(popup, popup._vtAnkerLinks); /* [r54.2-layout-2] */
   popup.querySelector('#ppCustomBtn').addEventListener('click', function(e) {
     e.stopPropagation();
     var colorInput = $(target === 'stroke' ? 'strokeColor' : 'fillColor');
@@ -14658,10 +14671,33 @@ canvasEl.addEventListener('contextmenu', function(e){
   // Position near cursor, keep on screen
   var mx = e.clientX, my = e.clientY;
   ctxMenuEl.style.display = 'block';
-  var mw = ctxMenuEl.offsetWidth, mh = ctxMenuEl.offsetHeight;
-  if (mx + mw > window.innerWidth) mx = window.innerWidth - mw - 4;
-  if (my + mh > window.innerHeight) my = window.innerHeight - mh - 4;
-  ctxMenuEl.style.left = mx + 'px'; ctxMenuEl.style.top = my + 'px';
+  /* [r54.2-layout-5] Klemmen sofort und nach dem nächsten Bild: die Übersetzung tauscht die Texte erst nach
+     innerHTML aus, das Menü wird dabei höher oder breiter. Untermenüs gehen nach links, wenn rechts kein Platz ist,
+     passen sie auf keiner Seite (Handy), öffnen sie unter dem Eintrag und bleiben im Bildschirm. */
+  var _ctxX = mx, _ctxY = my;
+  var _ctxKlemmen = function() {
+    if (ctxMenuEl.style.display === 'none') return;
+    var mw = ctxMenuEl.offsetWidth, mh = ctxMenuEl.offsetHeight, x = _ctxX, y = _ctxY;
+    if (x + mw > window.innerWidth) x = window.innerWidth - mw - 4;
+    if (y + mh > window.innerHeight) y = window.innerHeight - mh - 4;
+    ctxMenuEl.style.left = Math.max(4, x) + 'px'; ctxMenuEl.style.top = Math.max(4, y) + 'px';
+    ctxMenuEl.querySelectorAll('.ctx-submenu').forEach(function(sub) {
+      sub.classList.remove('vt-left'); sub.style.left = sub.style.top = sub.style.marginLeft = '';
+      var d = sub.style.display; sub.style.display = 'block';
+      var r = sub.getBoundingClientRect();
+      if (r.right > window.innerWidth - 4) {
+        sub.classList.add('vt-left');
+        if (sub.getBoundingClientRect().left < 4) {
+          var pr = sub.parentElement.getBoundingClientRect();
+          sub.classList.remove('vt-left');
+          sub.style.marginLeft = '0px'; sub.style.top = pr.height + 'px';
+          sub.style.left = (Math.max(4, window.innerWidth - 4 - r.width) - pr.left) + 'px';
+        }
+      }
+      sub.style.display = d;
+    });
+  };
+  _ctxKlemmen(); requestAnimationFrame(_ctxKlemmen);
   // Bind actions
   ctxMenuEl.querySelectorAll('[data-ctx]').forEach(function(el) {
     el.addEventListener('click', function(ev) {
@@ -18729,6 +18765,7 @@ $('linestyleBtn').addEventListener('click', function(e) {
   popup.style.display = 'block';
   var rect = this.getBoundingClientRect();
   popup.style.left = rect.left + 'px';
+  _vtPopupClampX(popup, rect.left); /* [r54.2-layout-3] */
   /* per Tastatur geöffnet (detail 0): Fokus in die erste Auswahlliste */
   if (e.detail === 0) { var f0 = popup.querySelector('select,button'); if (f0) f0.focus(); }
   /* Bind events inside popup */
@@ -18833,6 +18870,7 @@ function _showMirrorPopup(dir) {
   var rect = $('mirV').getBoundingClientRect(); /* [r51-spiegel] #mirH ist versteckt (Rechteck 0), immer am sichtbaren Knopf */
   popup.style.left = rect.left + 'px';
   popup.style.display = 'block';
+  _vtPopupClampX(popup, rect.left); /* [r54.2-layout-3] */
   /* [r52-rest] Regler aus state.mirror füllen (Import, Neuladen), sonst überschreibt _applyMirrorPopup die geladenen Werte */
   var _mSt = state.mirror;
   [['mirAxesCount', 'axesCount'], ['mirAxesSpacing', 'axesSpacing'], ['mirAxesTilt', 'axesTilt'], ['mirRelTilt', 'relTilt']].forEach(function(a) { if (_mSt[a[1]] != null && isFinite(_mSt[a[1]])) $(a[0]).value = _mSt[a[1]]; });
@@ -21270,6 +21308,10 @@ function dxfToSvg(text){
   return { svg:s, stats:stats, warnings:warnings, unit:unitName, assumedUnits:assumedUnits, drawables:drawables };
 }
 
+/* [r54.2-sicherheit-4/6] Meldung für zu grosse SVG-Dateien (Elemente, use-Kopien oder Formen) */
+function _vtImportTooLarge() {
+  return 'Die Datei ist zu gross (mehr als 100 000 Elemente oder 50 000 Objekte, Verweise mit use mitgezählt). Vektortool öffnet sie nicht, damit der Browser nicht hängen bleibt.';
+}
 function parseSvgToShapes(svgStr, fontPhase) {
   /* Parse completely before callers may commit any geometry. Unsupported paint
      or viewport semantics must never silently become fabrication material. */
@@ -21285,6 +21327,7 @@ function parseSvgToShapes(svgStr, fontPhase) {
     var skipUse = { href: 1, 'xlink:href': 1, x: 1, y: 1, width: 1, height: 1, transform: 1, id: 1 };
     var skipSym = { id: 1, viewBox: 1, preserveAspectRatio: 1, x: 1, y: 1, width: 1, height: 1, refX: 1, refY: 1 };
     function num(v) { return /%/.test(v || '') ? NaN : (v == null || v === '' ? 0 : parseFloat(v)); }
+    var budget = svg.getElementsByTagName('*').length; /* [r54.2-sicherheit-4] */
     for (var pass = 0; pass < 8; pass++) {
       var uses = Array.prototype.slice.call(svg.getElementsByTagName('use')), changed = false;
       uses.forEach(function (u) {
@@ -21295,6 +21338,9 @@ function parseSvgToShapes(svgStr, fontPhase) {
         var x = num(u.getAttribute('x')), y = num(u.getAttribute('y'));
         if (!isFinite(x) || !isFinite(y)) return;
         var tf = (u.getAttribute('transform') || '') + (x || y ? ' translate(' + x + ',' + y + ')' : '');
+        /* [r54.2-sicherheit-4] Mengengrenze vor dem Klonen: Kopie plus umhüllende <g> */
+        budget += target.getElementsByTagName('*').length + 2;
+        if (budget > _VT_IMPORT_MAX_ELEMENTS) throw new Error(_vtImportTooLarge());
         var tag = target.tagName.toLowerCase(), inner, ai;
         if (tag === 'symbol' || tag === 'svg') {
           inner = doc.createElementNS(NS, 'g');
@@ -21320,6 +21366,7 @@ function parseSvgToShapes(svgStr, fontPhase) {
       if (!changed) break;
     }
   })();
+  if (svg.getElementsByTagName('*').length > _VT_IMPORT_MAX_ELEMENTS) throw new Error(_vtImportTooLarge()); /* [r54.2-sicherheit-6] */
 
   var results = [];
   var fontRequests = [];
@@ -21935,6 +21982,7 @@ function parseSvgToShapes(svgStr, fontPhase) {
     }
   }
 
+  if (results.length > _VT_IMPORT_MAX_SHAPES) throw new Error(_vtImportTooLarge()); /* [r54.2-sicherheit-6] */
   finiteGeometry(results);
   for (var ri2 = 0; ri2 < results.length; ri2++) {
     renderableGeometry(results[ri2]);
@@ -23682,6 +23730,11 @@ $('importFile').addEventListener('change', function(e){
 
 /* Original-Bildimport: gemeinsam fuer Wahldialog und MIME-losen Fallback.
    Erst nach erfolgreichem Lesen UND Decodieren entstehen Formen/Undo-Eintraege. */
+/* [r54.2-sicherheit-6] Importgrenzen (Entscheid Lukas). Grosszügig über echtem Gebrauch:
+   grösstes Testmotiv 10 589 Pfade, Handyfotos 12 bis 50 Megapixel und unter 25 MB. 40 MiB Bild
+   ergeben gut 53 MiB Base64 und passen damit noch in ein SVG-Projekt (_vtProjectSvgMaxBytes 64 MiB). */
+var _VT_IMPORT_MAX_ELEMENTS = 100000, _VT_IMPORT_MAX_SHAPES = 50000;
+var _VT_IMPORT_MAX_PIXELS = 100000000, _VT_IMPORT_MAX_BYTES = 40 * 1024 * 1024;
 function _vtRasterDataUrl(data) {
   if(typeof data!=='string')return null;
   var comma=data.indexOf(',');
@@ -23751,6 +23804,7 @@ function _vtImportRasterOriginal(file,generation) {
         if (finished) return;
         if(!current()){cancel();return;}
         if (!(img.width > 0 && img.height > 0 && isFinite(img.width) && isFinite(img.height))) { fail('Bildgrösse ist ungültig.'); return; }
+        if (img.width * img.height > _VT_IMPORT_MAX_PIXELS) { fail('Das Bild hat mehr als 100 Megapixel.'); return; } /* [r54.2-sicherheit-6] */
         var committed=false;
         try {
         pu();
@@ -23775,6 +23829,7 @@ function _vtImportRasterOriginal(file,generation) {
       };
       img.src = data;
     };
+    if (file && file.size > _VT_IMPORT_MAX_BYTES) { fail('Die Bilddatei ist grösser als 40 MB.'); return; } /* [r54.2-sicherheit-6] */
     reader.readAsDataURL(file);
   } catch (error) { fail('Datei konnte nicht geöffnet werden.'); }
   });
@@ -33357,7 +33412,11 @@ async function _tracerLoadImage(dataUrl, name, sourceKind) {
   img.decoding = "async";
   try {
     await new Promise(function(resolve, reject) {
-      img.onload = resolve;
+      /* [r54.2-sicherheit-6] Pixelgrenze: zu grosse Bilder gehen den bestehenden Fehlerweg */
+      img.onload = function() {
+        if (img.naturalWidth * img.naturalHeight > _VT_IMPORT_MAX_PIXELS) reject(new Error(_tracerUiText('Das Bild hat mehr als 100 Megapixel und wird nicht geladen.', 'The image has more than 100 megapixels and is not loaded.', 'تحتوي الصورة على أكثر من 100 ميغابكسل ولن يتم تحميلها.')));
+        else resolve();
+      };
       img.onerror = function() { reject(new Error(_tracerUiText('Bild konnte nicht geladen werden.', 'The image could not be loaded.', 'تعذّر تحميل الصورة.'))); };
       img.src = dataUrl;
     });
@@ -34029,6 +34088,11 @@ function _tracerAffineGeometrySafe(s) {
 }
 function _applyTracerImageRaw() {
   if (!_tState.image || !_tState.imageUrl || _tState.loading) return;
+  if (!/^data:image\//i.test(_tState.imageUrl)) { /* [r54.2-sicherheit-7] */
+    var _vtRawMsg = _tracerUiText('Dieses Web-Bild darf nicht übernommen werden (fehlende Freigabe der Webseite). Bitte das Bild speichern und als Datei importieren.', 'This web image cannot be inserted (the website does not allow it). Save the image and import it as a file.', 'لا يمكن إدراج صورة الويب هذه. احفظ الصورة واستوردها كملف.');
+    if (window._vtToast) window._vtToast(_vtRawMsg, 'error'); else _tracerSetStatus(_vtRawMsg);
+    return;
+  }
   pu();
   var img = _tState.image;
   /* [p49 Ausschnitt] gesetzten Ausschnitt wie beim Übernehmen als Vektor zuschneiden */
@@ -35074,6 +35138,8 @@ function _silApplyExclusion() {
   window._tracerHandleImageFile = _tracerHandleImageFile; /* [uxfix v1] damit der Import-Knopf denselben Tracer-Wahldialog wie Drag&Drop nutzt */
 
   function _loadFileIntoTracer(f) {
+    /* [r54.2-sicherheit-6] Bytegrenze vor dem Lesen */
+    if (f && f.size > _VT_IMPORT_MAX_BYTES) { _tracerSetStatus(_tracerUiText('Die Bilddatei ist grösser als 40 MB und wird nicht geladen.', 'The image file is larger than 40 MB and is not loaded.', 'ملف الصورة أكبر من 40 ميغابايت ولن يتم تحميله.')); return; }
     _tracerCancelWork();
     _tracerInvalidateResult();
     var readId = _tState.loadSerial;
@@ -51527,7 +51593,7 @@ window.__LINEA_DEBUG__ = {
       <span id="dstvHoopWarn" style="display:none" role="status" aria-live="polite" title=""><span aria-hidden="true">&#x26A0;</span> <span id="dstvHoopWarnTxt"></span></span>
     </div>
     <button id="dstvPlayBtn" title="Play/Pause (Space)">▶</button>
-    <label style="color:var(--dstv-muted);font-size:var(--fs-sm);">Speed</label>
+    <label for="dstvSpeed" style="color:var(--dstv-muted);font-size:var(--fs-sm);">Speed</label><!-- [r54.2-layout-4] for= -->
     <select id="dstvSpeed" class="dstv-speed">
       <option value="100">100×</option>
       <option value="500" selected>500×</option>
@@ -54258,8 +54324,13 @@ window.__LINEA_DEBUG__ = {
              Text-Werte. */
           var _aP = _areaShape ? _areaShape.stitch.params : ((window._catStitchParams && window._catStitchParams.area) || p);
           var _lP = _lineShape ? _lineShape.stitch.params : ((window._catStitchParams && window._catStitchParams.line) || p);
-          if (dgpRS && isFinite(_aP.rowSpacing)) { dgpRS.value = _aP.rowSpacing; dgpRSV.textContent = Number(_aP.rowSpacing).toFixed(2) + ' mm' + (_amRS ? ' · gemischt' : ''); } /* [uxfix v1] Misch-Hinweis */
-          if (dgpSL && isFinite(_aP.stitchLength)) { dgpSL.value = _aP.stitchLength; dgpSLV.textContent = _dgpMm1(_aP.stitchLength) + ' mm' /* [r51-stick] sticken#8 */ + (_amSL ? ' · gemischt' : ''); } /* [uxfix v1] Misch-Hinweis */
+          /* [r54.2-layout-4] Misch-Hinweis als eigene Zeile unter dem Wert, Text über t() */
+          var _dgpMixWert = function(el, text, mixed) {
+            el.textContent = text;
+            if (mixed) { var m = document.createElement('span'); m.className = 'dgp-mixed'; m.textContent = window.t('gemischt'); el.appendChild(m); }
+          };
+          if (dgpRS && isFinite(_aP.rowSpacing)) { dgpRS.value = _aP.rowSpacing; _dgpMixWert(dgpRSV, Number(_aP.rowSpacing).toFixed(2) + ' mm', _amRS); } /* [uxfix v1] Misch-Hinweis */
+          if (dgpSL && isFinite(_aP.stitchLength)) { dgpSL.value = _aP.stitchLength; _dgpMixWert(dgpSLV, _dgpMm1(_aP.stitchLength) + ' mm' /* [r51-stick] sticken#8 */, _amSL); } /* [uxfix v1] Misch-Hinweis */
           if (dgpPC && isFinite(p.pullCompensation)) { dgpPC.value = p.pullCompensation; dgpPCV.textContent = Number(p.pullCompensation).toFixed(2) + ' mm'; }
           if (dgpUL) dgpUL.checked = p.underlay !== false;
           var dgpAdjEl = document.getElementById('dgpAdjustLast');
@@ -54267,7 +54338,7 @@ window.__LINEA_DEBUG__ = {
           /* Winkel + Underlay sub-params */
           var dgpAngEl = document.getElementById('dgpAngle');
           var dgpAngVEl = document.getElementById('dgpAngleVal');
-          if (dgpAngEl && isFinite(_aP.angle)) { dgpAngEl.value = _aP.angle; if (dgpAngVEl) dgpAngVEl.textContent = +Number(_aP.angle).toFixed(2) + '°' /* [r52-rest] */ + (_amAng ? ' · gemischt' : ''); } /* [uxfix v1] Misch-Hinweis */
+          if (dgpAngEl && isFinite(_aP.angle)) { dgpAngEl.value = _aP.angle; if (dgpAngVEl) _dgpMixWert(dgpAngVEl, +Number(_aP.angle).toFixed(2) + '°' /* [r52-rest] */, _amAng); } /* [uxfix v1] Misch-Hinweis, [r54.2-layout-4] */
           var dgpUAEl = document.getElementById('dgpUnderlayAngle');
           var dgpUAVEl = document.getElementById('dgpUnderlayAngleVal');
           if (dgpUAEl && isFinite(p.underlayAngle)) { dgpUAEl.value = p.underlayAngle; if (dgpUAVEl) dgpUAVEl.textContent = +Number(p.underlayAngle).toFixed(2) + '°' /* [r52-rest] */; }
@@ -61564,7 +61635,14 @@ installBriefToolPreview();
 ["So liegt die Oberflaeche um deine Zeichnung herum.",0,null,null,null,null,"Així envolta la interfície el vostre dibuix.","Așa este așezată interfața în jurul desenului dumneavoastră.","Sådan ligger brugerfladen rundt om din tegning.","Slik ligger grensesnittet rundt tegningen din.","Έτσι περιβάλλει η διεπαφή το σχέδιό σας.","Arayüz çiziminizin çevresinde böyle yer alır.",null,null,"Näin käyttöliittymä ympäröi piirrostasi.","Így veszi körül a kezelőfelület a rajzát.","כך הממשק מקיף את הציור שלכם.","رابط کاربری این‌گونه دور ترسیم شما قرار دارد.","इंटरफ़ेस इस तरह आपके चित्र के चारों ओर है।","ส่วนติดต่อผู้ใช้อยู่รอบภาพวาดของคุณแบบนี้","Beginilah antarmuka mengelilingi gambar Anda.","هكذا تحيط الواجهة برسمك.","화면은 이렇게 그림을 둘러싸고 있습니다.","Giao diện bao quanh bản vẽ của bạn như thế này.",null,"Så ligger gränssnittet runt din teckning.","Tak interfejs otacza twój rysunek.","Takto rozhraní obklopuje vaši kresbu.","Так интерфейс расположен вокруг вашего рисунка.","Так інтерфейс розташований навколо вашого малюнка.","Takto rozhranie obklopuje vašu kresbu.","Така интерфейсът обгражда вашата рисунка.","界面就这样围绕在你的绘图周围。","操作画面はこのように図面を囲んでいます。"],
 ["Nur ueber Tastatur",0,null,null,null,null,"Només amb el teclat","Numai de la tastatură","Kun med tastaturet","Bare med tastaturet","Μόνο με το πληκτρολόγιο","Yalnızca klavyeyle",null,null,"Vain näppäimistöllä","Csak billentyűzettel","באמצעות המקלדת בלבד","فقط با صفحه‌کلید","केवल कीबोर्ड से","ใช้แป้นพิมพ์เท่านั้น","Hanya lewat keyboard","بلوحة المفاتيح فقط","키보드만 사용","Chỉ dùng bàn phím",null,"Endast med tangentbordet","Tylko z klawiatury","Jen klávesnicí","Только с клавиатуры","Лише з клавіатури","Iba klávesnicou","Само с клавиатурата","仅用键盘","キーボードのみ"],
 ["Zum Zeichnen oben den Reiter \"Canvas 1\" waehlen. Werkzeug links anklicken oder Taste in (Klammern) druecken, dann auf die Flaeche zeichnen.",0,null,null,null,null,"Per dibuixar, trieu a dalt la pestanya \"Canvas 1\". Feu clic en una eina a l’esquerra o premeu la tecla entre (parèntesis) i dibuixeu a la superfície.","Pentru a desena, alegeți sus fila \"Canvas 1\". Faceți clic pe un instrument din stânga sau apăsați tasta din (paranteze), apoi desenați pe suprafață.","For at tegne skal du vælge fanen \"Canvas 1\" øverst. Klik på et værktøj til venstre, eller tryk på tasten i (parentes), og tegn derefter på fladen.","For å tegne velger du fanen \"Canvas 1\" øverst. Klikk på et verktøy til venstre, eller trykk på tasten i (parentes), og tegn deretter på flaten.","Για να σχεδιάσετε, επιλέξτε επάνω την καρτέλα \"Canvas 1\". Κάντε κλικ σε ένα εργαλείο αριστερά ή πατήστε το πλήκτρο σε (παρένθεση) και σχεδιάστε στην επιφάνεια.","Çizim yapmak için üstteki \"Canvas 1\" sekmesini seçin. Soldaki bir araca tıklayın veya (parantez) içindeki tuşa basın, ardından yüzeye çizin.",null,null,"Piirtämistä varten valitse ylhäältä välilehti \"Canvas 1\". Napsauta työkalua vasemmalla tai paina (suluissa) olevaa näppäintä ja piirrä sitten alueelle.","A rajzoláshoz válassza fent a \"Canvas 1\" fület. Kattintson egy eszközre a bal oldalon, vagy nyomja meg a (zárójelben) lévő billentyűt, majd rajzoljon a felületre.","כדי לצייר, בחרו למעלה את הכרטיסייה \"Canvas 1\". לחצו על כלי משמאל או הקישו על המקש שב(סוגריים), ואז ציירו על משטח הציור.","برای ترسیم، در بالا زبانهٔ \"Canvas 1\" را انتخاب کنید. روی ابزاری در چپ کلیک کنید یا کلید داخل (پرانتز) را فشار دهید، سپس روی بوم ترسیم کنید.","चित्र बनाने के लिए ऊपर \"Canvas 1\" टैब चुनें। बाईं ओर टूल पर क्लिक करें या (कोष्ठक) में दी गई कुंजी दबाएँ, फिर कैनवास पर बनाएँ।","หากต้องการวาด ให้เลือกแท็บ \"Canvas 1\" ด้านบน คลิกเครื่องมือทางซ้ายหรือกดปุ่มใน (วงเล็บ) แล้ววาดบนพื้นที่วาด","Untuk menggambar, pilih tab \"Canvas 1\" di atas. Klik alat di sebelah kiri atau tekan tombol dalam (kurung), lalu gambar pada bidang.","للرسم اختر علامة التبويب \"Canvas 1\" في الأعلى. انقر على أداة في اليسار أو اضغط المفتاح المذكور بين (القوسين)، ثم ارسم على لوحة الرسم.","그리려면 위쪽에서 \"Canvas 1\" 탭을 선택하세요. 왼쪽의 도구를 클릭하거나 (괄호) 안의 키를 누른 다음 캔버스에 그립니다.","Để vẽ, hãy chọn thẻ \"Canvas 1\" ở phía trên. Nhấp vào công cụ bên trái hoặc nhấn phím trong (ngoặc đơn), rồi vẽ lên mặt vẽ.",null,"För att rita, välj fliken \"Canvas 1\" högst upp. Klicka på ett verktyg till vänster eller tryck på tangenten inom (parentes) och rita sedan på ytan.","Aby rysować, wybierz u góry kartę \"Canvas 1\". Kliknij narzędzie po lewej lub naciśnij klawisz podany w (nawiasie), a potem rysuj na obszarze.","Pro kreslení vyberte nahoře kartu \"Canvas 1\". Klikněte na nástroj vlevo nebo stiskněte klávesu uvedenou v (závorce) a poté kreslete na plochu.","Чтобы рисовать, выберите вверху вкладку \"Canvas 1\". Нажмите на инструмент слева или клавишу, указанную в (скобках), затем рисуйте на холсте.","Щоб малювати, виберіть угорі вкладку \"Canvas 1\". Натисніть на інструмент ліворуч або клавішу, вказану в (дужках), потім малюйте на полотні.","Na kreslenie vyberte hore kartu \"Canvas 1\". Kliknite na nástroj vľavo alebo stlačte kláves uvedený v (zátvorke) a potom kreslite na plochu.","За да чертаете, изберете горе раздела \"Canvas 1\". Щракнете върху инструмент вляво или натиснете клавиша в (скоби), после чертайте върху платното.","要绘图，请先在顶部选择标签页 \"Canvas 1\"。点击左侧的工具或按（括号）中的按键，然后在画布上绘制。","描くには、まず上部のタブ \"Canvas 1\" を選びます。左のツールをクリックするか（かっこ）内のキーを押して、キャンバスに描きます。"],
-["Hilfe: Info (i) und Tastenkuerzel (?) ganz unten links in der Statusleiste.",0,null,null,null,null,"Ajuda: Info (i) i dreceres de teclat (?) a baix a l’esquerra de la barra d’estat.","Ajutor: Info (i) și scurtături de tastatură (?) în stânga jos, în bara de stare.","Hjælp: Info (i) og Tastaturgenveje (?) nederst til venstre i statuslinjen.","Hjelp: Info (i) og Hurtigtaster (?) nederst til venstre i statuslinjen.","Βοήθεια: Πληροφορίες (i) και συντομεύσεις πληκτρολογίου (?) κάτω αριστερά στη γραμμή κατάστασης.","Yardım: Bilgi (i) ve klavye kısayolları (?) durum çubuğunun sol alt köşesinde.",null,null,"Ohje: Tiedot (i) ja Pikanäppäimet (?) tilarivin vasemmassa alakulmassa.","Súgó: Infó (i) és billentyűparancsok (?) az állapotsáv bal alsó sarkában.","עזרה: מידע (i) וקיצורי מקלדת (?) נמצאים בקצה השמאלי התחתון של שורת המצב.","راهنما: اطلاعات (i) و میان‌برهای صفحه‌کلید (?) در پایین‌ترین سمت چپ نوار وضعیت هستند.","सहायता: जानकारी (i) और कीबोर्ड शॉर्टकट (?) स्थिति पट्टी में सबसे नीचे बाईं ओर हैं।","ความช่วยเหลือ: ข้อมูล (i) และแป้นพิมพ์ลัด (?) อยู่ที่มุมซ้ายล่างสุดของแถบสถานะ","Bantuan: Info (i) dan pintasan keyboard (?) di kiri bawah pada bilah status.","مساعدة: المعلومات (i) واختصارات لوحة المفاتيح (?) في أقصى أسفل اليسار في شريط الحالة.","도움말: 정보 (i)와 단축키 (?)는 상태 표시줄의 맨 왼쪽 아래에 있습니다.","Trợ giúp: Thông tin (i) và phím tắt (?) ở góc dưới bên trái của thanh trạng thái.",null,"Hjälp: Info (i) och Kortkommandon (?) längst ned till vänster i statusfältet.","Pomoc: Info (i) i Skróty klawiszowe (?) na samym dole po lewej na pasku stanu.","Nápověda: Info (i) a Klávesové zkratky (?) úplně dole vlevo ve stavovém řádku.","Справка: Инфо (i) и Сочетания клавиш (?) в самом низу слева в строке состояния.","Довідка: Інфо (i) та Сполучення клавіш (?) у самому низу ліворуч у рядку стану.","Pomoc: Info (i) a Klávesové skratky (?) úplne dole vľavo v stavovom riadku.","Помощ: Инфо (i) и Клавишни комбинации (?) най-долу вляво в лентата за състояние.","帮助：信息 (i) 和快捷键 (?) 位于状态栏最左下方。","ヘルプ：情報 (i) とショートカットキー (?) はステータスバーの左下端にあります。"]
+["Hilfe: Info (i) und Tastenkuerzel (?) ganz unten links in der Statusleiste.",0,null,null,null,null,"Ajuda: Info (i) i dreceres de teclat (?) a baix a l’esquerra de la barra d’estat.","Ajutor: Info (i) și scurtături de tastatură (?) în stânga jos, în bara de stare.","Hjælp: Info (i) og Tastaturgenveje (?) nederst til venstre i statuslinjen.","Hjelp: Info (i) og Hurtigtaster (?) nederst til venstre i statuslinjen.","Βοήθεια: Πληροφορίες (i) και συντομεύσεις πληκτρολογίου (?) κάτω αριστερά στη γραμμή κατάστασης.","Yardım: Bilgi (i) ve klavye kısayolları (?) durum çubuğunun sol alt köşesinde.",null,null,"Ohje: Tiedot (i) ja Pikanäppäimet (?) tilarivin vasemmassa alakulmassa.","Súgó: Infó (i) és billentyűparancsok (?) az állapotsáv bal alsó sarkában.","עזרה: מידע (i) וקיצורי מקלדת (?) נמצאים בקצה השמאלי התחתון של שורת המצב.","راهنما: اطلاعات (i) و میان‌برهای صفحه‌کلید (?) در پایین‌ترین سمت چپ نوار وضعیت هستند.","सहायता: जानकारी (i) और कीबोर्ड शॉर्टकट (?) स्थिति पट्टी में सबसे नीचे बाईं ओर हैं।","ความช่วยเหลือ: ข้อมูล (i) และแป้นพิมพ์ลัด (?) อยู่ที่มุมซ้ายล่างสุดของแถบสถานะ","Bantuan: Info (i) dan pintasan keyboard (?) di kiri bawah pada bilah status.","مساعدة: المعلومات (i) واختصارات لوحة المفاتيح (?) في أقصى أسفل اليسار في شريط الحالة.","도움말: 정보 (i)와 단축키 (?)는 상태 표시줄의 맨 왼쪽 아래에 있습니다.","Trợ giúp: Thông tin (i) và phím tắt (?) ở góc dưới bên trái của thanh trạng thái.",null,"Hjälp: Info (i) och Kortkommandon (?) längst ned till vänster i statusfältet.","Pomoc: Info (i) i Skróty klawiszowe (?) na samym dole po lewej na pasku stanu.","Nápověda: Info (i) a Klávesové zkratky (?) úplně dole vlevo ve stavovém řádku.","Справка: Инфо (i) и Сочетания клавиш (?) в самом низу слева в строке состояния.","Довідка: Інфо (i) та Сполучення клавіш (?) у самому низу ліворуч у рядку стану.","Pomoc: Info (i) a Klávesové skratky (?) úplne dole vľavo v stavovom riadku.","Помощ: Инфо (i) и Клавишни комбинации (?) най-долу вляво в лентата за състояние.","帮助：信息 (i) 和快捷键 (?) 位于状态栏最左下方。","ヘルプ：情報 (i) とショートカットキー (?) はステータスバーの左下端にあります。"],
+["Die Datei ist zu gross (mehr als 100 000 Elemente oder 50 000 Objekte, Verweise mit use mitgezählt). Vektortool öffnet sie nicht, damit der Browser nicht hängen bleibt.",1,null,"The file is too large (more than 100,000 elements or 50,000 objects, counting copies made with use). Vektortool does not open it so that the browser does not freeze.","Le fichier est trop volumineux (plus de 100 000 éléments ou 50 000 objets, copies créées avec use comprises). Vektortool ne l’ouvre pas pour éviter que le navigateur ne se bloque.","Il file è troppo grande (più di 100.000 elementi o 50.000 oggetti, incluse le copie create con use). Vektortool non lo apre per evitare che il browser si blocchi.","El fitxer és massa gran (més de 100.000 elements o 50.000 objectes, incloses les còpies fetes amb use). Vektortool no l’obre perquè el navegador no es bloquegi.","Fișierul este prea mare (peste 100.000 de elemente sau 50.000 de obiecte, inclusiv copiile create cu use). Vektortool nu îl deschide, pentru ca browserul să nu se blocheze.","Filen er for stor (mere end 100.000 elementer eller 50.000 objekter, kopier lavet med use medregnet). Vektortool åbner den ikke, så browseren ikke går i stå.","Filen er for stor (mer enn 100 000 elementer eller 50 000 objekter, kopier laget med use medregnet). Vektortool åpner den ikke, slik at nettleseren ikke henger seg opp.","Το αρχείο είναι πολύ μεγάλο (πάνω από 100.000 στοιχεία ή 50.000 αντικείμενα, μαζί με τα αντίγραφα που δημιουργούνται με use). Το Vektortool δεν το ανοίγει, ώστε να μην κολλήσει το πρόγραμμα περιήγησης.","Dosya çok büyük (use ile oluşturulan kopyalar dahil 100.000’den fazla öğe veya 50.000’den fazla nesne). Tarayıcının donmaması için Vektortool dosyayı açmaz.","El archivo es demasiado grande (más de 100.000 elementos o 50.000 objetos, incluidas las copias creadas con use). Vektortool no lo abre para que el navegador no se bloquee.","O arquivo é grande demais (mais de 100.000 elementos ou 50.000 objetos, incluindo cópias criadas com use). O Vektortool não o abre para que o navegador não trave.","Tiedosto on liian suuri (yli 100 000 elementtiä tai 50 000 objektia, use-viittauksilla tehdyt kopiot mukaan lukien). Vektortool ei avaa sitä, jotta selain ei jumiutuisi.","A fájl túl nagy (több mint 100 000 elem vagy 50 000 objektum, a use segítségével készült másolatokkal együtt). A Vektortool nem nyitja meg, hogy a böngésző ne akadjon le.","הקובץ גדול מדי (יותר מ־100,000 רכיבים או 50,000 אובייקטים, כולל עותקים שנוצרו באמצעות use). Vektortool לא פותח אותו כדי שהדפדפן לא ייתקע.","فایل بیش از حد بزرگ است (بیش از 100٬000 عنصر یا 50٬000 شیء، با احتساب کپی‌های ساخته‌شده با use). Vektortool آن را باز نمی‌کند تا مرورگر از کار نیفتد.","फ़ाइल बहुत बड़ी है (100,000 से अधिक तत्व या 50,000 से अधिक ऑब्जेक्ट, use से बनी प्रतियाँ शामिल)। Vektortool इसे नहीं खोलता, ताकि ब्राउज़र अटक न जाए।","ไฟล์มีขนาดใหญ่เกินไป (มากกว่า 100,000 องค์ประกอบหรือ 50,000 วัตถุ รวมสำเนาที่สร้างด้วย use) Vektortool จะไม่เปิดไฟล์นี้เพื่อไม่ให้เบราว์เซอร์ค้าง","File terlalu besar (lebih dari 100.000 elemen atau 50.000 objek, termasuk salinan yang dibuat dengan use). Vektortool tidak membukanya agar browser tidak macet.","الملف كبير جدًا (أكثر من 100000 عنصر أو 50000 كائن، بما في ذلك النسخ المنشأة باستخدام use). لا يفتحه Vektortool حتى لا يتجمد المتصفح.","파일이 너무 큽니다(use로 만든 복사본을 포함해 요소 100,000개 또는 객체 50,000개 초과). 브라우저가 멈추지 않도록 Vektortool에서 열지 않습니다.","Tệp quá lớn (hơn 100.000 phần tử hoặc 50.000 đối tượng, tính cả các bản sao tạo bằng use). Vektortool không mở tệp này để trình duyệt không bị treo.","Het bestand is te groot (meer dan 100.000 elementen of 50.000 objecten, kopieën via use meegeteld). Vektortool opent het niet, zodat de browser niet vastloopt.","Filen är för stor (fler än 100 000 element eller 50 000 objekt, kopior skapade med use inräknade). Vektortool öppnar den inte, så att webbläsaren inte hänger sig.","Plik jest za duży (ponad 100 000 elementów lub 50 000 obiektów, wliczając kopie utworzone przez use). Vektortool go nie otwiera, aby przeglądarka się nie zawiesiła.","Soubor je příliš velký (více než 100 000 prvků nebo 50 000 objektů včetně kopií vytvořených pomocí use). Vektortool ho neotevře, aby prohlížeč nezamrzl.","Файл слишком большой (более 100 000 элементов или 50 000 объектов, включая копии, созданные через use). Vektortool не открывает его, чтобы браузер не завис.","Файл занадто великий (понад 100 000 елементів або 50 000 об’єктів, включно з копіями, створеними через use). Vektortool не відкриває його, щоб браузер не завис.","Súbor je príliš veľký (viac ako 100 000 prvkov alebo 50 000 objektov vrátane kópií vytvorených pomocou use). Vektortool ho neotvorí, aby prehliadač nezamrzol.","Файлът е твърде голям (над 100 000 елемента или 50 000 обекта, включително копията, създадени с use). Vektortool не го отваря, за да не блокира браузърът.","文件过大（超过 100,000 个元素或 50,000 个对象，包括通过 use 创建的副本）。为避免浏览器卡住，Vektortool 不会打开它。","ファイルが大きすぎます（use で作成されたコピーを含め、要素が 100,000 個またはオブジェクトが 50,000 個を超えています）。ブラウザーが固まらないよう、Vektortool では開きません。"],
+["Das Bild hat mehr als 100 Megapixel.",1,null,"The image has more than 100 megapixels.","L’image dépasse 100 mégapixels.","L’immagine supera i 100 megapixel.","La imatge té més de 100 megapíxels.","Imaginea are peste 100 de megapixeli.","Billedet har mere end 100 megapixel.","Bildet har mer enn 100 megapiksler.","Η εικόνα έχει περισσότερα από 100 megapixel.","Görüntü 100 megapikselden büyük.","La imagen tiene más de 100 megapíxeles.","A imagem tem mais de 100 megapixels.","Kuvassa on yli 100 megapikseliä.","A kép több mint 100 megapixeles.","לתמונה יש יותר מ־100 מגה־פיקסל.","تصویر بیش از 100 مگاپیکسل دارد.","चित्र में 100 मेगापिक्सेल से अधिक हैं।","ภาพมีขนาดเกิน 100 เมกะพิกเซล","Gambar lebih dari 100 megapiksel.","تحتوي الصورة على أكثر من 100 ميغابكسل.","이미지가 100메가픽셀을 넘습니다.","Ảnh có hơn 100 megapixel.","De afbeelding heeft meer dan 100 megapixel.","Bilden har fler än 100 megapixel.","Obraz ma ponad 100 megapikseli.","Obrázek má více než 100 megapixelů.","Изображение больше 100 мегапикселей.","Зображення має понад 100 мегапікселів.","Obrázok má viac ako 100 megapixelov.","Изображението е над 100 мегапиксела.","图像超过 1 亿像素。","画像が 100 メガピクセルを超えています。"],
+["Die Bilddatei ist grösser als 40 MB.",1,null,"The image file is larger than 40 MB.","Le fichier image dépasse 40 Mo.","Il file immagine supera i 40 MB.","El fitxer d’imatge ocupa més de 40 MB.","Fișierul imagine are peste 40 MB.","Billedfilen er større end 40 MB.","Bildefilen er større enn 40 MB.","Το αρχείο εικόνας είναι μεγαλύτερο από 40 MB.","Görüntü dosyası 40 MB’tan büyük.","El archivo de imagen supera los 40 MB.","O arquivo de imagem tem mais de 40 MB.","Kuvatiedosto on yli 40 Mt.","A képfájl nagyobb 40 MB-nál.","קובץ התמונה גדול מ־40 MB.","فایل تصویر بزرگ‌تر از 40 مگابایت است.","चित्र फ़ाइल 40 MB से बड़ी है।","ไฟล์ภาพมีขนาดเกิน 40 MB","File gambar lebih besar dari 40 MB.","ملف الصورة أكبر من 40 ميغابايت.","이미지 파일이 40MB보다 큽니다.","Tệp ảnh lớn hơn 40 MB.","Het afbeeldingsbestand is groter dan 40 MB.","Bildfilen är större än 40 MB.","Plik obrazu jest większy niż 40 MB.","Soubor obrázku je větší než 40 MB.","Файл изображения больше 40 МБ.","Файл зображення більший за 40 МБ.","Súbor obrázka je väčší ako 40 MB.","Файлът с изображение е по-голям от 40 MB.","图像文件大于 40 MB。","画像ファイルが 40 MB を超えています。"],
+["Das Bild hat mehr als 100 Megapixel und wird nicht geladen.",1,null,"The image has more than 100 megapixels and is not loaded.","L’image dépasse 100 mégapixels et n’est pas chargée.","L’immagine supera i 100 megapixel e non viene caricata.","La imatge té més de 100 megapíxels i no es carrega.","Imaginea are peste 100 de megapixeli și nu este încărcată.","Billedet har mere end 100 megapixel og indlæses ikke.","Bildet har mer enn 100 megapiksler og lastes ikke inn.","Η εικόνα έχει περισσότερα από 100 megapixel και δεν φορτώνεται.","Görüntü 100 megapikselden büyük ve yüklenmiyor.","La imagen tiene más de 100 megapíxeles y no se carga.","A imagem tem mais de 100 megapixels e não é carregada.","Kuvassa on yli 100 megapikseliä, eikä sitä ladata.","A kép több mint 100 megapixeles, ezért nem töltődik be.","לתמונה יש יותר מ־100 מגה־פיקסל והיא לא נטענת.","تصویر بیش از 100 مگاپیکسل دارد و بارگذاری نمی‌شود.","चित्र में 100 मेगापिक्सेल से अधिक हैं, इसलिए इसे लोड नहीं किया जाता।","ภาพมีขนาดเกิน 100 เมกะพิกเซลและจะไม่ถูกโหลด","Gambar lebih dari 100 megapiksel dan tidak dimuat.","تحتوي الصورة على أكثر من 100 ميغابكسل ولن يتم تحميلها.","이미지가 100메가픽셀을 넘어 불러오지 않습니다.","Ảnh có hơn 100 megapixel và không được tải.","De afbeelding heeft meer dan 100 megapixel en wordt niet geladen.","Bilden har fler än 100 megapixel och läses inte in.","Obraz ma ponad 100 megapikseli i nie zostanie wczytany.","Obrázek má více než 100 megapixelů a nenačte se.","Изображение больше 100 мегапикселей и не загружается.","Зображення має понад 100 мегапікселів і не завантажується.","Obrázok má viac ako 100 megapixelov a nenačíta sa.","Изображението е над 100 мегапиксела и не се зарежда.","图像超过 1 亿像素，不会加载。","画像が 100 メガピクセルを超えているため、読み込みません。"],
+["Die Bilddatei ist grösser als 40 MB und wird nicht geladen.",1,null,"The image file is larger than 40 MB and is not loaded.","Le fichier image dépasse 40 Mo et n’est pas chargé.","Il file immagine supera i 40 MB e non viene caricato.","El fitxer d’imatge ocupa més de 40 MB i no es carrega.","Fișierul imagine are peste 40 MB și nu este încărcat.","Billedfilen er større end 40 MB og indlæses ikke.","Bildefilen er større enn 40 MB og lastes ikke inn.","Το αρχείο εικόνας είναι μεγαλύτερο από 40 MB και δεν φορτώνεται.","Görüntü dosyası 40 MB’tan büyük ve yüklenmiyor.","El archivo de imagen supera los 40 MB y no se carga.","O arquivo de imagem tem mais de 40 MB e não é carregado.","Kuvatiedosto on yli 40 Mt, eikä sitä ladata.","A képfájl nagyobb 40 MB-nál, ezért nem töltődik be.","קובץ התמונה גדול מ־40 MB והוא לא נטען.","فایل تصویر بزرگ‌تر از 40 مگابایت است و بارگذاری نمی‌شود.","चित्र फ़ाइल 40 MB से बड़ी है, इसलिए इसे लोड नहीं किया जाता।","ไฟล์ภาพมีขนาดเกิน 40 MB และจะไม่ถูกโหลด","File gambar lebih besar dari 40 MB dan tidak dimuat.","ملف الصورة أكبر من 40 ميغابايت ولن يتم تحميله.","이미지 파일이 40MB보다 커서 불러오지 않습니다.","Tệp ảnh lớn hơn 40 MB và không được tải.","Het afbeeldingsbestand is groter dan 40 MB en wordt niet geladen.","Bildfilen är större än 40 MB och läses inte in.","Plik obrazu jest większy niż 40 MB i nie zostanie wczytany.","Soubor obrázku je větší než 40 MB a nenačte se.","Файл изображения больше 40 МБ и не загружается.","Файл зображення більший за 40 МБ і не завантажується.","Súbor obrázka je väčší ako 40 MB a nenačíta sa.","Файлът с изображение е по-голям от 40 MB и не се зарежда.","图像文件大于 40 MB，不会加载。","画像ファイルが 40 MB を超えているため、読み込みません。"],
+["Dieses Web-Bild darf nicht übernommen werden (fehlende Freigabe der Webseite). Bitte das Bild speichern und als Datei importieren.",1,null,"This web image cannot be inserted (the website does not allow it). Save the image and import it as a file.","Cette image web ne peut pas être insérée (le site web ne l’autorise pas). Enregistrez l’image et importez-la comme fichier.","Questa immagine web non può essere inserita (il sito web non lo consente). Salva l’immagine e importala come file.","Aquesta imatge web no es pot inserir (el lloc web no ho permet). Deseu la imatge i importeu-la com a fitxer.","Această imagine web nu poate fi inserată (site-ul nu permite acest lucru). Salvați imaginea și importați-o ca fișier.","Dette webbillede kan ikke indsættes (websiden tillader det ikke). Gem billedet, og importér det som fil.","Dette nettbildet kan ikke settes inn (nettstedet tillater det ikke). Lagre bildet og importer det som fil.","Αυτή η εικόνα από τον ιστό δεν μπορεί να εισαχθεί (ο ιστότοπος δεν το επιτρέπει). Αποθηκεύστε την εικόνα και εισαγάγετέ την ως αρχείο.","Bu web görüntüsü eklenemez (web sitesi buna izin vermiyor). Görüntüyü kaydedin ve dosya olarak içe aktarın.","Esta imagen web no se puede insertar (el sitio web no lo permite). Guarda la imagen e impórtala como archivo.","Esta imagem da web não pode ser inserida (o site não permite). Salve a imagem e importe-a como arquivo.","Tätä verkkokuvaa ei voi lisätä (verkkosivusto ei salli sitä). Tallenna kuva ja tuo se tiedostona.","Ez a webes kép nem illeszthető be (a webhely nem engedélyezi). Mentse a képet, és importálja fájlként.","לא ניתן להוסיף את תמונת הרשת הזו (האתר אינו מתיר זאת). יש לשמור את התמונה ולייבא אותה כקובץ.","این تصویر وب را نمی‌توان درج کرد (وب‌سایت اجازه نمی‌دهد). تصویر را ذخیره کنید و به‌صورت فایل وارد کنید.","यह वेब चित्र नहीं डाला जा सकता (वेबसाइट इसकी अनुमति नहीं देती)। चित्र सहेजें और उसे फ़ाइल के रूप में आयात करें।","ไม่สามารถแทรกภาพจากเว็บนี้ได้ (เว็บไซต์ไม่อนุญาต) โปรดบันทึกภาพแล้วนำเข้าเป็นไฟล์","Gambar web ini tidak dapat disisipkan (situs web tidak mengizinkannya). Simpan gambar lalu impor sebagai file.","لا يمكن إدراج صورة الويب هذه (الموقع لا يسمح بذلك). احفظ الصورة واستوردها كملف.","이 웹 이미지는 삽입할 수 없습니다(웹사이트에서 허용하지 않음). 이미지를 저장한 뒤 파일로 가져오세요.","Không thể chèn ảnh web này (trang web không cho phép). Hãy lưu ảnh và nhập dưới dạng tệp.","Deze webafbeelding kan niet worden ingevoegd (de website staat het niet toe). Sla de afbeelding op en importeer deze als bestand.","Den här webbilden kan inte infogas (webbplatsen tillåter det inte). Spara bilden och importera den som fil.","Nie można wstawić tego obrazu z sieci (witryna na to nie pozwala). Zapisz obraz i zaimportuj go jako plik.","Tento obrázek z webu nelze vložit (webová stránka to nepovoluje). Uložte obrázek a importujte ho jako soubor.","Это веб-изображение нельзя вставить (сайт этого не разрешает). Сохраните изображение и импортируйте его как файл.","Це веб-зображення не можна вставити (сайт цього не дозволяє). Збережіть зображення та імпортуйте його як файл.","Tento obrázok z webu nemožno vložiť (webová stránka to nepovoľuje). Uložte obrázok a importujte ho ako súbor.","Това уеб изображение не може да бъде вмъкнато (уебсайтът не го позволява). Запазете изображението и го импортирайте като файл.","无法插入此网页图像（网站不允许）。请保存图像，然后作为文件导入。","この Web 画像は挿入できません（Web サイトが許可していません）。画像を保存し、ファイルとして読み込んでください。"]
+ /* [r54.2-texte] Meldungen der Sicherheitsstufe, 31 Sprachen */
   ]);
   var LANGS = ["de", "en", "fr", "it", "es", "pt", "nl", "pl", "cs", "sk", "ro", "hu", "el", "sv", "da", "no", "fi", "ca", "tr", "ru", "uk", "bg", "zh", "ja", "ko", "vi", "th", "id", "hi", "ar", "he", "fa"];
   var RTL = {"ar": 1, "he": 1, "fa": 1};
@@ -62552,6 +62630,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-07', t:'VT-20261207-local-r54.2', c:null},
     {d:'2026-12-03', t:'VT-20261203-local-r54.1', c:null},
     {d:'2026-12-01', t:'VT-20261201-local-r54', c:null},
     {d:'2026-11-09', t:'VT-20261109-local-r53', c:null},
@@ -67454,8 +67533,9 @@ body.dstv-with-stitch #dstvInfoPanel { top: calc(var(--stitch-ui-top) + 8px); ri
   }
   #dstvModal .dstv-top { grid-template-columns: minmax(70px, 1fr) auto auto auto; gap: 0 6px; padding: 6px 10px; }
   #dstvModal #dstvViewModeGroup button { padding: 3px 6px; }
-  #dstvModal .dstv-bot { grid-template-columns: minmax(80px, 1fr) 32px 58px minmax(55px, 1fr) auto; gap: 6px; padding: 5px 10px; }
-  #dstvModal .dstv-bot > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* [r54.2-layout-4] «Tempo» bleibt bis 420 px sichtbar (eigene Spalte) */
+  #dstvModal .dstv-bot { grid-template-columns: minmax(80px, 1fr) 32px auto 58px minmax(55px, 1fr) auto; gap: 6px; padding: 5px 10px; }
+  #dstvModal .dstv-bot > label { white-space: nowrap; }
   body.dstv-with-stitch #dstvInfoPanel { top: calc(var(--stitch-ui-top) + 8px); right: 10px; width: min(360px, calc(100vw - 20px)); }
 }
 @media (max-width: 900px) and (max-height: 580px) {
@@ -67463,6 +67543,7 @@ body.dstv-with-stitch #dstvInfoPanel { top: calc(var(--stitch-ui-top) + 8px); ri
 }
 @media (max-width: 420px) {
   body.dstv-with-stitch { --stitch-ui-top: 82px; --stitch-ui-player: 78px; }
+  #dstvModal .dstv-bot > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* [r54.2-layout-4] */
   body.dstv-with-stitch #dstvModal .dstv-top {
     grid-template-columns: minmax(64px, 1fr) auto auto;
     grid-template-rows: 1fr 1fr 1fr;
@@ -67585,6 +67666,8 @@ body button.vt-cardlink:focus-visible, body #infoBtn:focus-visible,
 /* Shared columns and quiet option rows. Existing inputs, labels and handlers
    stay in place; this is presentation only, never embroidery geometry. */
 #stitchPanel #dgpAreaBody { --area-label: 132px; container-type: inline-size; }
+/* [r54.2-layout-4] Misch-Hinweis unter dem Reglerwert (Wertspalte nur 62 bis 68 px breit) */
+#dstvGlobalParams .dgp-mixed { display:block; font-family:'Nunito',sans-serif; font-size:var(--fs-xs); font-weight:400; color:var(--fg2); line-height:1.2; overflow-wrap:anywhere; }
 #stitchPanel #dgpAreaBody .dgp-area-grid {
   display: grid; grid-template-columns: var(--area-label) minmax(40px,1fr) 68px;
   gap: 6px 10px; align-items: center; font-size: var(--fs-sm); line-height: 1.4;
