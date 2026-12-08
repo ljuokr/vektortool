@@ -1,5 +1,50 @@
 # Changelog
 
+## 8 December 2026 — r59
+
+Release build `VT-20261208-local-r59`, byte-identical to the tested local file
+(SHA-256 `cd83056d4129b6f2a9d5853e61b3aa641a0973ce2e0c8de6cf2fc5cfdafe646d`).
+r59 follows r58.1. Satin lettering is built from strokes where this is safe, traced line drawings are tied in and off properly,
+and small lettering can be embroidered as running stitch. All designs are recalculated: the stitch cache version changes from 282 to
+283. Embroidery files with satin lettering, traced line drawings and traced photos with very small areas can differ from r58.1,
+everything else stays the same.
+
+Fixed (faults in r58.1):
+- Traced line drawings and traced photos: thread sections made only of tiny pieces were embroidered without any tie-in or tie-off
+  (up to several hundred per design). They are now secured at their start and end, and a section that starts with tiny pieces is
+  tied in at its start instead of a few millimetres later.
+- Tie-in and tie-off stitches are never shorter than 0.3 mm (before, some were 0.1 to 0.3 mm on the same spot).
+- Stitches longer than 7 mm are split into equal parts in DST, PES and EXP (before, a 0.1 mm rest or a zero-length stitch could remain).
+- Undo and redo with the embroidery window open: the preview and the selected lettering button now show the restored state.
+
+New and changed:
+- Satin lettering: a word is split into strokes and every stroke gets its own satin column, as in hand-digitized fonts. This
+  gives fewer trims and less stacked thread (test set of 48 words: 196 → 159 trims, Pacifico 25 → 0 trims, densest spot in split
+  words at most 21 stitches instead of up to 46.8). A word is only split when every stroke is wide enough for satin and nothing of the
+  letter would be left out: words with hairlines or thin crossbars longer than 1 mm, or where the split would leave a gap, keep the
+  r58.1 satin. In the test set about one word in three is split (mostly rounded fonts such as Pacifico and Nunito, while Lobster
+  and Playfair mostly stay as before). Text on a path is embroidered as before.
+- Small lettering: lettering can be embroidered as running stitch (fourth lettering button, also offered in the warning for
+  lettering below 6 mm). Only when chosen.
+- Traced line drawings: specks smaller than 1 mm are left out, unless they belong to a dotted line. Fewer trims and shorter
+  embroidery time (sunflower photo: 2377 → 1620 trims, 260 → 188 min).
+  In the two traced test photos the left-out specks are 1 to 2 % of the traced area.
+
+Not included, kept as options for testing: cutting open jumps of 2 mm and more in traced line drawings.
+Please make a test stitch-out before relying on the new satin lettering and on traced line drawings.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 8 December 2026), run as four
+parallel strands, with the timing-sensitive tests (T04, T23) run alone afterwards. Embroidery is calculated by counted work, so the
+parallel run does not change any embroidery file. Compared with the tested r58.1 build, every embroidery file that differs was traced
+to its cause: satin lettering differs only because of the new split into strokes (with that change switched off, all 279 lettering
+files of the satin, report, text-island and font tests are byte-identical to r58.1); traced line drawings and traced photos with very
+small areas differ as intended (tie-in and tie-off, left-out specks); a few SVG text files differ only in their tie-in and tie-off
+stitches, which are now at least 0.3 mm long. Fills, satin bands, outlines, the stitch matrix and the material test are unchanged.
+Ten designs give byte-identical DST and PES files when calculated twice and with a four times throttled CPU. A random-shape test with
+9,000 shapes in three seeds finds no new serious fault compared with r56. Known deviations are unchanged from r58.1: one SVG text
+layout case per browser (T03), the travel length of one small tatami text in Firefox (T23) and one backup-download check (T01b) that
+occasionally fails in earlier builds alike. Embroidery has not been checked on a physical machine.
+
 ## 8 December 2026 — r58.1
 
 Release build `VT-20261208-local-r58.1`, byte-identical to the tested local file

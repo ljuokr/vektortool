@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261208-local-r58.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261208-local-r59 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -7559,6 +7559,7 @@ function undo() {
   updateRightPanel();
   _updateUndoButtons();
   if (typeof window.renderLayerList === 'function') window.renderLayerList();
+  if (typeof window._vtR59UndoVorschau === 'function') window._vtR59UndoVorschau(); /* [r59-undo-vorschau] */
 }
 function redo() {
   if (_vtGestureHistory) _endDragSafely();
@@ -7577,6 +7578,7 @@ function redo() {
   updateRightPanel();
   _updateUndoButtons();
   if (typeof window.renderLayerList === 'function') window.renderLayerList();
+  if (typeof window._vtR59UndoVorschau === 'function') window._vtR59UndoVorschau(); /* [r59-undo-vorschau] */
 }
 
 /* [canvas-reopen v1] Zuletzt geschlossenen Canvas via Rueckgaengig/Strg+Z zurueckholen.
@@ -37600,7 +37602,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 282; /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 283; /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -38368,11 +38370,14 @@ function _stitchCacheKey(shape, st) {
       'off:' + Math.round(offsetAmtKey * 100) + ':' + (offsetAmtKey > 0 ? offsetSeedKey : 0),
       /* [VT-TEXT-SATIN v1] Text-Stichart (Satin/Tatami/Laengs) in den Cache-Key,
          sonst greift ein Wechsel nicht (gleicher Key -> _stitchRecalc returnt frueh). */
-      (shape.type === 'text' ? ('text-stitches-v6-word-gaps|ts:' + (shape.textStitch || 'tatami')) : '')
+      (shape.type === 'text' ? ('text-stitches-v6-word-gaps|ts:' + (shape.textStitch || 'tatami')) : '') +
+      ((shape.type === 'text' && (shape.textStitch || 'tatami') === 'satin' && !window._vtR59ZerlegungAus && !(shape.onPath && shape.pathId)) ? '|z59' : '') /* [r59-zerlegung-4] */ +
+        (shape.type === 'text' && shape.textStitch === 'lauf' ? '|r58:' + (Number(params.laufLength) || 1.3) + ':' + (params.runStyle === 'bean' ? 'b' : 'l') + ':' + (Number(window._vtR58LaufLen) || 0) + (window._vtR59LaufGuardAn ? ':g' : '') + (_r59LaufText(shape) ? '' : ':tatami') : '') /* [r58-schrift-klein] [r59] */
     ].join('|');
   } else if (st.type === 'running') {
     paramKey = [params.stitchLength || 3, params.adjustLastStitch === false ? 0 : 1,
       params.runStyle === 'bean' ? 'bohne' : 'lauf', window._vtR57LaufAlt ? 'alt' : 'r57', 'mp' + (window._vtR57MinPfad != null ? window._vtR57MinPfad : 0) /* [r58.1-standard] L1 aus */,
+      'kl' + (window._vtR59Kleinst != null ? window._vtR59Kleinst : 'linie'), /* [r59-kleinst] */
       'w' + (Number(params.runRepeats) || 1), params.runStyle === 'zigzag' ? 'zz' + (Number(params.zigzagSpacing) || 0.4) + '/' + shape.strokeWidth : '',
       window._vtR58RestInk ? 'restInk' : ''].join('|'); /* [r58-wdh] [r58-zz] [r58-rest] */ /* [r57-lauf] [r57-bohne] [r57-minpfad] */
   } else if (st.type === 'bean') {
@@ -38419,6 +38424,7 @@ function _stitchCacheKey(shape, st) {
         if (!o || o === shape) continue;
         /* Must match _getOverlayShapes — only fill-stitch on-top shapes count. */
         if (o.hidden || !o.stitch || o.stitch.type !== 'fill' || o.stitch.disabled || o.stitch.hidden || (o.stitch.commands&&o.stitch.commands.ignore)) continue;
+        if (_r59LaufText(o)) continue; /* [r59-schrift-klein] */
         var oo = (o.stitch && isFinite(o.stitch.order)) ? o.stitch.order : 999999;
         if (oo < myOrder) continue;
         if (oo === myOrder && oi < myIdx) continue;
@@ -39663,9 +39669,10 @@ function _stitchUiProfile(shape) {
   }
   if (type === 'fill') {
     if (shape.type === 'text') {
-      var mode = shape.textStitch || 'tatami';
-      result.label = 'Text · ' + (mode === 'laengs' ? 'Längs' : mode === 'satin' ? 'Satin' : 'Tatami');
-      number('rowSpacing','Reihenabstand',0.15,3,0.3);
+      var mode = shape.textStitch || 'tatami'; if (mode === 'lauf' && !_r59LaufText(shape)) mode = 'tatami'; /* [r59-schrift-klein] Pfad/RTL: Tatami */
+      result.label = 'Text · ' + (mode === 'lauf' ? 'Laufstich' : mode === 'laengs' ? 'Längs' : mode === 'satin' ? 'Satin' : 'Tatami');
+      if (mode === 'lauf') { number('laufLength','Stichlänge',0.8,3,1.3); select('runStyle','Stichtyp',[['running','Laufstich'],['bean','Bohnenstich (dreifach)']],'running'); } /* [r58-schrift-klein] */
+      else number('rowSpacing','Reihenabstand',0.15,3,0.3);
       if (mode === 'tatami') {
         number('angle','Winkel (Tatami)',0,360,0,'°');
         number('stitchLength','Stichlänge (Tatami)',1,6,3);
@@ -41052,6 +41059,7 @@ function _getOverlayShapes(shape) {
        so the bottom shape should still fill through. Also skip disabled or
        type=none shapes (no embroidery at all). */
     if (other.hidden || !other.stitch || other.stitch.type !== 'fill' || other.stitch.disabled || other.stitch.hidden || (other.stitch.commands&&other.stitch.commands.ignore)) continue;
+    if (_r59LaufText(other)) continue; /* [r59-schrift-klein] Laufstich-Schrift deckt nicht */
     /* Auch gleichfarbige Overlays punchen Löcher in den unteren Fill —
        sonst gibt es doppelten Fill (verdoppelt Stoff-Stärke + sichtbare
        Reihen-Versetzung). Eventuelle Konturmismatch-Lücken werden
@@ -45477,8 +45485,12 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
      Satinstiche, 2.5-mm-Stiche. Danach weiter wie bisher: die Pruefung unten kontrolliert auch diese Stiche. */
   /* [r35 K7] Satin-/Laengstext Buchstabe fuer Buchstabe: Stuecke zwischen Spruengen den Teilflaechen des Textumrisses
      zuordnen (wie M2 bei der Fuellung), je Teil in der bisherigen Reihenfolge, Teile mit kuerzester Leerfahrt. */
-  if(shape.type==='text'&&(shape.textStitch==='satin'||shape.textStitch==='laengs')&&!window._vtSatinInselnAlt)pts=_vtSatinIslandOrder(shape,pts);
-  if(shape.type==='text'&&shape.textStitch==='satin'&&!window._vtSatinUnterlageOff&&!(shape.stitch&&shape.stitch.params&&shape.stitch.params.underlay===false))pts=_vtSatinCenterWalk(pts);
+  var _r59zFolge=!!(pts&&pts.some(function(q){ return q._r58z; })); /* [r59-zerlegung-3] */
+  if(!_r59zFolge&&shape.type==='text'&&(shape.textStitch==='satin'||shape.textStitch==='laengs')&&!window._vtSatinInselnAlt)pts=_vtSatinIslandOrder(shape,pts);
+  if(shape.type==='text'&&shape.textStitch==='satin'&&!window._vtSatinUnterlageOff&&!(shape.stitch&&shape.stitch.params&&shape.stitch.params.underlay===false)){
+    if(!_r59zFolge) pts=_vtSatinCenterWalk(pts);
+    else { var _r59o=[],_r59r=null; pts.forEach(function(q,i){ if(i===0||q.jump){ _r59r=[]; _r59o.push(_r59r); } _r59r.push(q); }); /* [r59-zerlegung-5] Mittellinien-Unterlage nur fuer Stuecke aus dem alten Weg */
+      pts=[].concat.apply([],_r59o.map(function(rn){ return rn[0]._r58z?rn:_vtSatinCenterWalk(rn); })); } }
   var geom=_stitchResolveFillGeometry(shape);
   if(!geom||!geom.outline||geom.outline.length<3)throw new Error('Stickfläche kann nicht gegen ihre Materialgrenze geprüft werden.');
   var outline=geom.outline, edges=[],grid=new Map(),rows=new Map(),cell=_mm2px(3),epsilon=1e-8,rowCell=window._vtK25Off?cell:_mm2px(0.5);
@@ -45794,6 +45806,7 @@ async function _calcTextSatinStitchAsync(shape, shouldCancel) {
   var mode=shape.textStitch||'satin',size=Number(shape.fontSize)||24,family=shape.fontFamily||'Nunito';
   var pitch=shape.stitch&&shape.stitch.params&&isFinite(shape.stitch.params.rowSpacing)?shape.stitch.params.rowSpacing:0.30;
   var base={fontFamily:family,fontSizePx:size,bold:!!shape.bold,italic:!!shape.italic,pitchMM:pitch,densityMM:pitch,bowlFill:mode};
+  if(!window._vtR59ZerlegungAus&&!(shape.onPath&&shape.pathId)) base.r59Zerlegung=true; /* [r59-zerlegung-2] Pfadtext bleibt auf dem alten Weg */
   var requests=[],placements=null;
   if(shape.onPath&&shape.pathId){
     placements=(window._vtTextOnPathLayout(shape)||[]).filter(function(c){return c&&c.ch&&String(c.ch).trim();});
@@ -45823,6 +45836,98 @@ async function _calcTextSatinStitchAsync(shape, shouldCancel) {
   }
   return out;
 }
+/* [r58-schrift-klein] Text-Stichart 'lauf' (Laufstich-Schrift, offener Entscheid S2): Mittelachse und Weg je Glyphe aus der
+   Satin-Engine (r58LaufAchsen), Stiche mit dem r57-Laufstich-Kern (_r57LaufstichPunkte, nur aufgerufen). Jede Kante wird
+   einmal in Stiche geteilt, Rückwege auf derselben Linie nutzen dieselben Einstiche rückwärts (kein zweites Lochmuster).
+   Stichlänge params.laufLength (Standard 1,3 mm, Testschalter window._vtR58LaufLen), Toleranz 0,1 mm, Ecken über 45 Grad
+   getroffen. params.runStyle 'bean' = Bohnenstich (vor, zurück, vor). Zwischen getrennten Teilen und Buchstaben ein Sprung,
+   ob geschnitten wird, entscheidet wie bisher die Schnittschwelle des Exports. Text auf Pfad: noch Satin (Rückfall). */
+/* [r59-schrift-klein] Gilt die Laufstich-Schrift für diesen Text? Text auf Pfad und Rechts-nach-links-Text: nein, sie sticken wie
+   Tatami (Stichart bleibt gespeichert, Profil zeigt Tatami). Angebot in der 6-mm-Warnung nur ab 3 mm Schriftgrösse. */
+function _r59LaufText(s) {
+  return !!(s && s.type === 'text' && s.textStitch === 'lauf' && !(s.onPath && s.pathId) && !_vtTextSatinDirectionError(s));
+}
+function _r59LaufAngebot(s) {
+  return !!(s && s.type === 'text' && !(s.onPath && s.pathId) && _px2mm(s.fontSize || 0) >= 3 && !_vtTextSatinDirectionError(s));
+}
+/* [r59-schrift-klein] Verbindungsstich im Export (Lücke unter 3 mm) nur, wenn er unsichtbar ist: die gerade Linie vom letzten Stich zum
+   nächsten Anfang kreuzt keinen Stich desselben Textes und liegt auf ganzer Länge höchstens 0,15 mm (halbe Fadenbreite) neben einem
+   eigenen Stich. Sonst bleibt der Sprung (lässt sich abschneiden): bei Laufstich wäre jeder Verbindungsstich ein sichtbarer Strich, ein
+   i-Punkt hinge am Stamm. Entscheid Hauptsitzung 2026-12-08 (Variante B). Schalter: window._vtR59LaufNurKreuzfrei = nur Kreuzungsprüfung
+   (Variante A), window._vtR59LaufKreuzAn = reine 3-mm-Regel ohne Prüfung, window._vtR59LaufSprung = immer Sprung (Variante C, im Export). */
+function _r59VerbindungFrei(shape, ax, ay, bx, by) {
+  if (window._vtR59LaufKreuzAn) return true;
+  var np = shape && shape.stitch && shape.stitch.needlePoints, eps = 0.01;
+  if (!np || np.length < 2) return true;
+  function o(x1, y1, x2, y2, x3, y3) { var v = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1); return v > 1e-9 ? 1 : (v < -1e-9 ? -1 : 0); }
+  function gl(p, x, y) { return Math.abs(p.x - x) < eps && Math.abs(p.y - y) < eps; }
+  for (var i = 1; i < np.length; i++) {
+    var p = np[i - 1], q = np[i];
+    if (q.jump || gl(p, ax, ay) || gl(q, ax, ay) || gl(p, bx, by) || gl(q, bx, by)) continue;
+    if (o(ax, ay, bx, by, p.x, p.y) * o(ax, ay, bx, by, q.x, q.y) < 0 && o(p.x, p.y, q.x, q.y, ax, ay) * o(p.x, p.y, q.x, q.y, bx, by) < 0) return false;
+  }
+  /* Deckung: auf dem Strich, nicht über freien Stoff (i-Punkt zum Stamm, Buchstabe zu Buchstabe bleiben Sprung) */
+  if (!window._vtR59LaufNurKreuzfrei) {
+    var L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.2))), tol = _mm2px(0.15);
+    for (var k = 1; k < n; k++) {
+      var cx = ax + (bx - ax) * k / n, cy = ay + (by - ay) * k / n, nah = false;
+      for (var j = 1; j < np.length && !nah; j++) { var a = np[j - 1], b = np[j]; if (b.jump) continue;
+        var ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey, t = l2 > 0 ? ((cx - a.x) * ex + (cy - a.y) * ey) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        if (Math.hypot(cx - a.x - ex * t, cy - a.y - ey * t) <= tol) nah = true; }
+      if (!nah) return false;
+    }
+  }
+  return true;
+}
+function _r58TextLauf(shape, opts) {
+  if (!window.VTSatinEngine || typeof window.VTSatinEngine.r58LaufAchsen !== 'function' || !shape || !String(shape.text||'').trim()) return [];
+  if (!_r59LaufText(shape)) return []; /* [r59] Pfad- und RTL-Text: Tatami */
+  var l=window._vtTextLayout(shape), p=(shape.stitch&&shape.stitch.params)||{};
+  var res=window.VTSatinEngine.r58LaufAchsen({text:shape.text,fontFamily:l.fontFamily,fontSizePx:l.fontSize,bold:!!shape.bold,italic:!!shape.italic,
+    glyphLayout:window._vtTextGlyphLayout(shape,l)});
+  var Lmm=Number(window._vtR58LaufLen)||Number(p.laufLength)||1.3; Lmm=Math.max(0.8,Math.min(3,Lmm));
+  var L=_mm2px(Lmm), tol=_mm2px(0.1), dmin=_mm2px(0.2), near=_mm2px(0.1);
+  var minUnits=window._stitchGlobal&&Number(window._stitchGlobal.minStitchLenUnits);
+  var minLen=_mm2px(Math.min(1,Math.max(0.1,(Number.isFinite(minUnits)?minUnits:3)/10)));
+  var out=[];
+  res.glyphs.forEach(function(G){
+    if(G.raw){ G.raw.forEach(function(q,k){ out.push(Object.assign({},q,{jump:k===0||!!q.jump})); }); return; }
+    var cache={};
+    G.segs.forEach(function(seg){
+      var first=true;
+      seg.forEach(function(st){
+        var pts=cache[st.ei]||(cache[st.ei]=_r57LaufstichPunkte(G.edges[st.ei],L,tol,dmin,minLen,true));
+        var seq=st.dir>0?pts:pts.slice().reverse();
+        for(var k=0;k<seq.length;k++){ var q=seq[k],last=out[out.length-1];
+          if(!first&&last&&Math.hypot(q.x-last.x,q.y-last.y)<near) continue;
+          out.push(first?{x:q.x,y:q.y,jump:true}:{x:q.x,y:q.y}); first=false; }
+      });
+    });
+  });
+  if(p.runStyle==='bean') out=_r57Bohnenstich(out,1);
+  window._vtR58Diag=res.diag;
+  if(window._vtR59LaufDiag){ (window._vtR59Roh=window._vtR59Roh||{})[shape.id]={roh:out.slice(),glyphen:res.glyphs.map(function(G){ return G.raw?{raw:G.raw.length}:{kanten:G.edges.map(function(e){ return e.map(function(q){ return [+q.x.toFixed(2),+q.y.toFixed(2)]; }); }),segs:G.segs}; })}; } /* Testdiagnose, nur mit Schalter */
+  return window._vtRotateTextStitches(out,shape);
+}
+/* [r58-schrift-klein] Knopf in der Warnung «Schrift kleiner als 6 mm»: stellt die betroffenen Texte auf Laufstich-Schrift um
+   (ein Undo-Schritt). Nichts wird automatisch umgestellt. */
+window._vtR58AufLauf = function(ids) {
+  var set={}; (ids||[]).forEach(function(id){ set[String(id)]=1; });
+  var targets=(window.shapes||[]).filter(function(s){ return s&&s.type==='text'&&set[String(s.id)]&&s.textStitch!=='lauf'&&_r59LaufAngebot(s); });
+  if(!targets.length) return false;
+  if(typeof window.pu==='function') window.pu('Text-Stickparameter');
+  targets.forEach(function(s){ s.textStitch='lauf'; if(s.stitch){ s.stitch._needleCacheKey=''; s.stitch.needlePoints=[]; } });
+  if(typeof window._dgpSyncTextStitch==='function') window._dgpSyncTextStitch();
+  var pr=typeof window._dstvScheduleAutoRecalc==='function'?window._dstvScheduleAutoRecalc():null;
+  /* [r59] Viewer zu: selbst neu rechnen, dann Panel und Hinweis neu zeichnen (sonst bleiben Warnung und Titel stehen) */
+  Promise.resolve(pr).then(function(r){ if(r&&r.status!=='inactive') return;
+    _vtStitchRecalcShapesAsync(targets,function(){ try{ if(typeof _stitchActiveTabKey==='function'&&_stitchActiveTabKey()==='params') _stitchUpdateParams();
+      if(typeof window._stitchRenderGlobalWarn==='function') window._stitchRenderGlobalWarn(); }catch(e){ console.warn('[vt:swallowed]',e); } }); });
+  return true;
+};
+/* [r59] Klick per Delegation: der Knopf wird in Panel und Viewer neu aufgebaut, ohne eigene Bindung */
+document.addEventListener('click',function(ev){ var b=ev.target&&ev.target.closest&&ev.target.closest('.vt-r58-lauf'); if(!b) return;
+  ev.stopPropagation(); ev.preventDefault(); window._vtR58AufLauf(String(b.getAttribute('data-ids')||'').split(',')); },true);
 /* [seam-merge v1] Dichte, nahezu KOLLINEARE Kurzstich-Laeufe (die Scanline-"Treppe"
    an flach/steil angeschnittenen Kanten) auf Stichlaenge resampeln: gleicher Pfad,
    weniger Einstiche. Strenges Gate (sehr kurz UND sehr gerade) -> Kurven und normale
@@ -45876,6 +45981,7 @@ function* _calcFillStitchSteps(shape, opts) {
          globale 90-Grad-Rotation mehr. Tatami = bisherige Flaechenfuellung. */
       if (_tstitch === 'satin') { var _ss = _calcTextSatinStitch(shape, opts, 'satin'); if (_ss && _ss.length) return _ss; }
       else if (_tstitch === 'laengs') { var _ls = _calcTextSatinStitch(shape, opts, 'laengs'); if (_ls && _ls.length) return _ls; }
+      else if (_tstitch === 'lauf') { var _lf = _r58TextLauf(shape, opts); if (_lf && _lf.length) return _lf; } /* [r58-schrift-klein] */
       return _calcTextFillStitch(shape, opts);
     }
     /* [fuellstil-kongruenz v1] toter window._fillStyleSpiral-Operand entfernt (wurde nie
@@ -46331,6 +46437,33 @@ function _r57Bohnenstich(pts, wiederholungen) {
   return out;
 }
 
+/* [r59-kleinst] Punktlinien unter den Teilpfaden finden: liefert je Teilpfad 1, wenn er kuerzer als grenze ist und auf einer Geraden mit
+   mindestens k punktartigen Nachbarn (Umfang unter punkt) im Umkreis R liegt (Querabstand bis quer). Alle Laengen in px. */
+function _r59Punktlinien(subPaths, grenze, punkt, R, quer, k) {
+  var n = subPaths.length, U = new Float64Array(n), X = new Float64Array(n), Y = new Float64Array(n), halt = new Uint8Array(n), zelle = new Map(), i, j;
+  for (i = 0; i < n; i++) {
+    var p = subPaths[i], u = 0, sx = 0, sy = 0;
+    for (j = 0; j < p.length; j++) { sx += p[j].x; sy += p[j].y; if (j) u += Math.hypot(p[j].x - p[j - 1].x, p[j].y - p[j - 1].y); }
+    U[i] = u; X[i] = p.length ? sx / p.length : 0; Y[i] = p.length ? sy / p.length : 0;
+    if (u < punkt && p.length) { var key = Math.floor(X[i] / R) + ',' + Math.floor(Y[i] / R); if (!zelle.has(key)) zelle.set(key, []); zelle.get(key).push(i); }
+  }
+  for (i = 0; i < n; i++) {
+    if (!(U[i] < grenze) || !subPaths[i].length) continue;
+    if ((i & 63) === 0 && typeof _vtStitchCheckpoint === 'function') _vtStitchCheckpoint();
+    var gx = Math.floor(X[i] / R), gy = Math.floor(Y[i] / R), nb = [];
+    for (var ax = gx - 1; ax <= gx + 1; ax++) for (var ay = gy - 1; ay <= gy + 1; ay++) {
+      var z = zelle.get(ax + ',' + ay); if (!z) continue;
+      for (var zi = 0; zi < z.length; zi++) { j = z[zi]; if (j === i) continue; var dx = X[j] - X[i], dy = Y[j] - Y[i], d = Math.hypot(dx, dy); if (d > 0 && d <= R) nb.push(dx, dy, d); }
+    }
+    for (var a = 0; a < nb.length && !halt[i]; a += 3) {
+      var ux = nb[a] / nb[a + 2], uy = nb[a + 1] / nb[a + 2], c = 0;
+      for (var b = 0; b < nb.length; b += 3) if (Math.abs(nb[b] * uy - nb[b + 1] * ux) <= quer) c++;
+      if (c >= k) halt[i] = 1;
+    }
+  }
+  return halt;
+}
+
 /* [r58-wdh] Wiederholungen wie Ink/Stitch repeats: je Teilpfad (Sprung = neuer Teilpfad) n Durchgaenge, abwechselnd vor und
    zurueck ueber dieselben Einstiche (2 = endet am Start). */
 function _r58Wiederholen(pts, n) {
@@ -46408,9 +46541,15 @@ function _r57LaufstichInk(shape) {
        0 = aus) weglassen. Das sind Pixel-Ringe (SW-Umriss, 1 Pixel = 0,23 mm Seitenlaenge), die sonst je einen Sprung oder
        Verbindungsstich und eigenes Vernaehen brauchen. Ink/Stitch stickt sie (jeder Teilpfad mit Vernaehen). */
     var minPfad = (subPaths.length >= 20 && shape.svgTraceAffineVersion === 1) ? /* [r57-fix3] */ _mm2px(Math.max(0, Number(window._vtR57MinPfad != null ? window._vtR57MinPfad : 0) /* [r58.1-standard] L1 standardmässig aus, an mit window._vtR57MinPfad = 1 */) || 0) : 0;
+    /* [r59-kleinst] Staub weglassen, Punktlinien behalten (nur wenn _vtR57MinPfad nicht gesetzt ist) */
+    var _r59Halt = null, _r59Modus = window._vtR59Kleinst != null ? window._vtR59Kleinst : 'linie';
+    if (_r59Modus === 'linie' && window._vtR57MinPfad == null && subPaths.length >= 20 && shape.svgTraceAffineVersion === 1) {
+      minPfad = _mm2px(1);
+      _r59Halt = _r59Punktlinien(subPaths, minPfad, _mm2px(3), _mm2px(10), _mm2px(0.15), 8);
+    }
     for (var gi = 0; gi < subPaths.length; gi++) {
       if (subPaths[gi].length < 2) continue;
-      if (minPfad > 0) { var gl = 0; for (var gk = 1; gk < subPaths[gi].length && gl < minPfad; gk++) gl += Math.hypot(subPaths[gi][gk].x - subPaths[gi][gk - 1].x, subPaths[gi][gk].y - subPaths[gi][gk - 1].y); if (gl < minPfad) continue; }
+      if (minPfad > 0 && !(_r59Halt && _r59Halt[gi])) { var gl = 0; for (var gk = 1; gk < subPaths[gi].length && gl < minPfad; gk++) gl += Math.hypot(subPaths[gi][gk].x - subPaths[gi][gk - 1].x, subPaths[gi][gk].y - subPaths[gi][gk - 1].y); if (gl < minPfad) continue; }
       var g = zz ? _r58Zickzack(subPaths[gi], _mm2px(Math.max(0.1, Math.min(5, Number(params.zigzagSpacing) || 0.4))),
             _mm2px(Math.max(0.3, Math.min(0.8, _px2mm(shape.strokeWidth == null ? 1 : Number(shape.strokeWidth) || 0))))) /* [r58-zz] Breite = Strichbreite, 0,3 bis 0,8 mm */
         : _r57LaufstichPunkte(subPaths[gi], L, _mm2px(0.2), _mm2px(0.35), minLen, params.adjustLastStitch !== false);
@@ -47912,7 +48051,7 @@ function _stitchRecalc(shape) {
     if(window._vtFillFailures&&window._vtFillFailures[shape.id])throw new Error(window._vtFillFailures[shape.id]);
     var closedSatin=(st.type==='satin'||st.type==='satincol')&&!st._strokeBand&&(!shape.satinRail2||shape.satinRail2.length<2)&&!_r58SaeulePartner(shape)&& /* [r58-saeule] */
       (shape.closed||['rect','ellipse','polygon','star','gear','wheel','svgpath'].indexOf(shape.type)>=0);
-    if((st.type==='fill'||closedSatin)&&typeof _fillFinalizeMaterialSegments==='function')
+    if((st.type==='fill'||closedSatin)&&typeof _fillFinalizeMaterialSegments==='function'&&!(_r59LaufText(shape)&&!window._vtR59LaufGuardAn)) /* [r59-schrift-klein] */
       st.needlePoints=_fillFinalizeMaterialSegments(shape,st.needlePoints||[]);
     var points=st.needlePoints||[];
     if(points.length>300000)throw new Error('Mehr als 300000 Nadelpunkte in einem Objekt. Motiv oder Dichte reduzieren.');
@@ -47970,6 +48109,18 @@ function _vtStitchRecalcShapesAsync(shapes,after){
   return job.promise;
 }
 window._vtStitchRecalcShapesAsync=_vtStitchRecalcShapesAsync;
+/* [r59-undo-vorschau] Nach Rückgängig/Wiederholen (Nadelpunkte leer) bei offenem Stickfenster: Knöpfe nachführen, im Hintergrund neu
+   rechnen, Vorschau neu planen. Mehrere Schritte hintereinander stapeln nichts: der neue Auftrag bricht den alten ab, die Vorschau
+   ersetzt den vorgemerkten Lauf. Stickfenster zu oder fremde Datei im Fenster: nichts. */
+window._vtR59UndoVorschau=function(){
+  if(window._vtR59UndoVorschauAus)return;
+  var m=document.getElementById('dstvModal');
+  if(!m||!m.classList.contains('open')||window._dstvExternalFile)return;
+  if(typeof window._dgpSyncTextStitch==='function')window._dgpSyncTextStitch();
+  var list=(window.shapes||[]).filter(function(s){return s&&s.stitch&&!s.stitch.disabled;});
+  if(list.length)_vtStitchRecalcShapesAsync(list);
+  if(typeof window._dstvScheduleAutoRecalc==='function')window._dstvScheduleAutoRecalc();
+};
 function _stitchRecalcUnsafe(shape) {
   var st = _stitchMaybeUpgradeLegacyParams(shape);
   if (st && st.disabled) { st.needlePoints = []; st._needleCacheKey = ''; return; }
@@ -47997,7 +48148,7 @@ function _stitchRecalcUnsafe(shape) {
         /* [VT-TEXT-SATIN v1] Text-Satin/Laengs = reine Engine-Ausgabe (Font-Builder): KEINE
            Fuell-Unterlage und KEINE gleichfarbige Abschlusskontur drueberlegen, sonst
            weicht es von der Font-Builder-Ausgabe ab. */
-        if (shape.type === 'text' && (shape.textStitch === 'satin' || shape.textStitch === 'laengs')) {
+        if (shape.type === 'text' && (shape.textStitch === 'satin' || shape.textStitch === 'laengs' || _r59LaufText(shape))) { /* [r58-schrift-klein] Laufstich-Schrift ohne Unterlage und Kontur */
           st.needlePoints = _calcFillStitch(shape) || [];
         } else {
           st.needlePoints = _withFillOutline(shape, _vtStitchDrain(_vtFillComposeSteps(shape))); /* [r33 M1 + M2] */
@@ -48428,6 +48579,7 @@ function _stitchDensityLevel(d, areaMM2, shape) {
      contourFlow-Kurzstiche) OHNE echtes Risiko - emdigitizer wertet identische Designs als ok
      (Quality Score 88/100). Hoehere Schwelle, sonst Dauer-Fehlalarm bei jeder Schrift. */
   if (shape && shape.type === 'text' && (shape.textStitch === 'satin' || shape.textStitch === 'laengs')) _dThr += 3.5;
+  if (shape && _r59LaufText(shape)) return 'ok'; /* [r58-schrift-klein] Laufstich-Schrift ist keine Fläche, nie «dünn» */
   /* [VT-WARN-OFF v1] "Dichte Fuellung - Fadenbruchrisiko"-Warnung GANZ ausgeblendet (Lukas:
      stoert; emdigitizer wertet die Designs ohnehin als ok). Schwelle bleibt berechnet, loest
      aber nicht mehr aus. Bei Bedarf die naechste Zeile wieder einkommentieren. */
@@ -48529,7 +48681,7 @@ function _stitchWarnInnerHtml(shapes) {
   var list = shapes || [];
   /* [stickwarn-klick v1] Pro Kategorie zusaetzlich die betroffenen Shape-IDs sammeln,
      damit jede Warnzeile anklickbar wird (zeigt/rahmt die Formen). */
-  var nDense = 0, nSparse = 0, nSmall = 0, nFrag = 0, denseEx = 0, sparseEx = 0, nTxt = 0, idTxt = []; /* [r57-schrift-2] */
+  var nDense = 0, nSparse = 0, nSmall = 0, nFrag = 0, denseEx = 0, sparseEx = 0, nTxt = 0, idTxt = [], idLauf = []; /* [r57-schrift-2] [r59-schrift-klein] */
   var idDense = [], idSparse = [], idSmall = [], idFrag = [];
   for (var i = 0; i < list.length; i++) {
     var s = list[i];
@@ -48537,7 +48689,7 @@ function _stitchWarnInnerHtml(shapes) {
     if (s.stitch.hidden) continue; /* [uxfix v1] ausgeblendete Formen (Auge) sind nicht im Export -> keine Warnung, sonst zeigt die Warnung eine Form, die die DST gar nicht enthaelt, und der Marker-Klick findet nichts */
     var nps = s.stitch.needlePoints;
     if (!nps || !nps.length) continue;
-    if (s.type === 'text' && _px2mm(s.fontSize || 0) < 6) { nTxt++; idTxt.push(s.id); } /* [r57-schrift-2] */
+    if (s.type === 'text' && !_r59LaufText(s) && _px2mm(s.fontSize || 0) < 6) { nTxt++; idTxt.push(s.id); if (_r59LaufAngebot(s)) idLauf.push(s.id); } /* [r57-schrift-2] [r58-schrift-klein] Laufstich-Schrift ist die Abhilfe */
     var d = _stitchDensity(s);
     var lvl = _stitchDensityLevel(d, _stitchFillAreaMM2(s), s); /* [dense-presets v3] flaechenadaptiv; s -> Text-Satin/Laengs hoehere Schwelle */
     if (lvl === 'dense') { nDense++; denseEx = d; idDense.push(s.id); }
@@ -48547,7 +48699,7 @@ function _stitchWarnInnerHtml(shapes) {
     if (nps.length > 20) {
       var nj = 0;
       for (var j = 0; j < nps.length; j++) { if (nps[j].jump) nj++; }
-      if (nj > 12 && nj > nps.length * 0.18) { nFrag++; idFrag.push(s.id); }
+      if (nj > 12 && nj > nps.length * 0.18 && !_r59LaufText(s)) { /* [r59-schrift-klein] */ nFrag++; idFrag.push(s.id); }
     }
   }
   var msgs = [];
@@ -48563,6 +48715,7 @@ function _stitchWarnInnerHtml(shapes) {
     ? '⚠ ' + nSmall + ' <span>sehr kleine Details - wird auf der Maschine evtl. unsauber</span>'
     : '⚠ <span>Sehr kleines Detail - wird auf der Maschine evtl. unsauber</span>'));
   if (nTxt) msgs.push(_stitchWarnLine(idTxt, nTxt > 1 ? '⚠ <span>Texte kleiner als 6 mm (' + nTxt + '): sticken evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden</span>' : '⚠ <span>Schrift kleiner als 6 mm: stickt evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden</span>')); /* [r57-schrift-2] */
+  if (idLauf.length) msgs.push('<button type="button" class="vt-r58-lauf" data-ids="' + idLauf.join(',') + '" style="margin:2px 0 0 1.4em;padding:1px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--white);color:var(--fg);cursor:pointer;font:inherit;">Auf Laufstich-Schrift umstellen</button>'); /* [r58-schrift-klein] */
   if (nFrag) msgs.push(_stitchWarnLine(idFrag, nFrag > 1
     ? '⚠ ' + nFrag + ' <span>Formen stark zerstückelt - Form ggf. vereinfachen oder Loch/Überlappung prüfen</span>'
     : '⚠ <span>Viele Sprünge in der Füllung - Form ggf. vereinfachen oder Loch/Überlappung prüfen</span>'));
@@ -49934,11 +50087,11 @@ function _stitchRunCheck() {
         errors.push({ id: s.id, msg: 'Sehr kleines Detail (' + wMM.toFixed(1) + '\u00d7' + hMM.toFixed(1) + ' mm) - wird auf der Maschine evtl. unsauber', level: 'warn' });
       }
     }
-    if (s.type === 'text' && s.stitch.type !== 'none' && s.stitch.needlePoints.length && _px2mm(s.fontSize || 0) < 6) errors.push({ id: s.id, msg: 'Schrift kleiner als 6 mm: stickt evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden', level: 'warn' }); /* [r57-schrift-2] */
+    if (s.type === 'text' && !_r59LaufText(s) && s.stitch.type !== 'none' && s.stitch.needlePoints.length && _px2mm(s.fontSize || 0) < 6) errors.push({ id: s.id, msg: 'Schrift kleiner als 6 mm: stickt evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden', level: 'warn' }); /* [r57-schrift-2] */
     if (s.stitch.type === 'fill' && s.stitch.needlePoints.length > 20) {
       var njump = 0;
       for (var jp = 0; jp < s.stitch.needlePoints.length; jp++) { if (s.stitch.needlePoints[jp].jump) njump++; }
-      if (njump > 12 && njump > s.stitch.needlePoints.length * 0.18) {
+      if (njump > 12 && njump > s.stitch.needlePoints.length * 0.18 && !_r59LaufText(s)) { /* [r59-schrift-klein] */
         errors.push({ id: s.id, msg: njump + ' Spr\u00fcnge in der F\u00fcllung - stark zerst\u00fcckelt, Form ggf. vereinfachen oder Loch/\u00dcberlappung pr\u00fcfen', level: 'warn' });
       }
     }
@@ -50359,6 +50512,44 @@ function _dstLockInset(pts, fromStart) {
   return 1;
 }
 
+/* [r59-e2] Richtung fuer einen Vernaehstich am Punkt run[qi]: erster Punkt des Laufs, der mindestens 3 Einheiten (0,3 mm) entfernt ist,
+   zuerst in Richtung vor (true = vorwaerts), sonst in der anderen. Liefert null, wenn keiner so weit weg liegt. */
+function _r59LockRichtung(run, qi, vor) {
+  var p = run[qi];
+  for (var pass = 0; pass < 2; pass++) {
+    var step = (pass === 0) === !!vor ? 1 : -1;
+    for (var k = qi + step; k >= 0 && k < run.length; k += step) {
+      var dx = run[k].x - p.x, dy = run[k].y - p.y;
+      if (dx * dx + dy * dy >= 9) return { dx: dx, dy: dy };
+    }
+  }
+  return null;
+}
+/* [r59-e1] Richtung fuer Vernaehen am Abschnittsanfang (vor) oder -ende (rueck) ueber alle genaehten Punkte des Abschnitts: erster Punkt
+   mit mindestens 0,5 mm Abstand, sonst der entfernteste. Ketten aus Pixelringen haben im eigenen Lauf keinen Punkt so weit weg. */
+function _r59AbschnittRichtung(pts, vor) {
+  var a = vor ? pts[0] : pts[pts.length - 1], best = null, bd = 0;
+  for (var i = 1; i < pts.length; i++) {
+    var q = vor ? pts[i] : pts[pts.length - 1 - i], dx = q.x - a.x, dy = q.y - a.y, d = dx * dx + dy * dy;
+    if (d >= 25) return { dx: dx, dy: dy };
+    if (d > bd) { bd = d; best = { dx: dx, dy: dy }; }
+  }
+  return best;
+}
+/* [r59-e3] Strecke (dx, dy) in gleich lange Teile von hoechstens cap Einheiten, gerundet ohne Rest. */
+function _r59Teile(dx, dy, cap) {
+  for (var n = Math.ceil(Math.hypot(dx, dy) / cap); n < 1000; n++) {
+    var out = [], px = 0, py = 0, ok = true;
+    for (var k = 1; k <= n; k++) {
+      var x = Math.round(dx * k / n), y = Math.round(dy * k / n);
+      if (Math.hypot(x - px, y - py) > cap) { ok = false; break; }
+      out.push([x - px, y - py]); px = x; py = y;
+    }
+    if (ok) return out;
+  }
+  return [[dx, dy]];
+}
+
 /* M1: Lock-Stiche (Tie-in/Tie-off) als kurze dstPts. anchor = aktuelle Position
    in DST-Units, dir = Stich-Richtung. Erzeugt eine Hin-Her-Bewegung von ~0.8 mm,
    die im Stoff verschwindet und netto bei anchor endet, sodass die nachfolgende
@@ -50577,6 +50768,8 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
      Tie-offs are decided when the next transition is known, then merged at
      their inset anchor in one linear pass (no repeated whole-plan splices). */
   var threadNeedsTieIn = true, pendingTieOff = null, tieOffInsertions = [];
+  /* [r59-e1] erster und letzter genaehter Punkt sowie Ausdehnung des laufenden Fadenabschnitts (seit Schnitt oder Farbwechsel) */
+  var _r59Sec = { first: null, last: null, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, weg: 0, pts: [] };
   function requireQuantizedSewnMovement(es, sewn) {
     if (sewn) return;
     /* Never emit a successful empty file or silently omit an active object
@@ -50588,6 +50781,23 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
     throw new Error('Stickexport gesperrt: #' + (es.shape && es.shape.id != null ? es.shape.id : '?') + ' ' + message);
   }
   function finishThreadSection() {
+    /* [r59-e1] Abschnitt ganz ohne Vernaehen (nur Kleinlaeufe unter 1,6 mm, [qualitaet-mikroknoten]) mit mindestens 1,6 mm Ausdehnung:
+       am ersten genaehten Punkt anfangen, am letzten vernaehen. Vernaehte Abschnitte bleiben wie bisher. */
+    var _r59f = _r59Sec.first, _r59l = _r59Sec.last;
+    if (!window._vtR59VernaehAlt && threadNeedsTieIn && !pendingTieOff && _r59f && _r59l && window._stitchGlobal && window._stitchGlobal.lockEnabled &&
+        Math.hypot(_r59Sec.x1 - _r59Sec.x0, _r59Sec.y1 - _r59Sec.y0) >= 16) {
+      if (_r59f.cmd.lockStart) {
+        var _r59a = _r59AbschnittRichtung(_r59Sec.pts, true) || { dx: 0, dy: 0 };
+        var _r59la = _dstMakeLockStitches(_r59f.x, _r59f.y, _r59a.dx, _r59a.dy, _r59f.text);
+        if (_r59la.length) tieOffInsertions.push({ index: _r59f.idx, points: _r59la });
+      }
+      if (_r59l.cmd.lockEnd) {
+        var _r59e = _r59AbschnittRichtung(_r59Sec.pts, false) || { dx: 0, dy: 0 };
+        var _r59le = _dstMakeLockStitches(_r59l.x, _r59l.y, _r59e.dx, _r59e.dy, _r59l.text);
+        if (_r59le.length) tieOffInsertions.push({ index: _r59l.idx, points: _r59le });
+      }
+    }
+    _r59Sec = { first: null, last: null, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, weg: 0, pts: [] };
     if (pendingTieOff) {
       var lock = _dstMakeLockStitches(pendingTieOff.x, pendingTieOff.y,
         pendingTieOff.dx, pendingTieOff.dy, pendingTieOff.isText);
@@ -50881,8 +51091,9 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
         var jumpDistUnits = Math.sqrt(dxJ*dxJ + dyJ*dyJ);
         var jumpDistMM = jumpDistUnits / 10;
         var sameColor = (lastColor !== null && es.color === lastColor);
-        var m1Stich = !window._vtM1Off && havePos && window._trimAnyStitch === true && (ri > 0 || sameColor) && jumpDistMM < (window._vtM1bOff ? 1 : 3) /* [M1, M1b] */
-          && (jumpDistMM < 1 || window._vtM1cOff || _m1cCovered(es.color, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y)); /* [M1c] */
+        var _r59L = !!(es.shape && _r59LaufText(es.shape)); /* [r59-schrift-klein] */
+        var m1Stich = !window._vtM1Off && !(_r59L && window._vtR59LaufSprung) && havePos && window._trimAnyStitch === true && (ri > 0 || sameColor) && jumpDistMM < (window._vtM1bOff ? 1 : 3) /* [M1, M1b] */
+          && (_r59L ? _r59VerbindungFrei(es.shape, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y) : (jumpDistMM < 1 || window._vtM1cOff || _m1cCovered(es.color, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y))); /* [M1c] [r59-schrift-klein] Laufstich-Text: Stich nur ohne Kreuzung */
         /* IMMER in window._dstLastJumpReport sammeln (unabhängig vom Flag).
            Der DST-Viewer rendert die Top-N Jumps direkt in der Sidebar. */
         try {
@@ -50935,7 +51146,7 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
           && (ri > 0 || sameColor) && alreadyStitched && !_r53NachFW && jumpDistMM >= 2.0 && jumpDistMM <= (window._vtR58UnterMax > 0 ? window._vtR58UnterMax : 25)
           && _r56SpaeterGedeckt(lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y, esi, ri, { anteil: 0.95, farbe: es.color, luecke: _mm2px(0.5) });
         if (_r58Unter) _r56Offen = false;
-        if (((trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) || _r56Offen) && !_r58Unter) {
+        if (((trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) || _r56Offen || (window._vtR59LaufSchnitt > 0 && es.shape && _r59LaufText(es.shape) && alreadyStitched && !_r53NachFW && jumpDistMM >= window._vtR59LaufSchnitt) /* [r59-schrift-klein] */) && !_r58Unter) {
           finishThreadSection();
           for (var trI = 0; trI < 3; trI++) {
             dstPts.push({ x: curDstX, y: curDstY, jump: true });
@@ -50974,6 +51185,12 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
         if (_qMikro) _lkOn = false;
       }
       var _lsIdx = (_lkOn && threadNeedsTieIn && _lkCmd.lockStart) ? _dstLockInset(qRun, true) : -1;
+      /* [r59-e1b] Abschnitt beginnt mit Kleinlaeufen (mehr als 3 mm Stichweg ohne Vernaehen): Anfangsvernaehen am ersten genaehten Punkt
+         des Abschnitts statt hier im Lauf. Laeufe ohne Kleinlauf-Vorlauf bleiben wie bisher. */
+      if (_lsIdx >= 0 && !window._vtR59VernaehAlt && _r59Sec.first && _r59Sec.weg > 30) {
+        var _r59s = _r59Sec.first, _r59sr = _r59AbschnittRichtung(_r59Sec.pts, true);
+        if (_r59sr) { var _r59sl = _dstMakeLockStitches(_r59s.x, _r59s.y, _r59sr.dx, _r59sr.dy, _r59s.text); if (_r59sl.length) { tieOffInsertions.push({ index: _r59s.idx, points: _r59sl }); _lsIdx = -1; } }
+      }
       var _leIdx = (_lkOn && _lkCmd.lockEnd) ? _dstLockInset(qRun, false) : -1;
       var runTieOff = null, runSewn = false;
       var _emitLock = function (ax, ay, dxL, dyL) {
@@ -50986,13 +51203,20 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
         dstPts.push({ x: qp.x, y: qp.y });
         curDstX = qp.x; curDstY = qp.y;
         runSewn = true;
+        /* [r59-e1] genaehte Punkte des Abschnitts merken */
+        var _r59p = { idx: dstPts.length, run: qRun, qi: qi, x: qp.x, y: qp.y, cmd: _lkCmd, text: es.shape && es.shape.type === 'text' };
+        if (!_r59Sec.first) _r59Sec.first = _r59p; else _r59Sec.weg += Math.hypot(qp.x - _r59Sec.last.x, qp.y - _r59Sec.last.y);
+        _r59Sec.last = _r59p; _r59Sec.pts.push(_r59p);
+        if (qp.x < _r59Sec.x0) _r59Sec.x0 = qp.x; if (qp.x > _r59Sec.x1) _r59Sec.x1 = qp.x; if (qp.y < _r59Sec.y0) _r59Sec.y0 = qp.y; if (qp.y > _r59Sec.y1) _r59Sec.y1 = qp.y;
         if (qi === _lsIdx) {
           var _nL = qRun[Math.min(qi + 1, qRun.length - 1)];
           if(_nL.x===qp.x && _nL.y===qp.y) _nL=qRun[Math.max(qi-1,0)];
+          if (!window._vtR59VernaehAlt && Math.hypot(_nL.x - qp.x, _nL.y - qp.y) < 3) { var _r59r = _r59LockRichtung(qRun, qi, true); if (_r59r) _nL = { x: qp.x + _r59r.dx, y: qp.y + _r59r.dy }; } /* [r59-e2] */
           _emitLock(curDstX, curDstY, _nL.x - qp.x, _nL.y - qp.y);
         } /* Start-Lock: vorhandenen Stich vorwaerts oder am Run-Ende rueckwaerts nutzen */
         if (qi === _leIdx) {
           var _pL = qRun[Math.max(qi - 1, 0)];
+          if (!window._vtR59VernaehAlt && Math.hypot(_pL.x - qp.x, _pL.y - qp.y) < 3) { var _r59q = _r59LockRichtung(qRun, qi, false); if (_r59q) _pL = { x: qp.x + _r59q.dx, y: qp.y + _r59q.dy }; } /* [r59-e2] */
           runTieOff = { index: dstPts.length, x: qp.x, y: qp.y,
             dx: _pL.x - qp.x, dy: _pL.y - qp.y, isText: isTextRun };
         }
@@ -51065,6 +51289,15 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
        nur bis 5-6 mm) sind Schlaufen-/Fadenbruchrisiko, externe Analyzer
        warnen ab 7.5 mm. Proportional geteilt wie [laufstich-dst-gerade v8]
        (Richtung beibehalten, keine 45-Grad-Treppe). */
+    if (!isJump && !window._vtR59TeilAlt && Math.hypot(dx, dy) > 70) { /* [r59-e3] gleich lange Teile statt 7 mm + Rest */
+      var _r59t = _r59Teile(dx, dy, 70);
+      for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) {
+        var _r59enc = _dstEncodeStitch(_r59t[_r59i][0], _r59t[_r59i][1], false, false);
+        stitchBytes.push(_r59enc[0], _r59enc[1], _r59enc[2]);
+        lastDstX += _r59t[_r59i][0]; lastDstY += _r59t[_r59i][1]; dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1];
+        stitchCount++;
+      }
+    }
     while (isJump ? (Math.abs(dx) > 121 || Math.abs(dy) > 121)
                   : (Math.hypot(dx, dy) > 70)) {
       var _cap = isJump ? 121 : 70;
@@ -51312,6 +51545,7 @@ function _stitchExportPesBody(fmt) {
     /* Format capacity is not a safe sewn length. Preserve the same 7-mm
        needle limit as DST/EXP; jumps retain PEC's signed 12-bit capacity. */
     var sewn = emitFn === writeStitch, cap = sewn ? 70 : 2047;
+    if (sewn && !window._vtR59TeilAlt && Math.hypot(dx, dy) > cap) { var _r59t = _r59Teile(dx, dy, cap); for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) { emitFn(_r59t[_r59i][0], _r59t[_r59i][1]); dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1]; } } /* [r59-e3] */
     while (sewn ? Math.hypot(dx,dy) > cap : Math.max(Math.abs(dx),Math.abs(dy)) > cap) {
       var len = sewn ? Math.hypot(dx,dy) : Math.max(Math.abs(dx),Math.abs(dy));
       var sx = Math.round(dx * cap / len), sy = Math.round(dy * cap / len);
@@ -51396,6 +51630,7 @@ function _stitchExportExpBody() {
   function jump(dx,dy){ out.push(0x80,0x04); sb(dx); sb(dy); }
   function emitSplit(dx,dy,isJump){
     var cap = isJump ? 127 : 70;
+    if (!isJump && !window._vtR59TeilAlt && Math.hypot(dx,dy) > cap) { var _r59t = _r59Teile(dx, dy, cap); for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) { stitch(_r59t[_r59i][0], _r59t[_r59i][1]); dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1]; } } /* [r59-e3] */
     while (Math.hypot(dx,dy) > cap) {
       var len = Math.hypot(dx,dy);
       var sx = Math.round(dx*cap/len), sy = Math.round(dy*cap/len);
@@ -52781,6 +53016,7 @@ window.__LINEA_DEBUG__ = {
             <button type="button" class="dgp-ts" data-ts="satin" title="Glänzende, dichte Stichsäulen - Standard für Schrift" style="flex:1;padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--white);color:var(--fg);cursor:pointer;font-weight:600;font-size:var(--fs-sm);">Satin</button>
             <button type="button" class="dgp-ts" data-ts="tatami" title="Flächige Füllung - für grosse, breite Buchstaben" style="flex:1;padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--white);color:var(--fg);cursor:pointer;font-weight:600;font-size:var(--fs-sm);">Tatami</button>
             <button type="button" class="dgp-ts" data-ts="laengs" title="Stichreihen folgen der Schreibrichtung - für dünne Schrift" style="flex:1;padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--white);color:var(--fg);cursor:pointer;font-weight:600;font-size:var(--fs-sm);">Längs</button>
+            <button type="button" class="dgp-ts" data-ts="lauf" title="Laufstich entlang der Strichmitte - für kleine Schrift unter 6 mm" style="flex:1;padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--white);color:var(--fg);cursor:pointer;font-weight:600;font-size:var(--fs-sm);">Laufstich</button>
           </div>
           <!-- [VT-TEXT-DENSITY-SLIDER v1] eigener Dichte-Regler NUR fuer Text -->
           <label for="dgpTextDensity" title="Abstand der Stichreihen nur für Text. Kleiner = dichter." style="font-weight:600;">Reihenabstand</label>
@@ -62932,7 +63168,10 @@ installBriefToolPreview();
 ["Die eingefügten Objekte wurden inzwischen verändert. Bitte die Datei erneut importieren.",0,null,"The pasted objects have changed in the meantime. Please import the file again.","Les objets collés ont été modifiés entre-temps. Veuillez réimporter le fichier.","Gli oggetti incollati sono stati modificati nel frattempo. Importa di nuovo il file.","Els objectes enganxats s'han modificat mentrestant. Torna a importar el fitxer.","Obiectele lipite au fost modificate între timp. Importă din nou fișierul.","De indsatte objekter er blevet ændret i mellemtiden. Importer filen igen.","De innlimte objektene er endret i mellomtiden. Importer filen på nytt.","Τα επικολλημένα αντικείμενα έχουν τροποποιηθεί στο μεταξύ. Εισαγάγετε ξανά το αρχείο.","Yapıştırılan nesneler bu arada değiştirildi. Lütfen dosyayı yeniden içe aktarın.","Los objetos pegados se han modificado mientras tanto. Vuelve a importar el archivo.","Os objetos colados foram alterados desde então. Importe o arquivo novamente.","Liitettyjä objekteja on sittemmin muutettu. Tuo tiedosto uudelleen.","A beillesztett objektumok azóta módosultak. Importálja újra a fájlt.","האובייקטים שהודבקו שונו בינתיים. ייבאו את הקובץ מחדש.","اشیای چسبانده‌شده در این فاصله تغییر کرده‌اند. لطفاً فایل را دوباره درون‌ریزی کنید.","चिपकाए गए ऑब्जेक्ट इस बीच बदल दिए गए हैं। कृपया फ़ाइल फिर से आयात करें।","วัตถุที่วางไว้ถูกเปลี่ยนแปลงไปแล้ว โปรดนำเข้าไฟล์อีกครั้ง","Objek yang ditempel telah diubah sejak itu. Silakan impor ulang file.","تم تغيير الكائنات الملصقة في هذه الأثناء. يُرجى استيراد الملف مجددًا.","붙여넣은 개체가 그사이 변경되었습니다. 파일을 다시 가져오세요.","Các đối tượng đã dán đã bị thay đổi trong lúc đó. Vui lòng nhập lại tệp.","De geplakte objecten zijn inmiddels gewijzigd. Importeer het bestand opnieuw.","De inklistrade objekten har ändrats sedan dess. Importera filen igen.","Wklejone obiekty zostały w międzyczasie zmienione. Zaimportuj plik ponownie.","Vložené objekty byly mezitím změněny. Importujte soubor znovu.","Вставленные объекты с тех пор были изменены. Импортируйте файл заново.","Вставлені об'єкти тим часом було змінено. Імпортуйте файл ще раз.","Vložené objekty boli medzitým zmenené. Importujte súbor znova.","Поставените обекти междувременно са променени. Импортирайте файла отново.","粘贴的对象此后已被更改。请重新导入该文件。","貼り付けたオブジェクトはその後変更されています。ファイルをもう一度読み込んでください。"],
 ["Die Zwischenablage enthält nichts Einfügbares. Tipp: In Illustrator „SVG-Code einschliessen“ aktivieren und ohne Text kopieren oder als SVG speichern und importieren, in Figma „Als SVG kopieren“.",0,null,"The clipboard contains nothing pasteable. Tip: In Illustrator, enable \"Include SVG code\" and copy without text, or save as SVG and import it. In Figma, use \"Copy as SVG\".","Le presse-papiers ne contient rien à coller. Astuce : dans Illustrator, activez « Inclure le code SVG » et copiez sans texte, ou enregistrez en SVG puis importez. Dans Figma, utilisez « Copier comme SVG ».","Gli appunti non contengono nulla di incollabile. Suggerimento: in Illustrator attiva «Includi codice SVG» e copia senza testo, oppure salva come SVG e importa. In Figma usa «Copia come SVG».","El porta-retalls no conté res per enganxar. Consell: a l'Illustrator activa «Inclou el codi SVG» i copia sense text, o desa com a SVG i importa'l. A Figma, fes servir «Copia com a SVG».","Clipboardul nu conține nimic de lipit. Sfat: în Illustrator activează „Include codul SVG” și copiază fără text sau salvează ca SVG și importă. În Figma folosește „Copiază ca SVG”.","Udklipsholderen indeholder intet, der kan indsættes. Tip: Aktivér \"Inkludér SVG-kode\" i Illustrator, og kopiér uden tekst, eller gem som SVG og importer. I Figma: \"Kopiér som SVG\".","Utklippstavlen inneholder ingenting som kan limes inn. Tips: Aktiver \"Inkluder SVG-kode\" i Illustrator og kopier uten tekst, eller lagre som SVG og importer. I Figma: \"Kopier som SVG\".","Το πρόχειρο δεν περιέχει κάτι που μπορεί να επικολληθεί. Συμβουλή: στο Illustrator ενεργοποιήστε «Συμπερίληψη κώδικα SVG» και αντιγράψτε χωρίς κείμενο ή αποθηκεύστε ως SVG και κάντε εισαγωγή. Στο Figma χρησιμοποιήστε «Αντιγραφή ως SVG».","Pano yapıştırılabilir bir şey içermiyor. İpucu: Illustrator'da „SVG kodunu dahil et\" seçeneğini etkinleştirip metin olmadan kopyalayın veya SVG olarak kaydedip içe aktarın. Figma'da „SVG olarak kopyala\" komutunu kullanın.","El portapapeles no contiene nada que pegar. Consejo: en Illustrator activa «Incluir código SVG» y copia sin texto, o guarda como SVG e impórtalo. En Figma usa «Copiar como SVG».","A área de transferência não contém nada para colar. Dica: no Illustrator, ative «Incluir código SVG» e copie sem texto, ou salve como SVG e importe. No Figma, use «Copiar como SVG».","Leikepöydällä ei ole mitään liitettävää. Vinkki: ota Illustratorissa käyttöön \"Sisällytä SVG-koodi\" ja kopioi ilman tekstiä, tai tallenna SVG:nä ja tuo tiedosto. Figmassa käytä \"Kopioi SVG:nä\".","A vágólap nem tartalmaz beilleszthetőt. Tipp: Illustratorban kapcsolja be az „SVG-kód belefoglalása\" opciót, és szöveg nélkül másoljon, vagy mentse SVG-ként és importálja. Figmában használja a „Másolás SVG-ként\" parancsot.","הלוח אינו מכיל דבר להדבקה. טיפ: ב-Illustrator הפעילו „כלול קוד SVG“ והעתיקו בלי טקסט, או שמרו כ-SVG וייבאו. ב-Figma השתמשו ב-„העתק כ-SVG“.","کلیپ‌بورد چیزی برای چسباندن ندارد. نکته: در Illustrator „گنجاندن کد SVG“ را فعال کنید و بدون متن کپی کنید، یا به‌صورت SVG ذخیره و درون‌ریزی کنید. در Figma از „کپی به‌عنوان SVG“ استفاده کنید.","क्लिपबोर्ड में चिपकाने योग्य कुछ नहीं है। सुझाव: Illustrator में „Include SVG Code“ चालू करें और टेक्स्ट के बिना कॉपी करें, या SVG के रूप में सहेजकर आयात करें। Figma में „Copy as SVG“ का उपयोग करें।","คลิปบอร์ดไม่มีเนื้อหาที่วางได้ เคล็ดลับ: ใน Illustrator เปิด „Include SVG Code“ แล้วคัดลอกโดยไม่มีข้อความ หรือบันทึกเป็น SVG แล้วนำเข้า ใน Figma ใช้ „Copy as SVG“","Papan klip tidak berisi apa pun yang dapat ditempel. Tips: di Illustrator aktifkan „Include SVG Code“ dan salin tanpa teks, atau simpan sebagai SVG lalu impor. Di Figma gunakan „Copy as SVG“.","الحافظة لا تحتوي على شيء قابل للّصق. تلميح: في Illustrator فعّل „تضمين رمز SVG“ وانسخ بدون نص، أو احفظ بصيغة SVG ثم استورده. وفي Figma استخدم „نسخ كـ SVG“.","클립보드에 붙여넣을 수 있는 항목이 없습니다. 팁: Illustrator에서 「SVG 코드 포함」을 켜고 텍스트 없이 복사하거나, SVG로 저장한 뒤 가져오세요. Figma에서는 「SVG로 복사」를 사용하세요.","Bảng tạm không chứa nội dung có thể dán. Mẹo: trong Illustrator bật „Include SVG Code“ và sao chép không kèm văn bản, hoặc lưu thành SVG rồi nhập. Trong Figma dùng „Copy as SVG“.","Het klembord bevat niets plakbaars. Tip: activeer in Illustrator \"SVG-code opnemen\" en kopieer zonder tekst, of sla op als SVG en importeer. Gebruik in Figma \"Als SVG kopiëren\".","Urklippet innehåller inget som kan klistras in. Tips: aktivera \"Inkludera SVG-kod\" i Illustrator och kopiera utan text, eller spara som SVG och importera. I Figma: \"Kopiera som SVG\".","Schowek nie zawiera niczego do wklejenia. Wskazówka: w Illustrator włącz „Dołącz kod SVG\" i skopiuj bez tekstu albo zapisz jako SVG i zaimportuj. W Figma użyj „Kopiuj jako SVG\".","Schránka neobsahuje nic vložitelného. Tip: v Illustratoru zapněte „Zahrnout kód SVG\" a kopírujte bez textu, nebo uložte jako SVG a importujte. Ve Figmě použijte „Kopírovat jako SVG\".","Буфер обмена не содержит ничего вставляемого. Совет: в Illustrator включите «Включить SVG-код» и копируйте без текста или сохраните как SVG и импортируйте. В Figma используйте «Копировать как SVG».","Буфер обміну не містить нічого для вставлення. Порада: в Illustrator увімкніть «Включити SVG-код» і копіюйте без тексту або збережіть як SVG та імпортуйте. У Figma використовуйте «Копіювати як SVG».","Schránka neobsahuje nič vložiteľné. Tip: v Illustratori zapnite „Zahrnúť kód SVG\" a kopírujte bez textu alebo uložte ako SVG a importujte. Vo Figme použite „Kopírovať ako SVG\".","Клипбордът не съдържа нищо за поставяне. Съвет: в Illustrator активирайте „Включи SVG-код“ и копирайте без текст или запазете като SVG и импортирайте. Във Figma използвайте „Копирай като SVG“.","剪贴板中没有可粘贴的内容。提示：在 Illustrator 中启用「包含 SVG 代码」并不含文字复制，或另存为 SVG 后导入。在 Figma 中选择「复制为 SVG」。","クリップボードに貼り付け可能なものがありません。ヒント：Illustrator では「SVG コードを含める」を有効にしてテキストを含めずにコピーするか、SVG で保存して読み込んでください。Figma では「SVG としてコピー」を選択してください。"],
 ["Das Projekt ist zu gross, um es wieder zu öffnen ({n} Werte, höchstens {max}). Es wurde trotzdem gesichert. Bitte Formen löschen oder zusammenfassen, oder einen Teil in ein eigenes Projekt verschieben.",0,null,"The project is too large to reopen ({n} values, maximum {max}). It was saved anyway. Please delete or merge shapes, or move a part into a separate project.","Le projet est trop volumineux pour être rouvert ({n} valeurs, maximum {max}). Il a quand même été sauvegardé. Veuillez supprimer ou fusionner des formes, ou déplacer une partie dans un projet distinct.","Il progetto è troppo grande per essere riaperto ({n} valori, massimo {max}). È stato comunque salvato. Elimina o unisci delle forme, oppure sposta una parte in un progetto separato.","El projecte és massa gran per tornar-lo a obrir ({n} valors, màxim {max}). S'ha desat igualment. Suprimeix o combina formes, o mou una part a un projecte separat.","Proiectul este prea mare pentru a fi redeschis ({n} valori, maximum {max}). A fost salvat oricum. Șterge sau îmbină forme ori mută o parte într-un proiect separat.","Projektet er for stort til at åbne igen ({n} værdier, højst {max}). Det blev alligevel gemt. Slet eller sammenlæg former, eller flyt en del til et separat projekt.","Prosjektet er for stort til å åpnes igjen ({n} verdier, maks {max}). Det ble lagret likevel. Slett eller slå sammen former, eller flytt en del til et eget prosjekt.","Το έργο είναι πολύ μεγάλο για να ανοίξει ξανά ({n} τιμές, το πολύ {max}). Αποθηκεύτηκε παρ' όλα αυτά. Διαγράψτε ή συγχωνεύστε σχήματα ή μετακινήστε ένα μέρος σε ξεχωριστό έργο.","Proje yeniden açılamayacak kadar büyük ({n} değer, en fazla {max}). Yine de kaydedildi. Lütfen şekilleri silin veya birleştirin ya da bir bölümü ayrı bir projeye taşıyın.","El proyecto es demasiado grande para volver a abrirlo ({n} valores, máximo {max}). Se guardó de todos modos. Elimina o combina formas, o mueve una parte a un proyecto aparte.","O projeto é demasiado grande para ser reaberto ({n} valores, máximo {max}). Foi guardado mesmo assim. Elimine ou combine formas, ou mova uma parte para um projeto separado.","Projekti on liian suuri avattavaksi uudelleen ({n} arvoa, enintään {max}). Se tallennettiin silti. Poista tai yhdistä muotoja tai siirrä osa omaan projektiinsa.","A projekt túl nagy az újbóli megnyitáshoz ({n} érték, legfeljebb {max}). Mégis elmentettük. Töröljön vagy vonjon össze alakzatokat, vagy helyezzen át egy részt külön projektbe.","הפרויקט גדול מדי לפתיחה מחדש ({n} ערכים, מקסימום {max}). הוא נשמר בכל זאת. נא למחוק או למזג צורות, או להעביר חלק לפרויקט נפרד.","پروژه برای باز شدن دوباره بیش از حد بزرگ است ({n} مقدار، حداکثر {max}). با این حال ذخیره شد. لطفاً شکل‌ها را حذف یا ادغام کنید یا بخشی را به پروژه‌ای جداگانه منتقل کنید.","प्रोजेक्ट दोबारा खोलने के लिए बहुत बड़ा है ({n} मान, अधिकतम {max})। फिर भी इसे सहेज लिया गया है। कृपया आकृतियाँ हटाएँ या मिलाएँ, या कुछ हिस्सा अलग प्रोजेक्ट में ले जाएँ।","โปรเจกต์ใหญ่เกินกว่าจะเปิดใหม่ได้ ({n} ค่า สูงสุด {max}) แต่ได้บันทึกไว้แล้ว โปรดลบหรือรวมรูปทรง หรือย้ายบางส่วนไปยังโปรเจกต์แยกต่างหาก","Proyek terlalu besar untuk dibuka kembali ({n} nilai, maksimum {max}). Proyek tetap disimpan. Hapus atau gabungkan bentuk, atau pindahkan sebagian ke proyek terpisah.","المشروع كبير جدًا بحيث لا يمكن فتحه مجددًا ({n} قيمة، الحد الأقصى {max}). تم حفظه مع ذلك. يرجى حذف الأشكال أو دمجها، أو نقل جزء منها إلى مشروع منفصل.","프로젝트가 너무 커서 다시 열 수 없습니다({n}개 값, 최대 {max}개). 그래도 저장되었습니다. 도형을 삭제하거나 병합하거나, 일부를 별도 프로젝트로 옮기세요.","Dự án quá lớn để mở lại ({n} giá trị, tối đa {max}). Dự án vẫn đã được lưu. Hãy xóa hoặc gộp các hình, hoặc chuyển một phần sang dự án riêng.","Het project is te groot om opnieuw te openen ({n} waarden, maximaal {max}). Het is toch opgeslagen. Verwijder of voeg vormen samen, of verplaats een deel naar een apart project.","Projektet är för stort för att öppnas igen ({n} värden, högst {max}). Det sparades ändå. Ta bort eller slå ihop former, eller flytta en del till ett eget projekt.","Projekt jest zbyt duży, aby go ponownie otworzyć ({n} wartości, maksymalnie {max}). Mimo to został zapisany. Usuń lub połącz kształty albo przenieś część do osobnego projektu.","Projekt je příliš velký na to, aby se dal znovu otevřít ({n} hodnot, nejvýše {max}). Přesto byl uložen. Smažte nebo sloučte tvary, nebo přesuňte část do samostatného projektu.","Проект слишком большой, чтобы открыть его снова ({n} значений, максимум {max}). Он всё равно сохранён. Удалите или объедините фигуры либо перенесите часть в отдельный проект.","Проєкт завеликий, щоб відкрити його знову ({n} значень, максимум {max}). Його все одно збережено. Видаліть або об'єднайте фігури чи перенесіть частину в окремий проєкт.","Projekt je príliš veľký na opätovné otvorenie ({n} hodnôt, najviac {max}). Napriek tomu bol uložený. Odstráňte alebo zlúčte tvary, alebo presuňte časť do samostatného projektu.","Проектът е твърде голям, за да се отвори отново ({n} стойности, максимум {max}). Въпреки това е запазен. Изтрийте или обединете фигури, или преместете част в отделен проект.","项目过大，无法重新打开（{n} 个值，上限 {max}）。但已保存。请删除或合并形状，或将一部分移到单独的项目中。","プロジェクトが大きすぎて再度開けません（値 {n} 個、上限 {max}）。保存は完了しています。図形を削除または結合するか、一部を別のプロジェクトに移してください。"],
-["Texte kleiner als 6 mm ({n}): sticken evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden",1,null,"Texts smaller than 6 mm ({n}): may not embroider cleanly. Make them larger or use fine thread (No. 60)","Textes inférieurs à 6 mm ({n}) : la broderie risque d’être imprécise. Agrandissez-les ou utilisez un fil fin (n° 60)","Testi più piccoli di 6 mm ({n}): il ricamo potrebbe non essere pulito. Ingrandiscili o usa un filo sottile (n. 60)","Textos més petits de 6 mm ({n}): poden no brodar-se nets. Feu-los més grans o useu fil fi (núm. 60)","Texte mai mici de 6 mm ({n}): broderia poate ieși imprecisă. Măriți-le sau folosiți fir subțire (nr. 60)","Tekster mindre end 6 mm ({n}): broderes muligvis ikke rent. Gør dem større eller brug fin tråd (nr. 60)","Tekster mindre enn 6 mm ({n}): kan bli unøyaktig brodert. Gjør dem større eller bruk fin tråd (nr. 60)","Κείμενα μικρότερα από 6 mm ({n}): το κέντημα ίσως δεν βγει καθαρό. Μεγαλώστε τα ή χρησιμοποιήστε λεπτή κλωστή (αρ. 60)","6 mm’den küçük metinler ({n}): temiz işlenmeyebilir. Büyütün veya ince iplik (No. 60) kullanın","Textos menores de 6 mm ({n}): pueden no bordarse limpios. Agrándalos o usa hilo fino (n.º 60)","Textos menores que 6 mm ({n}): podem não bordar de forma limpa. Aumente-os ou use fio fino (n.º 60)","Alle 6 mm:n tekstit ({n}): eivät ehkä kirjoudu siististi. Suurenna tai käytä ohutta lankaa (nro 60)","6 mm-nél kisebb szöveg ({n}): lehet, hogy nem hímződnek tisztán. Nagyítsa fel őket, vagy használjon vékony cérnát (60-as)","טקסטים קטנים מ־6 מ״מ ({n}): ייתכן שלא ייראו נקיים ברקמה. הגדילו אותם או השתמשו בחוט דק (מס׳ 60)","متن‌های کوچک‌تر از 6 میلی‌متر ({n}): ممکن است تمیز دوخته نشوند. آن‌ها را بزرگ‌تر کنید یا از نخ نازک (شماره 60) استفاده کنید","6 मिमी से छोटे टेक्स्ट ({n}): शायद कढ़ाई साफ़ न आए। इन्हें बड़ा करें या पतला धागा (नं. 60) इस्तेमाल करें","ข้อความเล็กกว่า 6 มม. ({n}): อาจปักไม่เรียบร้อย ขยายให้ใหญ่ขึ้นหรือใช้ด้ายเส้นเล็ก (เบอร์ 60)","Teks lebih kecil dari 6 mm ({n}): mungkin tidak terbordir rapi. Perbesar atau gunakan benang halus (No. 60)","نصوص أصغر من 6 مم ({n}): قد لا تُطرَّز بشكل نظيف. كبّرها أو استخدم خيطاً رفيعاً (رقم 60)","6 mm보다 작은 글자 ({n}): 깔끔하게 수놓이지 않을 수 있습니다. 크게 하거나 가는 실(60번)을 사용하세요","Chữ nhỏ hơn 6 mm ({n}): có thể thêu không sắc nét. Phóng to hoặc dùng chỉ mảnh (số 60)","Teksten kleiner dan 6 mm ({n}): worden mogelijk niet netjes geborduurd. Maak ze groter of gebruik dunne draad (nr. 60)","Texter mindre än 6 mm ({n}): kan bli otydligt broderade. Gör dem större eller använd tunn tråd (nr 60)","Teksty mniejsze niż 6 mm ({n}): haft może być nieczysty. Powiększ je lub użyj cienkiej nici (nr 60)","Texty menší než 6 mm ({n}): výšivka nemusí být čistá. Zvětšete je nebo použijte tenkou nit (č. 60)","Тексты меньше 6 мм ({n}): вышивка может получиться неаккуратной. Увеличьте их или используйте тонкую нить (№ 60)","Тексти менші за 6 мм ({n}): вишивка може бути неохайною. Збільште їх або використайте тонку нитку (№ 60)","Texty menšie ako 6 mm ({n}): výšivka nemusí byť čistá. Zväčšite ich alebo použite tenkú niť (č. 60)","Текстове под 6 мм ({n}): бродерията може да не е чиста. Увеличете ги или използвайте тънък конец (№ 60)","小于 6 毫米的文字（{n}）：可能绣得不清晰。请放大或使用细线（60 号）","6 mm 未満の文字（{n}）：きれいに刺繍できないことがあります。大きくするか細い糸（60番）を使ってください"]
+["Texte kleiner als 6 mm ({n}): sticken evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden",1,null,"Texts smaller than 6 mm ({n}): may not embroider cleanly. Make them larger or use fine thread (No. 60)","Textes inférieurs à 6 mm ({n}) : la broderie risque d’être imprécise. Agrandissez-les ou utilisez un fil fin (n° 60)","Testi più piccoli di 6 mm ({n}): il ricamo potrebbe non essere pulito. Ingrandiscili o usa un filo sottile (n. 60)","Textos més petits de 6 mm ({n}): poden no brodar-se nets. Feu-los més grans o useu fil fi (núm. 60)","Texte mai mici de 6 mm ({n}): broderia poate ieși imprecisă. Măriți-le sau folosiți fir subțire (nr. 60)","Tekster mindre end 6 mm ({n}): broderes muligvis ikke rent. Gør dem større eller brug fin tråd (nr. 60)","Tekster mindre enn 6 mm ({n}): kan bli unøyaktig brodert. Gjør dem større eller bruk fin tråd (nr. 60)","Κείμενα μικρότερα από 6 mm ({n}): το κέντημα ίσως δεν βγει καθαρό. Μεγαλώστε τα ή χρησιμοποιήστε λεπτή κλωστή (αρ. 60)","6 mm’den küçük metinler ({n}): temiz işlenmeyebilir. Büyütün veya ince iplik (No. 60) kullanın","Textos menores de 6 mm ({n}): pueden no bordarse limpios. Agrándalos o usa hilo fino (n.º 60)","Textos menores que 6 mm ({n}): podem não bordar de forma limpa. Aumente-os ou use fio fino (n.º 60)","Alle 6 mm:n tekstit ({n}): eivät ehkä kirjoudu siististi. Suurenna tai käytä ohutta lankaa (nro 60)","6 mm-nél kisebb szöveg ({n}): lehet, hogy nem hímződnek tisztán. Nagyítsa fel őket, vagy használjon vékony cérnát (60-as)","טקסטים קטנים מ־6 מ״מ ({n}): ייתכן שלא ייראו נקיים ברקמה. הגדילו אותם או השתמשו בחוט דק (מס׳ 60)","متن‌های کوچک‌تر از 6 میلی‌متر ({n}): ممکن است تمیز دوخته نشوند. آن‌ها را بزرگ‌تر کنید یا از نخ نازک (شماره 60) استفاده کنید","6 मिमी से छोटे टेक्स्ट ({n}): शायद कढ़ाई साफ़ न आए। इन्हें बड़ा करें या पतला धागा (नं. 60) इस्तेमाल करें","ข้อความเล็กกว่า 6 มม. ({n}): อาจปักไม่เรียบร้อย ขยายให้ใหญ่ขึ้นหรือใช้ด้ายเส้นเล็ก (เบอร์ 60)","Teks lebih kecil dari 6 mm ({n}): mungkin tidak terbordir rapi. Perbesar atau gunakan benang halus (No. 60)","نصوص أصغر من 6 مم ({n}): قد لا تُطرَّز بشكل نظيف. كبّرها أو استخدم خيطاً رفيعاً (رقم 60)","6 mm보다 작은 글자 ({n}): 깔끔하게 수놓이지 않을 수 있습니다. 크게 하거나 가는 실(60번)을 사용하세요","Chữ nhỏ hơn 6 mm ({n}): có thể thêu không sắc nét. Phóng to hoặc dùng chỉ mảnh (số 60)","Teksten kleiner dan 6 mm ({n}): worden mogelijk niet netjes geborduurd. Maak ze groter of gebruik dunne draad (nr. 60)","Texter mindre än 6 mm ({n}): kan bli otydligt broderade. Gör dem större eller använd tunn tråd (nr 60)","Teksty mniejsze niż 6 mm ({n}): haft może być nieczysty. Powiększ je lub użyj cienkiej nici (nr 60)","Texty menší než 6 mm ({n}): výšivka nemusí být čistá. Zvětšete je nebo použijte tenkou nit (č. 60)","Тексты меньше 6 мм ({n}): вышивка может получиться неаккуратной. Увеличьте их или используйте тонкую нить (№ 60)","Тексти менші за 6 мм ({n}): вишивка може бути неохайною. Збільште їх або використайте тонку нитку (№ 60)","Texty menšie ako 6 mm ({n}): výšivka nemusí byť čistá. Zväčšite ich alebo použite tenkú niť (č. 60)","Текстове под 6 мм ({n}): бродерията може да не е чиста. Увеличете ги или използвайте тънък конец (№ 60)","小于 6 毫米的文字（{n}）：可能绣得不清晰。请放大或使用细线（60 号）","6 mm 未満の文字（{n}）：きれいに刺繍できないことがあります。大きくするか細い糸（60番）を使ってください"],
+["Auf Laufstich-Schrift umstellen",0,null,"Switch to running-stitch lettering","Passer au lettrage en point droit","Passa alla scritta a punto dritto","Canvia a lletra de puntada recta","Treceți la scris cu cusătură dreaptă","Skift til skrift med løbesting","Bytt til skrift med løpesting","Αλλαγή σε γράμματα με ίσια βελονιά","Düz dikiş yazıya geç","Cambiar a letras de puntada recta","Mudar para letras em ponto corrido","Vaihda etupistokirjaimiin","Váltás futóöltéses betűkre","מעבר לכיתוב בתפר ריצה","تغییر به نوشته با کوک دویدنی","रनिंग टाँका अक्षरों पर बदलें","เปลี่ยนเป็นตัวอักษรฝีเข็มเดินเส้น","Ganti ke huruf tusukan jalan","التحويل إلى كتابة بالغرزة الجارية","러닝 스티치 글자로 바꾸기","Chuyển sang chữ mũi chạy","Overschakelen op rijgsteekletters","Byt till text med förstygn","Przełącz na napis ściegiem prostym","Přepnout na písmo předním stehem","Перейти на надпись прямым стежком","Перейти на напис прямим стібком","Prepnúť na písmo predným stehom","Превключване към надпис с прав бод","改用平针文字","ランニングステッチの文字に切り替え"],
+["Laufstich entlang der Strichmitte - für kleine Schrift unter 6 mm",0,null,"Running stitch along the centre of each stroke - for small text under 6 mm","Point droit au milieu de chaque trait - pour petit texte de moins de 6 mm","Punto dritto al centro di ogni tratto - per testo piccolo sotto i 6 mm","Puntada recta pel mig de cada traç - per a text petit de menys de 6 mm","Cusătură dreaptă pe mijlocul fiecărei linii - pentru text mic sub 6 mm","Løbesting midt i hver streg - til lille tekst under 6 mm","Løpesting midt i hver strek - for liten tekst under 6 mm","Ίσια βελονιά στο κέντρο κάθε γραμμής - για μικρό κείμενο κάτω από 6 mm","Her çizginin ortasından düz dikiş - 6 mm altı küçük yazı için","Puntada recta por el centro de cada trazo - para texto pequeño de menos de 6 mm","Ponto corrido no centro de cada traço - para texto pequeno abaixo de 6 mm","Etupisto jokaisen vedon keskellä - alle 6 mm:n pienelle tekstille","Futóöltés minden vonal közepén - 6 mm alatti kis szöveghez","תפר ריצה לאורך מרכז כל קו - לטקסט קטן מתחת ל־6 מ״מ","کوک دویدنی در میانه هر خط - برای متن کوچک زیر 6 میلی‌متر","हर रेखा के बीच में रनिंग टाँका - 6 मिमी से छोटे टेक्स्ट के लिए","ฝีเข็มเดินเส้นตามกึ่งกลางของแต่ละเส้น - สำหรับตัวอักษรเล็กกว่า 6 มม.","Tusukan jalan di tengah setiap garis - untuk teks kecil di bawah 6 mm","غرزة جارية على منتصف كل خط - للنص الصغير أقل من 6 مم","획의 가운데를 따라 러닝 스티치 - 6 mm 미만의 작은 글자용","Mũi chạy dọc giữa mỗi nét - cho chữ nhỏ dưới 6 mm","Rijgsteek door het midden van elke lijn - voor kleine tekst onder 6 mm","Förstygn längs mitten av varje linje - för liten text under 6 mm","Ścieg prosty środkiem każdej kreski - do małego tekstu poniżej 6 mm","Přední steh středem každého tahu - pro malé písmo pod 6 mm","Прямой стежок по середине каждого штриха - для мелкого текста меньше 6 мм","Прямий стібок по середині кожного штриха - для дрібного тексту менше 6 мм","Predný steh stredom každého ťahu - pre malé písmo pod 6 mm","Прав бод по средата на всяка линия - за малък текст под 6 мм","沿每一笔中线的平针 - 适合小于 6 毫米的小字","各線の中心に沿ったランニングステッチ - 6 mm 未満の小さな文字向け"]
+ /* [r58-schrift-klein] Laufstich-Schrift: Knopf und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-zahl] Schriftwarnung Mehrzahl mit Zahl hinter dem Text, 31 Sprachen (abgeleitet, nicht muttersprachlich geprüft) */ /* [r58-ladegrenze] Meldung Ladegrenze, 31 Sprachen (nicht muttersprachlich geprüft) */ /* [r58-austausch] Illustrator 72 dpi und Zwischenablage-Hinweis, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-laufstich] Wiederholungen, Zickzack: Feld und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-satin] Satinsäule und Zugausgleich, 31 Sprachen (nicht muttersprachlich geprüft) */ /* [r54.2-austausch] */
@@ -63928,6 +64167,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-08', t:'VT-20261208-local-r59', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r58.1', c:null},
     {d:'2026-12-07', t:'VT-20261207-local-r57.1', c:null},
     {d:'2026-12-07', t:'VT-20261207-local-r57', c:null},
@@ -68244,8 +68484,452 @@ function _r53Fueller(P){
   for(i=0;i<P.length;i++){ if(P[i].jump) flush(); run.push(P[i]); } flush();
   if(!X.length) return P; X[0].jump=true; return _r53Einfuegen(keep,X);
 }
+/* [r59-zerlegung-1] Kern der Saeulen-Zerlegung (vt-zerlegung-fable, r59-Fassung), siehe zerlegung-schnittstelle.md */
+/* r58 Zerlegung einer Schrift in Satinsäulen (vt-zerlegung-fable, 2026-12-07). Eigenes Verfahren, kein Ink/Stitch-Code.
+   Eine in sich geschlossene Funktion ohne DOM, ohne window, ohne node: läuft im Text-Worker.
+   Eingabe  wort = { glyphen: [{ ch, loops: [[{x,y},…],…] }], dichteMM, groesseMM }   Koordinaten in mm, y nach unten,
+            loops je Glyphe Aussen- und Innenringe gemischt (gerade-ungerade). Auch erlaubt: Punkte als [x,y], oder wort = Liste von Ringen.
+            Oder ein fertiges Wortbild: wort = { raster: { daten, breite, hoehe, mmJePixel, x0MM, y0MM }, dichteMM, groesseMM } (daten zeilenweise,
+            0 = leer). Nötig, wenn die Glyphenkonturen die Verbindungen zwischen den Buchstaben nicht enthalten (Schreibschrift).
+   Rückgabe Array [{x, y, jump?: true}] in mm in Stickfolge (jump = Nadel oben zu diesem Punkt), oder null = Rückfall auf das alte Verfahren
+            (ein Teil nicht vertrauenswürdig, Fehler, Zeitgrenze). Die Laufstiche auf den Achsen (Verbindungen unter späterem Satin) sind enthalten.
+   parameter (wahlweise) überschreibt die Werte in opt, z. B. { rueckfallNull: 0, lock: 1, trim: 5, debug: 1 } für den Node-Prototyp. */
+function _r58ZerlegeWort(wort, parameter) {
+  'use strict';
+  const opt = Object.assign({ pitch: 0.3, h: 0.04, trim: 0, run: 2.0, overlap: 0.4, minRung: 0.6, ds: 0.1, spurK: 0.6, contractK: 1.0, pairMax: 55, crowd: 3, trust: 2.2, thin: 1.2, einPaar: 1, lock: 0, corner: 1, eckGrad: 65, grat: 0.6, endCut: 0, deckMin: 0.93, breitMax: 7, rund: 0, gabel: 0, debug: 0 }, { rueckfallNull: 1, zeitMs: 0, pixMax: 1.2e7, einzug: 0.05, reihe: 1, kleinMin: 0.05, duennLauf: 1.0, unterlage2: 1, /* [r59] Haarstrich-Regel (zusammenhaengend unter minRung laenger als duennLauf mm: Rueckfall), Achs-Unterlage mindestens hin und zurueck */ werfen: 0 } /* [r59] keine Uhrzeit-Grenze: Arbeit wird ueber die Rasterpixel begrenzt (gleiche Entscheidung auf jedem Geraet), Einzug der Satin-Einstiche */, parameter || {});
+  const hat = k => !!(parameter && parameter[k] !== undefined);
+  if (wort && isFinite(wort.dichteMM) && wort.dichteMM > 0 && !hat('pitch')) opt.pitch = wort.dichteMM;
+  if (wort && isFinite(wort.groesseMM) && wort.groesseMM > 0) { if (!hat('h')) opt.h = Math.min(0.04, Math.max(0.012, wort.groesseMM / 500)); if (!hat('run') && wort.groesseMM <= 6) opt.run = 1.2; }
+  const jetzt = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  const T0 = jetzt(); const zeit = {}; let tLast = T0;
+  const tick = k => { const t = jetzt(); zeit[k] = (zeit[k] || 0) + (t - tLast); tLast = t; if (opt.zeitMs > 0 && t - T0 > opt.zeitMs) throw new Error('r58-zeit'); };
+
+/* ---------- 2. Raster, Abstandsbild, Ausdünnung ---------- */
+let W = 0, H = 0, X0 = 0, Y0 = 0, hh = 0.04, BIN = null, EDT = null, LAB = null;
+function rasterize(gl) { /* gl = je Glyphe eine Liste von Ringen: je Glyphe gerade-ungerade gefüllt, Glyphen vereinigt (überlappende Schreibschrift) */
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const polys of gl) for (const p of polys) for (const q of p) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); }
+  X0 = a - 1; Y0 = b - 1; W = Math.ceil((c - a + 2) / hh) + 2; H = Math.ceil((d - b + 2) / hh) + 2;
+  if (!(W > 2 && H > 2) || W * H > opt.pixMax) throw new Error('r58-raster'); /* [r59] Arbeitsgrenze */
+  BIN = new Uint8Array(W * H);
+  for (const polys of gl) { const rows = Array.from({ length: H }, () => []);
+    for (const p of polys) for (let k = 0; k < p.length; k++) {
+      const A = p[k], B = p[(k + 1) % p.length]; const ya = (A[1] - Y0) / hh, yb = (B[1] - Y0) / hh; if (ya === yb) continue;
+      const xa = (A[0] - X0) / hh, xb = (B[0] - X0) / hh; const lo = Math.min(ya, yb), hi = Math.max(ya, yb);
+      for (let j = Math.max(0, Math.ceil(lo - 0.5)); j + 0.5 < hi && j < H; j++) rows[j].push(xa + (xb - xa) * ((j + 0.5 - ya) / (yb - ya)));
+    }
+    for (let j = 0; j < H; j++) { const r = rows[j].sort((u, v) => u - v); for (let k = 0; k + 1 < r.length; k += 2) for (let i = Math.max(1, Math.ceil(r[k] - 0.5)); i + 0.5 < r[k + 1] && i < W - 1; i++) BIN[j * W + i] = 1; } }
+}
+function rasterVonBild(r) { /* fertiges Wortbild statt Ringen: daten zeilenweise (0 = leer), Pixel (i,j) deckt ab x0MM + i * mmJePixel */
+  const s = +r.mmJePixel, bw = r.breite | 0, bh = r.hoehe | 0, pad = 3; if (!(s > 0) || bw < 1 || bh < 1 || bw * bh > 6e7 || !r.daten || r.daten.length < bw * bh) throw new Error('r58-raster');
+  hh = s; W = bw + 2 * pad; H = bh + 2 * pad; X0 = (+r.x0MM || 0) - pad * s; Y0 = (+r.y0MM || 0) - pad * s; if (W * H > opt.pixMax) throw new Error('r58-raster'); /* [r59] */ BIN = new Uint8Array(W * H);
+  for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) if (r.daten[j * bw + i]) BIN[(j + pad) * W + i + pad] = 1;
+}
+function edt2(bin) {
+  const INF = 1e20, g = new Float64Array(W * H), n = Math.max(W, H);
+  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  const dt = m => { let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < m; q++) { let s; for (;;) { const p = v[k]; s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p); if (s <= z[k] && k > 0) k--; else break; } k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    k = 0; for (let q = 0; q < m; q++) { while (z[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; } };
+  for (let i = 0; i < W; i++) { for (let j = 0; j < H; j++) f[j] = bin[j * W + i] ? INF : 0; dt(H); for (let j = 0; j < H; j++) g[j * W + i] = d[j]; }
+  const out = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) f[i] = g[j * W + i]; dt(W); for (let i = 0; i < W; i++) out[j * W + i] = bin[j * W + i] ? Math.max(0, Math.sqrt(d[i]) - 0.5) : 0; }
+  return out;
+}
+function label(bin) {
+  const lab = new Int32Array(W * H).fill(-1); let n = 0; const stack = []; const info = [];
+  for (let s = 0; s < W * H; s++) { if (!bin[s] || lab[s] >= 0) continue; lab[s] = n; stack.push(s); let cnt = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, rmax = 0;
+    while (stack.length) { const i = stack.pop(); const x = i % W, y = (i / W) | 0; cnt++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; if (EDT[i] > rmax) rmax = EDT[i];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = i + dy * W + dx; if (bin[q] && lab[q] < 0) { lab[q] = n; stack.push(q); } } }
+    info.push({ cnt, cx: sx / cnt, cy: sy / cnt, cxx: sxx / cnt - (sx / cnt) ** 2, cyy: syy / cnt - (sy / cnt) ** 2, cxy: sxy / cnt - sx * sy / cnt / cnt, rmax }); n++; }
+  return { lab, info };
+}
+/* Ausdünnung in Reihenfolge des Randabstands: ein Pixel fällt weg, wenn es die Verbundenheit nicht ändert (Yokoi-Zahl 1).
+   Endpixel bleiben nur auf einem Grat stehen (Nachbar nicht deutlich weiter innen), sonst wüchsen aus jeder Randstufe Äste.
+   Erhält die Topologie sicher. Die frühere Zhang-Suen-Fassung (zerlegung-zs.cjs) löschte 45-Grad-Striche ganz. */
+function thin(img) {
+  let list = []; for (let i = 0; i < W * H; i++) if (img[i]) list.push(i);
+  list.sort((a, b) => EDT[a] - EDT[b]);
+  const o = [1, 1 - W, -W, -1 - W, -1, -1 + W, W, 1 + W]; const x = new Uint8Array(9); let changed = true;
+  while (changed) { changed = false; const keep = [];
+    for (const i of list) { let n = 0, nb = 0; for (let k = 0; k < 8; k++) { const f = img[i + o[k]]; x[k] = f ? 0 : 1; if (f) { n++; if (EDT[i + o[k]] > nb) nb = EDT[i + o[k]]; } } x[8] = x[0];
+      if (n === 0) { keep.push(i); continue; }
+      let c = 1; if (n > 1) { c = 0; for (let k = 0; k < 8; k += 2) c += x[k] - x[k] * x[k + 1] * x[k + 2]; }
+      if (c !== 1) { keep.push(i); continue; }
+      /* Ende (ein Nachbar oder zwei benachbarte): nur auf dem Grat stehen lassen, sonst würde ein zwei Pixel breiter Grat vom Ende her aufgetrennt */
+      if (n <= 2 && nb - EDT[i] <= opt.grat) { keep.push(i); continue; }
+      img[i] = 0; changed = true; }
+    list = keep; }
+  return list;
+}
+const fgAt = (x, y) => { const i = Math.floor((x - X0) / hh), j = Math.floor((y - Y0) / hh); return i >= 0 && j >= 0 && i < W && j < H && BIN[j * W + i] === 1; };
+const rAt = (x, y) => { const i = Math.floor((x - X0) / hh), j = Math.floor((y - Y0) / hh); return (i >= 0 && j >= 0 && i < W && j < H) ? EDT[j * W + i] * hh : 0; };
+const labAt = (x, y) => { const i = Math.floor((x - X0) / hh), j = Math.floor((y - Y0) / hh); return (i >= 0 && j >= 0 && i < W && j < H) ? LAB[j * W + i] : -1; };
+const mmOf = i => [X0 + ((i % W) + 0.5) * hh, Y0 + (((i / W) | 0) + 0.5) * hh];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const plen = p => { let s = 0; for (let i = 1; i < p.length; i++) s += dist(p[i - 1], p[i]); return s; };
+
+/* ---------- 3. Strichgraph ---------- */
+function buildGraph(sk, list) {
+  const o = [1, 1 - W, -W, -1 - W, -1, -1 + W, W, 1 + W];
+  const deg = i => { let n = 0; for (let k = 0; k < 8; k++) n += sk[i + o[k]]; return n; };
+  const nodeId = new Int32Array(W * H).fill(-1); const nodes = []; const vis = new Uint8Array(W * H); const dg = new Uint8Array(W * H);
+  for (const i of list) dg[i] = deg(i);
+  for (const i of list) { if (dg[i] < 3 || nodeId[i] >= 0) continue; const id = nodes.length, pix = [], st = [i]; nodeId[i] = id;
+    while (st.length) { const q = st.pop(); pix.push(q); for (let k = 0; k < 8; k++) { const t = q + o[k]; if (sk[t] && dg[t] >= 3 && nodeId[t] < 0) { nodeId[t] = id; st.push(t); } } }
+    nodes.push({ id, pix }); }
+  for (const i of list) if (dg[i] <= 1) { nodeId[i] = nodes.length; nodes.push({ id: nodes.length, pix: [i] }); }
+  for (const n of nodes) { let x = 0, y = 0, r = 0; for (const p of n.pix) { const m = mmOf(p); x += m[0]; y += m[1]; r = Math.max(r, EDT[p] * hh); } n.pos = [x / n.pix.length, y / n.pix.length]; n.r = r; n.comp = LAB[n.pix[0]]; n.alive = true; }
+  const edges = []; const addEdge = (a, b, pix) => { const pts = [nodes[a].pos.slice(), ...pix.map(mmOf), nodes[b].pos.slice()]; edges.push({ id: edges.length, a, b, pts, alive: true, comp: nodes[a].comp }); };
+  for (const n of nodes) for (const p of n.pix) for (let k = 0; k < 8; k++) { const q = p + o[k]; if (!sk[q]) continue;
+    if (nodeId[q] >= 0) { if (nodeId[q] !== n.id && n.id < nodeId[q] && (dg[p] <= 1 || dg[q] <= 1)) addEdge(n.id, nodeId[q], []); continue; }
+    if (vis[q]) continue; const pix = [q]; vis[q] = 1; let prev = p, cur = q, end = -1;
+    for (;;) { let nxt = -1; for (let kk = 0; kk < 8; kk++) { const t = cur + o[kk]; if (!sk[t] || t === prev) continue; if (nodeId[t] >= 0) { if (t === p && pix.length === 1) continue; nxt = t; break; } if (!vis[t]) nxt = t; }
+      if (nxt < 0) { /* zweiter Nachbar ist der Startknoten selbst */ end = n.id; break; }
+      if (nodeId[nxt] >= 0) { end = nodeId[nxt]; break; } vis[nxt] = 1; pix.push(nxt); prev = cur; cur = nxt; }
+    addEdge(n.id, end, pix); }
+  /* reine Ringe (o ohne Knoten) */
+  const rings = [];
+  for (const i of list) { if (nodeId[i] >= 0 || vis[i]) continue; const pix = [i]; vis[i] = 1; let cur = i;
+    for (;;) { let nxt = -1; for (let k = 0; k < 8; k++) { const t = cur + o[k]; if (sk[t] && !vis[t] && nodeId[t] < 0) { nxt = t; break; } } if (nxt < 0) break; vis[nxt] = 1; pix.push(nxt); cur = nxt; }
+    if (pix.length > 8) rings.push({ comp: LAB[i], pts: pix.map(mmOf) }); }
+  return { nodes, edges, rings };
+}
+function simplify(G) {
+  const { nodes, edges } = G;
+  const inc = () => { const m = nodes.map(() => []); for (const e of edges) if (e.alive) { m[e.a].push({ e, end: 0 }); m[e.b].push({ e, end: 1 }); } return m; };
+  for (let guard = 0; guard < 2000; guard++) { const I = inc(); let ch = false;
+    /* (a) Stummel: Skelettäste in Ecken, die kaum über den Knotenkreis hinausragen */
+    let best = null;
+    for (const e of edges) { if (!e.alive) continue;
+      if (e.a === e.b) { if (plen(e.pts) < 3 * nodes[e.a].r) { e.alive = false; ch = true; break; } continue; }
+      for (const [tip, base] of [[e.a, e.b], [e.b, e.a]]) { if (I[tip].length !== 1 || I[base].length < 3) continue;
+        const prot = dist(nodes[tip].pos, nodes[base].pos) + nodes[tip].r - nodes[base].r;
+        if (prot < opt.spurK * nodes[base].r || prot < 0.25) { if (!best || prot < best.prot) best = { e, prot }; } } }
+    if (ch) continue;
+    if (!best && opt.gabel > 0) { /* Gabel am Strichende: zwei kurze Spitzen an einem Knoten mit Grad 3, die kürzere fällt weg */
+      for (const n of nodes) { if (!n.alive || I[n.id].length !== 3) continue; const tips = I[n.id].filter(h => h.e.a !== h.e.b && I[h.end === 0 ? h.e.b : h.e.a].length === 1 && plen(h.e.pts) < opt.gabel * n.r).sort((u, v) => plen(u.e.pts) - plen(v.e.pts));
+        if (tips.length >= 2) { best = { e: tips[0].e, prot: 0 }; break; } } }
+    if (best) { best.e.alive = false; continue; }
+    /* (b) kurze Kanten zwischen zwei Verzweigungen zusammenziehen (Kreuzung = zwei T im Skelett) */
+    for (const e of edges) { if (!e.alive || e.a === e.b || I[e.a].length < 3 || I[e.b].length < 3) continue;
+      if (plen(e.pts) < opt.contractK * Math.max(nodes[e.a].r, nodes[e.b].r)) { const A = nodes[e.a], B = nodes[e.b]; A.pos = [(A.pos[0] + B.pos[0]) / 2, (A.pos[1] + B.pos[1]) / 2]; A.r = Math.max(A.r, B.r); e.alive = false;
+        for (const f of edges) { if (!f.alive) continue; if (f.a === B.id) f.a = A.id; if (f.b === B.id) f.b = A.id; if (f.a === A.id) f.pts[0] = A.pos.slice(); if (f.b === A.id) f.pts[f.pts.length - 1] = A.pos.slice(); }
+        B.alive = false; ch = true; break; } }
+    if (ch) continue;
+    /* (c) Knoten mit Grad 2: Kanten verschmelzen */
+    for (const n of nodes) { if (!n.alive) continue; const L = I[n.id]; if (L.length !== 2 || L[0].e === L[1].e) continue;
+      const p1 = L[0].end === 1 ? L[0].e.pts : L[0].e.pts.slice().reverse(); const p2 = L[1].end === 0 ? L[1].e.pts : L[1].e.pts.slice().reverse();
+      const a = L[0].end === 1 ? L[0].e.a : L[0].e.b, b = L[1].end === 0 ? L[1].e.b : L[1].e.a;
+      L[0].e.alive = false; L[1].e.alive = false; edges.push({ id: edges.length, a, b, pts: p1.concat(p2.slice(1)), alive: true, comp: n.comp }); n.alive = false; ch = true; break; }
+    if (!ch) break; }
+  return inc();
+}
+/* Striche: an jedem Knoten laufen die zwei Kanten mit dem kleinsten Richtungswechsel durch */
+function strokes(G, I) {
+  const { nodes, edges } = G; const partner = new Map(); const key = (e, end) => e.id * 2 + end;
+  const pointAt = (e, end, D) => { const p = end === 0 ? e.pts : e.pts.slice().reverse(); let s = 0; for (let i = 1; i < p.length; i++) { s += dist(p[i - 1], p[i]); if (s >= D) return p[i]; } return p[p.length - 1]; };
+  for (const n of nodes) { const L = I[n.id]; if (!n.alive || L.length < 3) continue;
+    const hs = L.map(h => { const len = plen(h.e.pts); const D = Math.min(Math.max(1.5 * n.r, 0.5), h.e.a === h.e.b ? len * 0.3 : len); const P = pointAt(h.e, h.end, D); const d = [P[0] - n.pos[0], P[1] - n.pos[1]]; const l = Math.hypot(d[0], d[1]) || 1; return { h, d: [d[0] / l, d[1] / l], r: Math.max(0.05, rAt(P[0], P[1])) }; });
+    const cand = [];
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) { const dot = Math.max(-1, Math.min(1, hs[i].d[0] * hs[j].d[0] + hs[i].d[1] * hs[j].d[1])); const dev = 180 - Math.acos(dot) * 180 / Math.PI; cand.push({ i, j, cost: dev + 25 * Math.abs(Math.log(hs[i].r / hs[j].r)) - 8 * Math.min(1.5, (hs[i].r + hs[j].r) / 2 / Math.max(0.05, n.r)), dev }); }
+    cand.sort((a, b) => a.cost - b.cost); const used = new Set(); n.pairs = [];
+    for (const c of cand) { if (c.cost > opt.pairMax || used.has(c.i) || used.has(c.j) || (opt.einPaar && n.pairs.length)) continue; used.add(c.i); used.add(c.j); partner.set(key(hs[c.i].h.e, hs[c.i].h.end), hs[c.j].h); partner.set(key(hs[c.j].h.e, hs[c.j].h.end), hs[c.i].h); n.pairs.push(c.dev); } }
+  const usedE = new Set(); const out = [];
+  const walk = (e, startEnd) => { let pts = (startEnd === 0 ? e.pts : e.pts.slice().reverse()).slice(); const through = []; const startNode = startEnd === 0 ? e.a : e.b; usedE.add(e.id); let cur = e, farEnd = 1 - startEnd;
+    for (;;) { const p = partner.get(key(cur, farEnd)); if (!p || usedE.has(p.e.id)) break; const node = farEnd === 0 ? cur.a : cur.b; through.push({ node, k: pts.length - 1 });
+      const np = p.end === 0 ? p.e.pts : p.e.pts.slice().reverse(); pts = pts.concat(np.slice(1)); usedE.add(p.e.id); cur = p.e; farEnd = 1 - p.end; }
+    const endNode = farEnd === 0 ? cur.a : cur.b; out.push({ pts, through, startNode, endNode, comp: e.comp }); };
+  for (const e of edges) { if (!e.alive || usedE.has(e.id)) continue; for (const end of [0, 1]) if (!usedE.has(e.id) && !partner.get(key(e, end))) walk(e, end); }
+  for (const e of edges) { if (!e.alive || usedE.has(e.id)) continue; partner.delete(key(e, 0)); walk(e, 0); }
+  return out;
+}
+
+/* ---------- 4. Säulen: Achse glätten, Enden verlängern, Schienen per Querstrahl ---------- */
+function ray(p, n, maxD) { const st = 0.5 * hh; if (!fgAt(p[0], p[1])) return 0; for (let t = st; t <= maxD; t += st) if (!fgAt(p[0] + n[0] * t, p[1] + n[1] * t)) return t - st * 0.5; return -1; }
+function makeColumn(s, nodes, I, id) {
+  const ds = opt.ds; const src = s.pts; const cum = [0]; for (let i = 1; i < src.length; i++) cum.push(cum[i - 1] + dist(src[i - 1], src[i]));
+  const total = cum[cum.length - 1]; let n = Math.max(2, Math.round(total / ds) + 1); const P = []; let k = 0;
+  for (let i = 0; i < n; i++) { const a = total * i / (n - 1); while (k < src.length - 2 && cum[k + 1] < a) k++; const t = cum[k + 1] > cum[k] ? (a - cum[k]) / (cum[k + 1] - cum[k]) : 0; P.push([src[k][0] + (src[k + 1][0] - src[k][0]) * t, src[k][1] + (src[k + 1][1] - src[k][1]) * t]); }
+  const idxOf = kk => Math.round(cum[kk] / (total || 1) * (n - 1));
+  let through = s.through.map(t => ({ node: t.node, idx: idxOf(t.k) }));
+  const rs = P.map(p => rAt(p[0], p[1])).sort((a, b) => a - b); const rMed = rs[rs.length >> 1] || 0.3;
+  const sig = Math.min(0.5, Math.max(0.15, 0.35 * rMed)); const it = Math.min(60, Math.max(4, Math.round(2 * (sig / ds) ** 2)));
+  const closed = !!s.closed;
+  for (let q = 0; q < it; q++) { const Q = P.map(p => p.slice()); for (let i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) { const a = Q[(i - 1 + n) % n], b = Q[i], c = Q[(i + 1) % n]; P[i] = [(a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4]; } }
+  const free0 = !closed && s.startNode >= 0 && I[s.startNode].length === 1, free1 = !closed && s.endNode >= 0 && I[s.endNode].length === 1;
+  /* freie Enden bis zum Umriss verlängern */
+  /* Das Skelettende biegt oft in eine Ecke des Strichendes ab: letztes Stück (eine halbe Strichbreite) verwerfen und geradeaus bis zum Umriss führen */
+  const extend = atEnd => { if (atEnd) P.reverse(); let m = P.length; let rE = 0; for (let q = 0; q < Math.min(m, Math.round(1.5 / ds)); q++) rE = Math.max(rE, rAt(P[q][0], P[q][1])); rE = Math.max(0.2, rE);
+    let k1 = opt.endCut ? Math.round(rE / ds) : 0, k2 = Math.round((opt.endCut ? 1.5 : 1.0) * rE / ds); if (k1 + k2 >= m - 2) { k1 = 0; k2 = Math.min(m - 1, Math.max(3, Math.round(Math.max(rE, 0.4) / ds))); }
+    let e = P[k1], b = P[k1 + k2]; let d = [e[0] - b[0], e[1] - b[1]]; let l = Math.hypot(d[0], d[1]); let cnt = 0, cut = 0;
+    if (k1 > 0 && (l < 1e-6 || ray(e, [d[0] / l, d[1] / l], 12) < k1 * ds)) { /* gerade Fortsetzung kürzer als das verworfene Stück: altes Ende behalten */ k1 = 0; k2 = Math.min(m - 1, Math.max(3, Math.round(Math.max(rE, 0.4) / ds))); e = P[0]; b = P[k2]; d = [e[0] - b[0], e[1] - b[1]]; l = Math.hypot(d[0], d[1]); }
+    if (l > 1e-6) { d = [d[0] / l, d[1] / l]; const ext = ray(e, d, 12); if (ext > 0) { cut = k1; P.splice(0, k1); cnt = Math.floor(ext / ds); for (let q = 1; q <= cnt; q++) P.unshift([e[0] + d[0] * q * ds, e[1] + d[1] * q * ds]); } }
+    if (atEnd) P.reverse(); return cnt - cut; };
+  let ext0 = 0, ext1 = 0;
+  if (s.blobDir) { /* Punkt: Achse durch den Schwerpunkt */ } else { if (free0 || s.extStart) ext0 = extend(false); if (free1 || s.extEnd) ext1 = extend(true); }
+  through = through.map(t => ({ node: t.node, idx: t.idx + ext0 })); n = P.length;
+  const T = [], N = [];
+  for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)]; let d = [b[0] - a[0], b[1] - a[1]]; const l = Math.hypot(d[0], d[1]) || 1; d = [d[0] / l, d[1] / l]; T.push(d); N.push([-d[1], d[0]]); }
+  const r = P.map(p => rAt(p[0], p[1]));
+  /* Bezugsradius in den Endzonen (dort schrumpft der einbeschriebene Kreis, die Strichbreite nicht) */
+  const rref = r.slice();
+  const zone = (from, dir, ext) => { let rz = 0; for (let q = 0; q <= ext + 40; q++) { const i = from + dir * q; if (i < 0 || i >= n) break; rz = Math.max(rz, r[i]); }
+    const zl = ext + Math.round(2 * rz / ds); const ia = Math.min(n - 1, Math.max(0, from + dir * zl)); for (let q = 0; q <= zl; q++) { const i = from + dir * q; if (i < 0 || i >= n) break; rref[i] = Math.max(rref[i], r[ia]); } };
+  if (s.blobDir) rref.fill(Math.max(...r)); else { if (free0 || s.extStart) zone(0, 1, ext0); if (free1 || s.extEnd) zone(n - 1, -1, ext1); }
+  const rayD = [new Float64Array(n), new Float64Array(n)];
+  for (let i = 0; i < n; i++) for (let sd = 0; sd < 2; sd++) { const nn = sd === 0 ? N[i] : [-N[i][0], -N[i][1]]; rayD[sd][i] = ray(P[i], nn, 3 * rref[i] + 1.5); }
+  return { id, comp: s.comp, P, T, N, n, r, rref, rayD, strict: [new Uint8Array(n), new Uint8Array(n)], through, nodeStart: closed ? -1 : s.startNode, nodeEnd: closed ? -1 : s.endNode, free0: free0 || !!s.blobDir, free1: free1 || !!s.blobDir, closed, dead: false, done: false, rMed, i0: 0, i1: n - 1 };
+}
+/* Schienen: Querstrahl bis zum Umriss. Wo ein Ast abzweigt (strenge Zone), wird die Breite über die Mündung hinweg interpoliert. */
+function fitRails(c) {
+  const n = c.n; const dS = [new Float64Array(n), new Float64Array(n)];
+  for (let sd = 0; sd < 2; sd++) { const bad = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const d = c.rayD[sd][i]; dS[sd][i] = d; if (d < 0 || d > (c.strict[sd][i] ? 1.35 : opt.trust) * c.rref[i] + 2.5 * hh) bad[i] = 1; }
+    let i = 0;
+    while (i < n) { if (!bad[i]) { i++; continue; } let j = i; while (j < n && bad[j]) j++;
+      const a = i > 0 ? dS[sd][i - 1] : -1, b = j < n ? dS[sd][j] : -1;
+      for (let q = i; q < j; q++) { let v; if (a >= 0 && b >= 0) v = a + (b - a) * (q - i + 1) / (j - i + 1); else if (a >= 0) v = a; else if (b >= 0) v = b; else v = c.r[q]; if (c.rayD[sd][q] >= 0) v = Math.min(v, c.rayD[sd][q]); dS[sd][q] = v; }
+      i = j; } }
+  c.dL = dS[0]; c.dR = dS[1]; railPoints(c);
+}
+function buildAt(cols, nodes) {
+  const at = nodes.map(() => ({ thr: [], ends: [] }));
+  for (const c of cols) { for (const t of c.through) at[t.node].thr.push({ c, idx: t.idx }); if (c.nodeStart >= 0 && !c.free0) at[c.nodeStart].ends.push({ c, which: 0 }); if (c.nodeEnd >= 0 && !c.free1) at[c.nodeEnd].ends.push({ c, which: 1 }); }
+  /* strenge Zonen: Seite des durchlaufenden Strichs, auf der ein Ast mündet, und Säulenenden an Knoten */
+  for (const n of nodes) { const A = at[n.id]; const zl = Math.ceil((1.6 * n.r + 0.3) / opt.ds);
+    const mark = (c, sd, a, b) => { for (let i = Math.max(0, a); i <= Math.min(c.n - 1, b); i++) c.strict[sd][i] = 1; };
+    for (const e of A.ends) { const c = e.c; for (const sd of [0, 1]) e.which === 0 ? mark(c, sd, 0, zl) : mark(c, sd, c.n - 1 - zl, c.n - 1); }
+    for (const t of A.thr) { const X = t.c;
+      for (const e of A.ends) { const B = e.c; const k = e.which === 0 ? Math.min(B.n - 1, zl) : Math.max(0, B.n - 1 - zl); const d = [B.P[k][0] - X.P[t.idx][0], B.P[k][1] - X.P[t.idx][1]]; mark(X, d[0] * X.N[t.idx][0] + d[1] * X.N[t.idx][1] > 0 ? 0 : 1, t.idx - zl, t.idx + zl); }
+      for (const t2 of A.thr) if (t2 !== t) { mark(X, 0, t.idx - zl, t.idx + zl); mark(X, 1, t.idx - zl, t.idx + zl); } } }
+  return at;
+}
+function railPoints(c) { c.L = []; c.R = []; for (let i = 0; i < c.n; i++) { c.L.push([c.P[i][0] + c.N[i][0] * c.dL[i], c.P[i][1] + c.N[i][1] * c.dL[i]]); c.R.push([c.P[i][0] - c.N[i][0] * c.dR[i], c.P[i][1] - c.N[i][1] * c.dR[i]]); } }
+/* Tiefe eines Punkts in einem Vieleck (positiv innen) */
+function depth(poly, p) { let inside = false, dm = 1e9; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    const vx = b[0] - a[0], vy = b[1] - a[1]; let t = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1); t = Math.max(0, Math.min(1, t)); const d = Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t); if (d < dm) dm = d; }
+  return inside ? dm : -dm; }
+/* Einmündende Säulen am durchlaufenden Strich abschneiden (schräg, mit Überlappung) */
+function trimAtNodes(cols, nodes, at) {
+  const ds = opt.ds;
+  for (const n of nodes) { const A = at[n.id]; if (!A.ends.length) continue; const polys = []; let hostEnd = null;
+    const win = Math.ceil((2.5 * n.r + 1) / ds);
+    for (const t of A.thr) { const a = Math.max(0, t.idx - win), b = Math.min(t.c.n - 1, t.idx + win); polys.push(t.c.L.slice(a, b + 1).concat(t.c.R.slice(a, b + 1).reverse())); }
+    if (!A.thr.length) { /* kein durchlaufender Strich: die breiteste Säule ist Wirt */
+      let best = null; for (const e of A.ends) { const i = e.which === 0 ? Math.min(e.c.n - 1, win) : Math.max(0, e.c.n - 1 - win); const w = e.c.dL[i] + e.c.dR[i]; if (!best || w > best.w) best = { e, w }; }
+      hostEnd = best.e; const c = hostEnd.c; const a = hostEnd.which === 0 ? 0 : Math.max(0, c.n - 1 - win), b = hostEnd.which === 0 ? Math.min(c.n - 1, win) : c.n - 1; polys.push(c.L.slice(a, b + 1).concat(c.R.slice(a, b + 1).reverse())); }
+    n.host = A.thr.length ? A.thr[0].c.id : hostEnd.c.id;
+    const dep = p => { let m = -1e9; for (const q of polys) m = Math.max(m, depth(q, p)); return m; };
+    for (const e of A.ends) { if (e === hostEnd) continue; const c = e.c; const dir = e.which === 0 ? 1 : -1; let i = e.which === 0 ? c.i0 : c.i1; let found = -1;
+      for (let q = 0; q < c.n; q++, i += dir) { if (i < c.i0 || i > c.i1) break; if (dep(c.P[i]) <= opt.overlap) { found = i; break; } }
+      if (found < 0) { c.dead = true; continue; }
+      if (e.which === 0) c.i0 = found; else c.i1 = found;
+      const zl = Math.ceil((3 * n.r + 1) / ds);
+      for (let q = 0, j = found; q < zl && j >= c.i0 && j <= c.i1; q++, j += dir) { let any = false;
+        for (const sd of [0, 1]) { const arr = sd === 0 ? c.dL : c.dR; const sg = sd === 0 ? 1 : -1; const pt = t => [c.P[j][0] + sg * c.N[j][0] * t, c.P[j][1] + sg * c.N[j][1] * t];
+          if (dep(pt(arr[j])) > opt.overlap) { any = true; let lo = 0, hi = arr[j]; for (let b = 0; b < 12; b++) { const m = (lo + hi) / 2; if (dep(pt(m)) > opt.overlap) hi = m; else lo = m; } arr[j] = lo; } }
+        if (!any && q > 3) break; }
+      railPoints(c); } }
+}
+
+/* ---------- 5. Stiche ---------- */
+const ST = []; /* {t:'S'|'J'|'T', x, y, k:Art} */
+let cur = null; const HASH = new Map(); const hk = (x, y) => Math.floor(x / 0.35) + ',' + Math.floor(y / 0.35);
+function near(x, y) { let c = 0; const gx = Math.floor(x / 0.35), gy = Math.floor(y / 0.35); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = HASH.get((gx + a) + ',' + (gy + b)); if (l) for (const p of l) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 <= 0.33 * 0.33) c++; } return c; }
+function put(x, y, k) { if (cur && k !== 'satin' && k !== 'lock' && k !== 'start' && Math.hypot(cur[0] - x, cur[1] - y) < 0.5) return; ST.push({ t: 'S', x, y, k }); cur = [x, y]; const key = hk(x, y); let l = HASH.get(key); if (!l) HASH.set(key, l = []); l.push([x, y]); }
+function runTo(p, k, force) { if (!cur) { put(p[0], p[1], k); return; } const d = dist(cur, p); if (d < 0.45 && !force) return; const n = Math.max(1, Math.round(d / opt.run)); const a = cur.slice(); for (let i = 1; i <= n; i++) put(a[0] + (p[0] - a[0]) * i / n, a[1] + (p[1] - a[1]) * i / n, k); }
+function runPath(pts, k) { /* Laufstich entlang einer Punktfolge, gleichmässig geteilt */
+  if (pts.length < 2) return; const len = plen(pts); if (len < 0.45) return; const n = Math.max(1, Math.round(len / opt.run)); const step = len / n; let acc = 0, next = step, cnt = 0;
+  for (let i = 1; i < pts.length; i++) { const l = dist(pts[i - 1], pts[i]); while (acc + l >= next - 1e-9 && cnt < n) { const t = l > 0 ? (next - acc) / l : 0; put(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t, k); cnt++; next += step; } acc += l; }
+  if (cnt < n) put(pts[pts.length - 1][0], pts[pts.length - 1][1], k);
+}
+function satin(c, iFrom, iTo) {
+  if (iFrom === iTo) return; const dir = iTo > iFrom ? 1 : -1; const step = opt.pitch / 2;
+  const lerp = (A, u) => { const i = Math.max(0, Math.min(c.n - 2, Math.floor(u))), f = u - i; return [A[i][0] + (A[i + 1][0] - A[i][0]) * f, A[i][1] + (A[i + 1][1] - A[i][1]) * f]; };
+  let side = cur && dist(cur, c.R[iFrom]) < dist(cur, c.L[iFrom]) ? 1 : 0; let lastPen = null;
+  const pen = u => { let a = lerp(side === 0 ? c.L : c.R, u); const b = lerp(side === 0 ? c.R : c.L, u); const w = dist(a, b); if (opt.einzug > 0 && w > 4 * opt.einzug) a = [a[0] + (b[0] - a[0]) * opt.einzug / w, a[1] + (b[1] - a[1]) * opt.einzug / w]; /* [r59] Einstich von der Schiene (Rasterrand) nach innen, damit die Materialpruefung nichts biegt */ if (w < opt.minRung) { const m = lerp(c.P, u); if (!cur || dist(cur, m) >= opt.thin) put(m[0], m[1], 'duenn'); return; }
+    let p = a;
+    if (near(a[0], a[1]) >= opt.crowd) { let bestC = 1e9; for (const f of [0.15, 0.3, 0.45, 0.6]) { if (w * (1 - f) < (f > 0.5 ? 1.0 : 0.5)) break; const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; const cnt = near(q[0], q[1]); if (cnt < bestC) { bestC = cnt; p = q; } if (cnt < opt.crowd) break; } }
+    if (cur && dist(cur, p) < 0.5) return;
+    put(p[0], p[1], 'satin'); lastPen = p; side = 1 - side; };
+  pen(iFrom); let acc = 0;
+  for (let j = iFrom; j !== iTo; j += dir) { const a = j, b = j + dir; const m = Math.max(1e-6, Math.min(Math.max(dist(c.L[a], c.L[b]), dist(c.R[a], c.R[b])), 2 * dist(c.P[a], c.P[b]) + 1e-6)); let rem = m, t0 = 0;
+    while (acc + rem >= step) { t0 += (step - acc) / m; rem -= step - acc; acc = 0; pen(a + dir * t0); } acc += rem; }
+  if (acc > step * 0.5) pen(iTo);
+  if (c.dL[iTo] + c.dR[iTo] < opt.minRung && cur && dist(cur, c.P[iTo]) >= 0.5) put(c.P[iTo][0], c.P[iTo][1], 'duenn');
+}
+function route(cols, at, nodes, comps) {
+  const attOf = c => { const l = c.through.filter(t => t.idx >= c.i0 && t.idx <= c.i1).map(t => ({ idx: t.idx, node: t.node })); if (c.nodeStart >= 0 && !c.free0) l.push({ idx: c.i0, node: c.nodeStart }); if (c.nodeEnd >= 0 && !c.free1) l.push({ idx: c.i1, node: c.nodeEnd }); return l; };
+  const entryOf = (c, node) => { if (c.nodeStart === node && !c.free0) return { type: 'end', idx: c.i0 }; if (c.nodeEnd === node && !c.free1) return { type: 'end', idx: c.i1 }; const t = c.through.find(q => q.node === node); if (t) { const idx = Math.max(c.i0, Math.min(c.i1, t.idx)); return { type: (idx <= c.i0 + 2 || idx >= c.i1 - 2) ? 'end' : 'mid', idx: idx <= c.i0 + 2 ? c.i0 : idx >= c.i1 - 2 ? c.i1 : idx }; } return null; };
+  const visit = (node, c, idx) => { const A = at[node]; const list = A.thr.map(t => t.c).concat(A.ends.map(e => e.c));
+    for (const N of list) { if (N.done || N.dead || N === c) continue; const en = entryOf(N, node); if (!en) continue; runTo(N.P[en.idx], 'verb'); sew(N, en); runTo(c.P[idx], 'verb'); } };
+  const runAlong = (c, a, b) => { const dir = b >= a ? 1 : -1; const atts = attOf(c).filter(t => (t.idx - a) * dir >= 0 && (t.idx - b) * dir <= 0).sort((u, v) => (u.idx - v.idx) * dir); let pos = a;
+    for (const t of atts) { if (t.idx !== pos) { runPath(c.P.slice(Math.min(pos, t.idx), Math.max(pos, t.idx) + 1)[dir > 0 ? 'slice' : 'reverse'](), 'lauf'); pos = t.idx; } visit(t.node, c, t.idx); }
+    if (pos !== b) runPath(c.P.slice(Math.min(pos, b), Math.max(pos, b) + 1)[dir > 0 ? 'slice' : 'reverse'](), 'lauf'); };
+  function sew(c, en) { c.done = true; c.order = ++route.k;
+    if (en.type === 'end') { const from = en.idx, to = en.idx === c.i0 ? c.i1 : c.i0; runTo(c.P[from], 'verb'); runAlong(c, from, to); unter2(c, from, to); satin(c, to, from); }
+    else { runTo(c.P[en.idx], 'verb'); runAlong(c, en.idx, c.i0); unter2(c, en.idx, c.i0); satin(c, c.i0, en.idx); runTo(c.P[en.idx], 'verb'); runAlong(c, en.idx, c.i1); unter2(c, en.idx, c.i1); satin(c, c.i1, en.idx); } }
+  route.k = 0;
+  const unter2 = (c, a, b) => { if (!opt.unterlage2 || a === b) return; const p = c.P.slice(Math.min(a, b), Math.max(a, b) + 1); const zu = b >= a ? p.slice().reverse() : p.slice(); runPath(zu, 'lauf'); runPath(zu.slice().reverse(), 'lauf'); }; /* [r59] zweiter und dritter Achs-Durchgang vor dem Deckstich (r58.1: Mittellinie hin und zurueck) */
+  const back = (c, a, b) => { const pts = c.P.slice(Math.min(a, b), Math.max(a, b) + 1); if (b < a) pts.reverse(); return pts; };
+  /* Säule auf dem Hauptweg: Eintritt bei a, Austritt bei b. Hinterer Teil hin (Lauf) und zurück (Satin), dann Mittellinie hin und zurück, Satin a->b, vorderer Rest. */
+  const sewPath = (c, a, b) => { c.order = ++route.k; runTo(c.P[a], 'verb'); const dir = b >= a ? 1 : -1; const lo = dir > 0 ? c.i0 : c.i1, hi = dir > 0 ? c.i1 : c.i0;
+    if (a !== lo) { runAlong(c, a, lo); unter2(c, a, lo); satin(c, lo, a); runTo(c.P[a], 'verb'); }
+    if (a !== b) { runAlong(c, a, b); runPath(back(c, b, a), 'lauf'); satin(c, a, b); }
+    if (b !== hi) { runTo(c.P[b], 'verb'); runAlong(c, b, hi); unter2(c, b, hi); satin(c, hi, b); } };
+  const rest = comps.slice().sort((a, b) => a.minx - b.minx); let first = true, lastMax = -1e9;
+  const csOf = comp => cols.filter(c => c.comp === comp.id && !c.dead);
+  const nahEnde = cs => { let d = 1e9; for (const c of cs) for (const i of [c.i0, c.i1]) d = Math.min(d, cur ? dist(cur, c.P[i]) : 0); return d; };
+  const begin = p0 => { if (!first) { const d = dist(cur, p0); if (opt.lock) lockEnd(); if (opt.trim > 0 && d >= opt.trim) ST.push({ t: 'T' }); ST.push({ t: 'J', x: p0[0], y: p0[1], d }); cur = null; } put(p0[0], p0[1], 'start'); first = false; };
+  while (rest.length) { let kk = 0; /* [r59] Reihenfolge: Teile, die links vom Ende der bisherigen beginnen (i-Punkt, Ueberhang), zuerst und nach Naehe */
+    if (opt.reihe && cur) { const ov = []; rest.forEach((c, i) => { if (c.minx < lastMax) ov.push(i); }); if (ov.length) kk = ov.reduce((b, i) => nahEnde(csOf(rest[i])) < nahEnde(csOf(rest[b])) ? i : b, ov[0]); }
+    const comp = rest.splice(kk, 1)[0]; const cs = csOf(comp); if (!cs.length) continue;
+    for (const c of cs) for (const p of c.P) if (p[0] > lastMax) lastMax = p[0];
+    let ends = []; for (const c of cs) { if (c.free0 || c.closed) ends.push({ c, idx: c.i0 }); if (c.free1 || c.closed) ends.push({ c, idx: c.i1 }); }
+    if (!ends.length) for (const c of cs) ends.push({ c, idx: c.i0 }, { c, idx: c.i1 });
+    let start = ends[0], end = null; if (opt.reihe && cur) { for (const e of ends) if (dist(cur, e.c.P[e.idx]) < dist(cur, start.c.P[start.idx])) start = e; } else for (const e of ends) if (e.c.P[e.idx][0] < start.c.P[start.idx][0]) start = e; /* [r59] Start am Ende naechst der vorigen Lage */
+    let ziel = null; if (opt.reihe && rest.length) { const nx = csOf(rest[0]); let bd = 1e9; for (const c of nx) for (const i of [c.i0, c.i1]) { const q = c.P[i]; const d = Math.hypot(q[0] - start.c.P[start.idx][0], q[1] - start.c.P[start.idx][1]); if (d < bd) { bd = d; ziel = q; } } } /* [r59] Vorausschau: Ende nahe beim naechsten Teil */
+    for (const e of ends) { if (e.c === start.c && e.idx === start.idx) continue; if (!end) { end = e; continue; } if (ziel) { if (dist(e.c.P[e.idx], ziel) < dist(end.c.P[end.idx], ziel)) end = e; } else if (e.c.P[e.idx][0] > end.c.P[end.idx][0]) end = e; }
+    if (!end) end = { c: start.c, idx: start.idx === start.c.i0 ? start.c.i1 : start.c.i0 };
+    /* Weg über die Säulen (Breitensuche über gemeinsame Knoten) */
+    const prev = new Map([[start.c, null]]); const qu = [start.c];
+    while (qu.length && !prev.has(end.c)) { const c = qu.shift(); for (const t of attOf(c)) { const A = at[t.node]; for (const N of A.thr.map(x => x.c).concat(A.ends.map(x => x.c))) if (!N.dead && !prev.has(N) && entryOf(N, t.node)) { prev.set(N, { c, node: t.node }); qu.push(N); } } }
+    if (!prev.has(end.c)) end = { c: start.c, idx: start.idx === start.c.i0 ? start.c.i1 : start.c.i0 };
+    const path = []; for (let c = end.c, pr; c; c = pr ? pr.c : null) { pr = prev.get(c); path.unshift({ c, via: pr ? pr.node : -1 }); }
+    for (const q of path) q.c.done = true;
+    const p0 = start.c.P[start.idx]; begin(p0);
+    if (opt.lock) { const c = start.c; const j = Math.max(c.i0, Math.min(c.i1, start.idx + (start.idx === c.i0 ? 7 : -7))); const q = c.P[j]; if (dist(p0, q) > 0.5) { put(q[0], q[1], 'lock'); put(p0[0], p0[1], 'lock'); put(q[0], q[1], 'lock'); } }
+    for (let k = 0; k < path.length; k++) { const c = path[k].c; const a = k === 0 ? start.idx : entryOf(c, path[k].via).idx; const b = k === path.length - 1 ? end.idx : (() => { const e = entryOf(c, path[k + 1].via); return e ? e.idx : a; })(); sewPath(c, a, b); }
+    /* Reste ohne Verbindung (nach verworfenen Säulen) */
+    for (;;) { let best = null; for (const c of cs) { if (c.done) continue; if (!best || c.P[c.i0][0] < best.P[best.i0][0]) best = c; } if (!best) break; begin(best.P[best.i0]); sew(best, { type: 'end', idx: best.i0 }); } }
+  if (opt.lock) lockEnd();
+}
+function lockEnd() { /* Vernähen am Ende: zwei kurze Stiche zurück in die Säule */
+  let k = ST.length - 1; while (k > 0 && ST[k].t !== 'S') k--; let j = k - 1; while (j > 0 && ST[j].t !== 'S') j--; if (j < 0 || k <= 0) return; const a = ST[k], b = ST[j]; const l = Math.hypot(b.x - a.x, b.y - a.y); if (l < 0.6) return; const q = [a.x + (b.x - a.x) * 0.7 / l, a.y + (b.y - a.y) * 0.7 / l];
+  put(q[0], q[1], 'lock'); put(a.x, a.y, 'lock'); put(q[0], q[1], 'lock'); }
+
+/* ---------- Ablauf ---------- */
+  try {
+  const gl = (Array.isArray(wort) ? [{ loops: wort }] : (wort && wort.glyphen) || []).map(g => (g.loops || []).map(l => l.map(p => Array.isArray(p) ? [+p[0], +p[1]] : [+p.x, +p.y])).filter(l => l.length > 2)).filter(g => g.length);
+  if (wort && wort.raster) rasterVonBild(wort.raster); else { if (!gl.length) return null; hh = opt.h; rasterize(gl); }
+  tick('raster');
+  EDT = edt2(BIN); tick('abstand'); const lb = label(BIN); LAB = lb.lab; tick('teile');
+  const sk = BIN.slice(); const list = thin(sk); tick('ausduennen');
+  const G = buildGraph(sk, list); const I = simplify(G); const S = strokes(G, I);
+  for (const r of G.rings) { let k = 0; for (let i = 0; i < r.pts.length; i++) if (r.pts[i][1] > r.pts[k][1]) k = i; const pts = r.pts.slice(k).concat(r.pts.slice(0, k)); pts.push(pts[0].slice()); S.push({ pts, through: [], startNode: -1, endNode: -1, comp: r.comp, closed: true }); }
+  for (const s of S) if (s.startNode >= 0 && s.startNode === s.endNode && I[s.startNode].length === 2) s.closed = true;
+  /* scharfe Ecken (Richtungswechsel über opt.eckGrad innerhalb einer halben Strichbreite): Strich teilen, eine Säule läuft bis zum Umriss, die andere stösst an */
+  if (opt.corner) for (let si = 0; si < S.length; si++) { const s = S[si]; if (s.closed) continue; const p = s.pts, m = p.length; if (m < 30) continue;
+    const q = p.map((_, i) => { let x = 0, y = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(m - 1, i + 3); j++) { x += p[j][0]; y += p[j][1]; c++; } return [x / c, y / c]; });
+    let best = null;
+    for (let i = 0; i < m; i++) { const r = rAt(p[i][0], p[i][1]); const k = Math.max(4, Math.round(0.5 * r / hh / 1.2)); if (i - 2 * k < 0 || i + 2 * k >= m) continue; if (s.through.some(t => Math.abs(t.k - i) < 3 * k)) continue;
+      const a = [q[i][0] - q[i - k][0], q[i][1] - q[i - k][1]], b = [q[i + k][0] - q[i][0], q[i + k][1] - q[i][1]]; const la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]); if (la < 1e-6 || lb < 1e-6) continue;
+      const ang = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / la / lb))) * 180 / Math.PI; if (ang >= opt.eckGrad && r * 2 >= 0.8 && (!best || ang > best.ang)) best = { i, ang, r }; }
+    if (!best) continue; const id = G.nodes.length; G.nodes.push({ id, pos: p[best.i].slice(), r: best.r, alive: true, comp: s.comp, ecke: true }); I.push([0, 0]);
+    const s2 = { pts: p.slice(best.i), through: s.through.filter(t => t.k > best.i).map(t => ({ node: t.node, k: t.k - best.i })), startNode: id, endNode: s.endNode, comp: s.comp, extStart: true, extEnd: s.extEnd };
+    s.pts = p.slice(0, best.i + 1); s.through = s.through.filter(t => t.k < best.i); s.endNode = id; s.extEnd = true; S.push(s2); si--; }
+  /* Teile ohne brauchbaren Strich (Punkte): Achse entlang der Hauptrichtung durch den Schwerpunkt */
+  const comps = lb.info.map((c, id) => ({ id, ...c, minx: 1e9 }));
+  for (let i = 0; i < W * H; i++) if (LAB[i] >= 0) { const x = X0 + (i % W) * hh; if (x < comps[LAB[i]].minx) comps[LAB[i]].minx = x; }
+  const byComp = new Map(); for (const s of S) { if (!byComp.has(s.comp)) byComp.set(s.comp, []); byComp.get(s.comp).push(s); }
+  for (const c of comps) { if (c.cnt * hh * hh < 0.15) { c.skip = true; continue; } const ss = byComp.get(c.id) || []; const tot = ss.reduce((a, s) => a + plen(s.pts), 0);
+    if (tot < 1.2 * c.rmax * hh || !ss.length || (opt.rund > 0 && c.cnt < opt.rund * Math.PI * c.rmax * c.rmax)) { for (const s of ss) s.drop = true; const th = 0.5 * Math.atan2(2 * c.cxy, c.cxx - c.cyy); const aniso = Math.hypot(c.cxx - c.cyy, 2 * c.cxy) / (c.cxx + c.cyy + 1e-9); const d = aniso > 0.15 ? [Math.cos(th), Math.sin(th)] : [1, 0];
+      const ctr = [X0 + (c.cx + 0.5) * hh, Y0 + (c.cy + 0.5) * hh]; const a = ray(ctr, [-d[0], -d[1]], 20), b = ray(ctr, d, 20); const pts = []; for (let t = -a; t <= b; t += opt.ds) pts.push([ctr[0] + d[0] * t, ctr[1] + d[1] * t]);
+      if (pts.length > 3) S.push({ pts, through: [], startNode: -1, endNode: -1, comp: c.id, blobDir: d, blob: true }); } }
+  tick('graph');
+  const cols = []; for (const s of S) { if (s.drop) continue; cols.push(makeColumn(s, G.nodes, I, cols.length)); }
+  const at = buildAt(cols, G.nodes); for (const c of cols) fitRails(c); trimAtNodes(cols, G.nodes, at);
+  /* Enden auf stickbare Breite kürzen */
+  for (const c of cols) { const w = i => c.dL[i] + c.dR[i]; let k = c.i0; while (k < c.i1 && w(k) < opt.minRung) k++; if ((k - c.i0) * opt.ds < 1.0) c.i0 = k;
+    k = c.i1; while (k > c.i0 && w(k) < opt.minRung) k--; if ((c.i1 - k) * opt.ds < 1.0) c.i1 = k; if (c.i1 - c.i0 < 3) c.dead = true; }
+  tick('saeulen');
+  /* Vertrauensprüfung je Teil (Rückfallregel): Anteil der Fläche unter den Säulen, grösste Sprosse, verworfene Säulen, Anteil dünner Achse */
+  const cover = new Uint8Array(W * H);
+  for (const c of cols) { if (c.dead) continue; for (let i = c.i0; i < c.i1; i++) { const q = [c.L[i], c.L[i + 1], c.R[i + 1], c.R[i]]; let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (const p of q) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); e = Math.max(e, p[0]); f = Math.max(f, p[1]); }
+    const i0 = Math.max(0, Math.floor((a - X0) / hh) - 1), i1 = Math.min(W - 1, Math.ceil((e - X0) / hh) + 1), j0 = Math.max(0, Math.floor((b - Y0) / hh) - 1), j1 = Math.min(H - 1, Math.ceil((f - Y0) / hh) + 1);
+    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const x = X0 + (ii + 0.5) * hh, y = Y0 + (j + 0.5) * hh; let ins = false; for (let k = 0, m = 3; k < 4; m = k++) { const A = q[k], B = q[m]; if ((A[1] > y) !== (B[1] > y) && x < (B[0] - A[0]) * (y - A[1]) / (B[1] - A[1]) + A[0]) ins = !ins; } if (ins) cover[j * W + ii] = 1; } } }
+  const pruef = comps.map(c => ({ id: c.id, flaeche: c.cnt * hh * hh, gedeckt: 0, breiteMax: 0, verworfenMM: 0, achseMM: 0, duennMM: 0, saeulen: 0 }));
+  for (let i = 0; i < W * H; i++) if (LAB[i] >= 0 && cover[i]) pruef[LAB[i]].gedeckt++;
+  for (const c of cols) { const q = pruef[c.comp]; if (c.dead) { q.verworfenMM += c.n * opt.ds; continue; } q.saeulen++; { let lauf = 0; for (let i = c.i0; i <= c.i1; i++) { if (c.dL[i] + c.dR[i] < opt.minRung) { lauf += opt.ds; if (lauf > opt.duennLauf) q.haarstrich = true; } else lauf = 0; } } /* [r59] */ for (let i = c.i0; i <= c.i1; i++) { const w = c.dL[i] + c.dR[i]; q.achseMM += opt.ds; if (w < opt.minRung) q.duennMM += opt.ds; if (w > q.breiteMax) q.breiteMax = w; } }
+  for (const q of pruef) { q.deckung = q.gedeckt * hh * hh / Math.max(1e-9, q.flaeche); const g = [];
+    if (!q.saeulen) g.push('keine Säule'); else { if (q.breiteMax > opt.breitMax) g.push('Sprosse über ' + opt.breitMax + ' mm: Füllstich oder teilen'); if (q.achseMM > 0 && q.duennMM / q.achseMM > 0.5) g.push('Strich unter ' + opt.minRung + ' mm: Laufstich-Schrift'); else if (q.deckung < opt.deckMin) g.push('Deckung unter ' + opt.deckMin); }
+    if (q.haarstrich) g.push('Haarstrich als Laufstichlinie'); /* [r59] */
+    q.rueckfall = g; }
+  route(cols, at, G.nodes, comps.filter(c => !c.skip)); tick('stiche');
+  const jumps = ST.filter(s => s.t === 'J'); const rd = v => Math.round(v * 1000) / 1000; const rp = p => [rd(p[0]), rd(p[1])];
+  const info = { opt, raster: [W, H, hh], teile: comps.filter(c => !c.skip).length, saeulen: cols.filter(c => !c.dead).length, verworfen: cols.filter(c => c.dead).length, stiche: ST.filter(s => s.t === 'S').length, rueckfall: pruef.filter(q => !comps[q.id].skip && q.rueckfall.length).length, deckungMin: Math.round(Math.min(1, ...pruef.filter(q => !comps[q.id].skip).map(q => q.deckung)) * 1000) / 1000, breiteMax: Math.round(Math.max(0, ...pruef.map(q => q.breiteMax)) * 100) / 100, pruef: pruef.filter(q => !comps[q.id].skip && q.rueckfall.length).map(q => ({ flaeche: Math.round(q.flaeche * 10) / 10, deckung: Math.round(q.deckung * 1000) / 1000, breiteMax: Math.round(q.breiteMax * 100) / 100, grund: q.rueckfall })), spruenge: jumps.length, sprungMM: jumps.map(j => rd(j.d)), schnitte: ST.filter(s => s.t === 'T').length, zeitMs: zeit, gesamtMs: Math.round(jetzt() - T0) };
+  if (!info.stiche || (opt.rueckfallNull && info.rueckfall)) return null;
+  if (opt.rueckfallNull && comps.some(c => c.skip && c.cnt * hh * hh >= opt.kleinMin)) return null; /* [r59] kleine Teile (i-Punkt) nicht still weglassen: Rueckfall */
+  const out = [];
+  for (let i = 0; i < ST.length; i++) { const s = ST[i]; if (s.t === 'T') continue; if (s.t === 'J') { out.push({ x: s.x, y: s.y, jump: true }); const n = ST[i + 1]; if (n && n.t === 'S' && n.x === s.x && n.y === s.y) i++; continue; } out.push({ x: s.x, y: s.y }); }
+  out.info = info;
+  if (opt.debug) { out.roh = ST; out.raster = { daten: BIN, breite: W, hoehe: H, mmJePixel: hh, x0MM: X0, y0MM: Y0 }; out.debug = { polys: [].concat(...gl).map(p => p.map(rp)), nodes: G.nodes.filter(n => n.alive && I[n.id].length).map(n => ({ id: n.id, pos: rp(n.pos), r: rd(n.r), grad: I[n.id].length, host: n.host })),
+    cols: cols.map(c => ({ id: c.id, comp: c.comp, dead: c.dead, order: c.order || 0, i0: c.i0, i1: c.i1, closed: c.closed, P: c.P.map(rp), L: c.L.map(rp), R: c.R.map(rp) })) }; }
+  return out;
+  } catch (e) { if (opt.werfen) throw e; return null; }
+}
+/* [r59-zerlegung-1] Umriss der ganzen Zeile (referenceLayout, wie die r57-Deckungspruefung: Verbindungen zwischen den
+   Buchstaben enthalten) in mm an _r58ZerlegeWort. Ohne referenceLayout je Glyphe. Rueckgabe [{x,y,jump}] in mm, null = alter Weg. */
+/* [r59-zerlegung-7] Deckungsnetz je Gruppe: Tinte der Gruppe (Ringe gerade/ungerade, Raster 0,1 mm) gegen die Stiche der
+   Zerlegung (je Stich alle Pixel bis 0,25 mm um die Stichlinie). Fehlt mehr als 0,3 mm2 oder mehr als 1 % der Tinte (das Kleinere gilt), faellt die Gruppe
+   zurueck (Serifen, Punkte, Haarstriche ohne Stich). Sprunglinien zaehlen nicht. */
+function _r59Deckt(c,r){
+  var h=0.1,x0=c.b[0]-0.5,y0=c.b[1]-0.5,W=Math.ceil((c.b[2]-c.b[0]+1)/h),H=Math.ceil((c.b[3]-c.b[1]+1)/h); if(W*H>4e6) return false;
+  var ink=new Uint8Array(W*H),dk=new Uint8Array(W*H),j,i,n=0,fehl=0;
+  for(j=0;j<H;j++){ var y=y0+(j+0.5)*h,xs=[]; c.loops.forEach(function(lp){ for(var a=0,b=lp.length-1;a<lp.length;b=a++){ var A=lp[a],B=lp[b]; if((A.y>y)!==(B.y>y)) xs.push(A.x+(y-A.y)*(B.x-A.x)/(B.y-A.y)); } });
+    xs.sort(function(p,q){ return p-q; }); for(var s=0;s+1<xs.length;s+=2){ var i0=Math.max(0,Math.ceil((xs[s]-x0)/h-0.5)),i1=Math.min(W-1,Math.floor((xs[s+1]-x0)/h-0.5)); for(i=i0;i<=i1;i++){ ink[j*W+i]=1; n++; } } }
+  var R=0.25,rp=Math.ceil(R/h);
+  for(var k=1;k<r.length;k++){ if(r[k].jump) continue; var A=r[k-1],B=r[k],L=Math.hypot(B.x-A.x,B.y-A.y),m=Math.max(1,Math.ceil(L/0.05));
+    for(var s2=0;s2<=m;s2++){ var px=A.x+(B.x-A.x)*s2/m,py=A.y+(B.y-A.y)*s2/m,ci=Math.floor((px-x0)/h),cj=Math.floor((py-y0)/h);
+      for(var dj=-rp;dj<=rp;dj++) for(var di=-rp;di<=rp;di++){ var ii=ci+di,jj=cj+dj; if(ii<0||jj<0||ii>=W||jj>=H||di*di+dj*dj>rp*rp) continue; dk[jj*W+ii]=1; } } }
+  for(i=0;i<W*H;i++) if(ink[i]&&!dk[i]) fehl++;
+  return fehl*h*h<=Math.min(0.3,0.01*n*h*h); /* strenge Lesart: Rueckfall, sobald 0,3 mm2 ODER 1 % ueberschritten */
+}
+function _r59HakenWort(){
+  var fontSizePx=_mm2px(state.sizeMM),G=[];
+  if(state.referenceLayout) state.referenceLayout.forEach(function(line){ if(!String(line.ch||'').trim()) return;
+    var ext=extractSegments(line.ch,state.font,fontSizePx,state.bold,state.italic,true),dy=line.y-ext.baseLocalY;
+    G.push({ch:line.ch,loops:(ext.contour||[]).map(function(lp){ return lp.map(function(p){ return {x:_px2mm(p.x+line.x),y:_px2mm(p.y+dy)}; }); })}); });
+  if(!G.length) return null; /* [r59-zerlegung-7] ohne Zeilenumriss (nur direkter Engine-Aufruf, nicht im Produkt): alter Weg */
+  if(!G.length){ var glyphs=state.glyphLayout;
+    if(!glyphs){ var mctx=makeMeasureCtx(fontSizePx); glyphs=[];
+      String(state.text).replace(/\r\n?/g,'\n').split('\n').forEach(function(line,row){ var prefix='';
+        window._vtTextGraphemes(line).forEach(function(ch){prefix+=ch;if(ch.trim())glyphs.push({ch:ch,x:mctx.measureText(prefix).width-mctx.measureText(ch).width,y:row*fontSizePx*1.2});}); }); }
+    glyphs.forEach(function(g){ var ext=extractSegmentsCached(g.ch,fontSizePx),px=g.x,py=g.y-(state.glyphLayout?ext.baseLocalY:0);
+      G.push({ch:g.ch,loops:(ext.contour||[]).map(function(lp){ return lp.map(function(p){ return {x:_px2mm(p.x+px),y:_px2mm(p.y+py)}; }); })}); }); }
+  /* [r59-zerlegung-5] Rueckfall je Wort: Ringe jeder Zeile nach x geordnet, Gruppen an Luecken ueber 0,2 em (Wortabstand).
+     Jede Gruppe einzeln an den Kern. Versagen alle, null (alter Weg, wie r58.1). Versagen einzelne, bekommen diese ihre Stiche
+     aus dem alten Weg (Stuecke zwischen Spruengen, der naechstgelegenen Gruppe zugeordnet). */
+  var gap=0.2*state.sizeMM,cl=[],k;
+  G.forEach(function(line){ var rs=line.loops.map(function(lp){ var b=[1e9,1e9,-1e9,-1e9]; lp.forEach(function(p){ if(p.x<b[0])b[0]=p.x; if(p.y<b[1])b[1]=p.y; if(p.x>b[2])b[2]=p.x; if(p.y>b[3])b[3]=p.y; }); return {lp:lp,b:b}; }).sort(function(a,c){ return a.b[0]-c.b[0]; });
+    var cur=null; rs.forEach(function(r){ if(cur&&r.b[0]<=cur.b[2]+gap){ cur.loops.push(r.lp); cur.b=[Math.min(cur.b[0],r.b[0]),Math.min(cur.b[1],r.b[1]),Math.max(cur.b[2],r.b[2]),Math.max(cur.b[3],r.b[3])]; } else { cur={loops:[r.lp],b:r.b.slice()}; cl.push(cur); } }); });
+  var ok=0; cl.forEach(function(c){ var r=null; try{ r=_r58ZerlegeWort({glyphen:[{ch:'',loops:c.loops}],dichteMM:state.textDensityMM,groesseMM:state.sizeMM}); }catch(e){ r=null; }
+    if(Array.isArray(r)&&r.length>=2&&r.every(function(q){ return q&&isFinite(q.x)&&isFinite(q.y); })&&_r59Deckt(c,r)){ c.pts=r; ok++; } });
+  if(!ok) return null;
+  if(ok<cl.length){ state.r59Zerlegung=false; var alt; try{ alt=wordStitches(); } finally { state.r59Zerlegung=true; }
+    var runs=[],run=null; (alt||[]).forEach(function(p,i){ if(i===0||p.jump){ run=[]; runs.push(run); } run.push(p); });
+    /* [r59-zerlegung-6] Zuordnung nach Tinte (Durchsicht r59, Klasse 1): je Stueck die Punkte zaehlen, die in den Ringen einer
+       Gruppe liegen (gerade/ungerade). Liegt ein Stueck mindestens zu 20 % in einer zerlegten UND zu 20 % in einer
+       zurueckgefallenen Gruppe, oder bekommt eine zurueckgefallene Gruppe kein Stueck: ganzer Text auf den alten Weg. */
+    function drin(c,x,y){ if(x<c.b[0]||x>c.b[2]||y<c.b[1]||y>c.b[3]) return false; var ins=false; c.loops.forEach(function(lp){ for(var i=0,j=lp.length-1;i<lp.length;j=i++){ var a=lp[i],q=lp[j]; if((a.y>y)!==(q.y>y)&&x<(q.x-a.x)*(y-a.y)/(q.y-a.y)+a.x) ins=!ins; } }); return ins; }
+    var unklar=false;
+    function nah(c,x,y){ var tol=0.3; if(x<c.b[0]-tol||x>c.b[2]+tol||y<c.b[1]-tol||y>c.b[3]+tol) return false; for(var li=0;li<c.loops.length;li++){ var lp=c.loops[li]; for(var i=0,j=lp.length-1;i<lp.length;j=i++){ var a=lp[j],q=lp[i],dx=q.x-a.x,dy=q.y-a.y,l2=dx*dx+dy*dy,u=l2?((x-a.x)*dx+(y-a.y)*dy)/l2:0; u=u<0?0:u>1?1:u; var ex=a.x+dx*u-x,ey=a.y+dy*u-y; if(ex*ex+ey*ey<=tol*tol) return true; } } return false; }
+    runs.forEach(function(rn){ var n=cl.map(function(){ return 0; }),tot=0,st=Math.max(1,Math.floor(rn.length/60));
+      for(var i=0;i<rn.length;i+=st){ var x=_px2mm(rn[i].x),y=_px2mm(rn[i].y),g; for(g=0;g<cl.length;g++) if(drin(cl[g],x,y)) break; if(g===cl.length) for(g=0;g<cl.length;g++) if(nah(cl[g],x,y)) break; if(g<cl.length){ n[g]++; tot++; } } /* [r59-zerlegung-6] auch Punkte bis 0,3 mm neben dem Umriss (Satin-Einstiche, Zugausgleich) */
+      if(!tot){ unklar=true; return; } /* nie still verwerfen (Durchsicht K1-2): Stueck ohne Gruppe = ganzer Text alter Weg */ var zl=0,rf=0,bg=-1,bm=-1; n.forEach(function(v,g){ if(cl[g].pts) zl+=v; else rf+=v; if(v>bm){ bm=v; bg=g; } });
+      if(zl>=0.2*tot&&rf>=0.2*tot){ unklar=true; return; }
+      if(!cl[bg].pts) (cl[bg].alt=cl[bg].alt||[]).push(rn); });
+    if(unklar||cl.some(function(c){ return !c.pts&&!(c.alt&&c.alt.length); })) return null; }
+  var out=[];
+  cl.forEach(function(c){ if(c.pts){ c.pts.forEach(function(q,i){ out.push({x:_mm2px(q.x),y:_mm2px(q.y),jump:(i===0?out.length>0:!!q.jump),textAnchor:true,_r58z:1,_vtZug:_mm2px(0.03)}); }); } /* _vtZug: Materialpruefung mit der Satin-Text-Toleranz ([TM2], hoechstens 0,23 mm), statt Sehnen in Haarstrichen zu knicken */
+    else (c.alt||[]).forEach(function(rn){ rn.forEach(function(p,i){ out.push(i===0?Object.assign({},p,{jump:out.length>0}):p); }); }); });
+  return out.length>=2?out:null;
+}
 function wordStitches(){
   var text=state.text||''; if(!text.trim()) return [];
+  if(state.r59Zerlegung&&window._bowlFill==='satin'){ try{ var _r59z=_r59HakenWort(); if(_r59z) return _r59z; }catch(e){} } /* [r59-zerlegung-1] Rueckfall auf den alten Weg */
   var fontSizePx=_mm2px(state.sizeMM);
   /* Pro Glyph: eigener Vorschub (measureText) + eigene Satin/Fuellung-Entscheidung.
      So mischt ein Wort sauber (Pacifico-Bowls gefuellt, Staemme satiniert) statt
@@ -68364,6 +69048,193 @@ function wordStitches(){
   }
   filtered=_r53WortWege(filtered,allG); /* [r53-wort] Spruenge im Wort als verdeckter Laufstich */
   return filtered;
+}
+/* [r58-schrift-klein] Laufstich-Schrift für kleine Texte (offener Entscheid S2 aus r57): jeder Buchstabenstrich wird als
+   Laufstich entlang seiner Mittelachse gestickt. Die Satin-Querschnitte (_satinByCrossSection) taugen nicht als Achse:
+   an Knoten fächern sie, dicke Bögen laufen als Tatami-Stücke ohne Sprossen, Deckungsfüller haben keine Mitte.
+   Darum eine eigene Achse aus der Glyphenmaske: ausdünnen (_astThin), nachzeichnen (_astTraceSkeleton), kurze Seitenäste
+   (Skelett-Stummel an Ecken und Strichenden) kürzen, freie Enden bis 0,15 mm vor die Strichspitze verlängern.
+   Rückgabe in Glyphen-Pixeln: Kanten (Polylinien) zwischen Knoten. */
+/* Punkt als Raute im Punkt: Radius 0,6 Halbbreiten, mindestens 0,25 mm, höchstens 0,85 Halbbreiten (sonst macht die
+   Materialprüfung neben dem Umriss Sprünge daraus, Hinweis vt-review-r58) */
+function _r58Raute(cx,cy,hw){
+  /* kleiner Punkt (unter 0,6 mm): Rautenseiten wären unter der Mindeststichlänge 0,3 mm und fielen im Export weg, darum
+     ein Stich hin, zurück, hin durch die Mitte, mindestens 0,34 mm lang */
+  if(hw<_mm2px(0.3)){ var h=Math.max(_mm2px(0.17),0.85*hw); return [{x:cx-h,y:cy},{x:cx+h,y:cy},{x:cx-h,y:cy},{x:cx+h,y:cy}]; }
+  var r=Math.min(Math.max(_mm2px(0.25),0.6*hw),0.85*hw); return [{x:cx+r,y:cy},{x:cx,y:cy+r},{x:cx-r,y:cy},{x:cx,y:cy-r},{x:cx+r,y:cy}]; }
+function _r58Mittelachse(ext){
+  var W=ext.W,H=ext.H,S=ext.S,mask=ext.mask,i,k;
+  if(!mask||W<3||H<3) return null;
+  var padS=ext.pad*S, ink=0;
+  for(i=0;i<mask.length;i++) ink+=mask[i];
+  if(!ink) return {ink:0,nodes:[],edges:[],dev:[]};
+  function wx(m){ return (m+0.5-padS)/S; }
+  function mxy(p){ return [p%W,(p/W)|0]; }
+  function plen(ed){ var s=0,q; for(q=1;q<ed.length;q++){ var a=ed[q-1],b=ed[q]; s+=Math.hypot(a%W-b%W,((a/W)|0)-((b/W)|0)); } return s; }
+  function inM(x,y){ var xi=Math.round(x),yi=Math.round(y); return xi>=0&&yi>=0&&xi<W&&yi<H&&mask[yi*W+xi]===1; }
+  var dist=_astDistT(mask,W,H), skel=_astThin(mask,W,H), g, ed, it;
+  /* Seitenäste mit einem freien Ende, deren Reichweite (Abstand Knoten bis Spitze plus Halbbreite an der Spitze) unter
+     1,25 Halbbreiten am Knoten bleibt: Stummel einer Ecke, kein Strich. Echte kurze Arme (t-Querbalken) reichen weiter. */
+  for(it=0;it<6;it++){
+    g=_astTraceSkeleton(skel,W,H); var removed=0;
+    for(i=0;i<g.edges.length;i++){ ed=g.edges[i]; if(ed.length<2) continue;
+      var la=g.nb[ed[0]]===1, lb=g.nb[ed[ed.length-1]]===1; if(la===lb) continue;
+      var junc=la?ed[ed.length-1]:ed[0];
+      var tip=la?ed[0]:ed[ed.length-1], cj=mxy(junc), ct=mxy(tip);
+      if(Math.hypot(cj[0]-ct[0],cj[1]-ct[1])+dist[tip]<1.25*dist[junc]+1){ for(k=0;k<ed.length;k++) if(ed[k]!==junc) skel[ed[k]]=0; removed++; } }
+    if(!removed) break;
+    skel=_astThin(skel,W,H);
+  }
+  g=_astTraceSkeleton(skel,W,H);
+  /* Knoten: Kantenenden innerhalb 2,5 Maskenpixel sind ein Knoten (Knotenflecken des Skeletts) */
+  var nodes=[], edges=[], dev=[], splitter=[];
+  function nodeFor(p){ var c=mxy(p),n;
+    for(n=0;n<nodes.length;n++) if(Math.abs(nodes[n].mx-c[0])<=2.5&&Math.abs(nodes[n].my-c[1])<=2.5) return n;
+    nodes.push({mx:c[0],my:c[1],x:wx(c[0]),y:wx(c[1])}); return nodes.length-1; }
+  var tolDP=_mm2px(0.03);
+  function dp(pts){ if(pts.length<3) return pts; var keep=new Uint8Array(pts.length); keep[0]=keep[pts.length-1]=1;
+    var st=[[0,pts.length-1]]; while(st.length){ var r=st.pop(),a=pts[r[0]],b=pts[r[1]],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),best=-1,bi=-1,q;
+      for(q=r[0]+1;q<r[1];q++){ var d=L>1e-9?Math.abs((pts[q].x-a.x)*dy-(pts[q].y-a.y)*dx)/L:Math.hypot(pts[q].x-a.x,pts[q].y-a.y); if(d>best){best=d;bi=q;} }
+      if(best>tolDP){ keep[bi]=1; st.push([r[0],bi],[bi,r[1]]); } }
+    return pts.filter(function(_,q){return keep[q];}); }
+  /* freies Ende verlängern: Richtung aus den letzten Pixeln, im Masken-Raster bis zum Strichende laufen */
+  var inset=_mm2px(0.15)*S;
+  function verlaengern(ed,amEnde){ var n=ed.length; if(n<3) return null; var e=ed[amEnde?n-1:0], K=Math.min(n-1,Math.max(3,Math.round(dist[e]*1.5)));
+    var b=ed[amEnde?n-1-K:K], ce=mxy(e), cb=mxy(b), dx=ce[0]-cb[0], dy=ce[1]-cb[1], l=Math.hypot(dx,dy); if(!(l>0)) return null; dx/=l; dy/=l;
+    var t=0; while(t<4*dist[e]+8&&inM(ce[0]+dx*(t+0.5),ce[1]+dy*(t+0.5))) t+=0.5;
+    var ext=t-inset; if(ext<=0.5) return null; return {x:wx(ce[0]+dx*ext),y:wx(ce[1]+dy*ext)}; }
+  /* Abweichung von der Strichmitte (Diagnose): quer zur Achse beidseitig bis zum Maskenrand, halbe Differenz in mm.
+     Nur abseits der Knoten (Abstand > 2 Halbbreiten von verzweigten Enden), sonst misst man die Kreuzung. */
+  function abweichung(ed,freiA,freiB){ var n=ed.length,q; var len=[0]; for(q=1;q<n;q++) len[q]=len[q-1]+Math.hypot(ed[q]%W-ed[q-1]%W,((ed[q]/W)|0)-((ed[q-1]/W)|0));
+    var LA=freiA?dist[ed[0]]:2*dist[ed[0]], LB=freiB?dist[ed[n-1]]:2*dist[ed[n-1]];
+    for(q=3;q<n-3;q+=3){ if(len[q]<LA||len[n-1]-len[q]<LB) continue; var c=mxy(ed[q]),a=mxy(ed[q-3]),b=mxy(ed[q+3]),tx=b[0]-a[0],ty=b[1]-a[1],tl=Math.hypot(tx,ty); if(!(tl>0)) continue;
+      var nx=-ty/tl,ny=tx/tl,ta=0,tb=0; while(ta<200&&inM(c[0]+nx*(ta+0.25),c[1]+ny*(ta+0.25))) ta+=0.25; while(tb<200&&inM(c[0]-nx*(tb+0.25),c[1]-ny*(tb+0.25))) tb+=0.25;
+      dev.push(_px2mm(Math.abs(ta-tb)/2/S)); } }
+  for(i=0;i<g.edges.length;i++){ ed=g.edges[i]; if(!ed.length) continue;
+    if(ed.length===1){ /* Punkt (i-Punkt, Satzzeichen): kurzer Strich quer durch, hin und zurück */
+      var c0=mxy(ed[0]), u0=nodeFor(ed[0]);
+      edges.push({u:u0,v:u0,pts:_r58Raute(wx(c0[0]),wx(c0[1]),dist[ed[0]]/S),len:1,punkt:true,hw:dist[ed[0]]/S}); continue; }
+    var u=nodeFor(ed[0]), v=nodeFor(ed[ed.length-1]), pl=plen(ed), hw=0;
+    for(k=0;k<ed.length;k++) hw+=dist[ed[k]]; hw/=ed.length;
+    var ring=ed[0]===ed[ed.length-1]&&ed.length>3;
+    var sp0=mxy(ed[0]), spm=mxy(ed[ed.length>>1]);
+    if(u===v&&(!ring&&pl<2.5||pl<3*hw)){             /* Splitter oder Mini-Ring im Knotenfleck, kein echtes Loch */
+      splitter.push({u:u,v:v,pts:[{x:wx(sp0[0]),y:wx(sp0[1])},{x:wx(spm[0]),y:wx(spm[1])}],len:pl/S,hw:hw/S}); continue; }
+    var freiA=!ring&&g.nb[ed[0]]===1, freiB=!ring&&g.nb[ed[ed.length-1]]===1;
+    var pts=ed.map(function(p){ var c=mxy(p); return {x:wx(c[0]),y:wx(c[1])}; });
+    if(ring) pts[pts.length-1]={x:pts[0].x,y:pts[0].y};
+    pts=dp(pts);
+    if(freiA){ var ea=verlaengern(ed,false); if(ea) pts.unshift(ea); }
+    if(freiB){ var eb=verlaengern(ed,true); if(eb) pts.push(eb); }
+    abweichung(ed,freiA,freiB);
+    edges.push({u:u,v:v,pts:pts,len:pl/S,hw:hw/S});
+  }
+  /* Kanten unter 0,3 mm zwischen zwei Knoten: Knoten zusammenlegen (Knotenfleck), kurze Sackgassen weglassen */
+  var kurz=_mm2px(0.3), par=nodes.map(function(_,q){return q;});
+  function fnd(q){ while(par[q]!==q){ par[q]=par[par[q]]; q=par[q]; } return q; }
+  edges.forEach(function(e){ if(!e.punkt&&e.u!==e.v&&e.len<kurz) par[fnd(e.u)]=fnd(e.v); });
+  var weg=splitter.slice();
+  weg.forEach(function(e){ e.u=fnd(e.u); e.v=fnd(e.v); });
+  edges=edges.filter(function(e){ e.u=fnd(e.u); e.v=fnd(e.v); var bleibt=e.punkt||!(e.u===e.v&&e.len<kurz); if(!bleibt) weg.push(e); return bleibt; });
+  /* ein ganzer Teil aus Splittern (i-Punkt): als Punkt behalten */
+  weg.forEach(function(e){ if(edges.some(function(f){ return f.u===e.u||f.v===e.u; })) return;
+    var a=e.pts[0],b=e.pts[e.pts.length-1];
+    edges.push({u:e.u,v:e.u,pts:_r58Raute((a.x+b.x)/2,(a.y+b.y)/2,e.hw),len:1,punkt:true,hw:e.hw}); });
+  var grad={}; edges.forEach(function(e){ grad[e.u]=(grad[e.u]||0)+1; grad[e.v]=(grad[e.v]||0)+1; });
+  if(edges.length>1) edges=edges.filter(function(e){ return e.punkt||!(e.len<kurz&&e.u!==e.v&&(grad[e.u]===1)!==(grad[e.v]===1)); });
+  /* [r59-punkte] Die Ausdünnung löscht kleine runde Teile (i-Punkt, Umlaut, Satzpunkt unter rund 0,5 mm) ganz, es bleibt kein
+     Skelettpixel. Jeder Maskenteil (8er-Nachbarschaft) ohne Skelettpixel bekommt einen Punktstich an seiner dicksten Stelle. */
+  var lab=new Int32Array(W*H), nl=0, stk=[], q0;
+  for(q0=0;q0<W*H;q0++){ if(mask[q0]!==1||lab[q0]) continue; nl++; lab[q0]=nl; stk.push(q0); var hatSk=false, best=q0;
+    while(stk.length){ var qq=stk.pop(), qx=qq%W, qy=(qq/W)|0; if(skel[qq]===1) hatSk=true; if(dist[qq]>dist[best]) best=qq;
+      for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ var nx2=qx+dx, ny2=qy+dy; if(nx2<0||ny2<0||nx2>=W||ny2>=H) continue; var nq=ny2*W+nx2; if(mask[nq]===1&&!lab[nq]){ lab[nq]=nl; stk.push(nq); } } }
+    if(!hatSk){ var cb=mxy(best), ub=nodeFor(best); edges.push({u:ub,v:ub,pts:_r58Raute(wx(cb[0]),wx(cb[1]),dist[best]/S),len:1,punkt:true,hw:dist[best]/S}); } }
+  /* Glyphe, deren Achse nur aus Splittern besteht (kleiner runder Fleck): Punktstrich wie oben */
+  if(!edges.length&&g.edges.length){ var mxd=0,mp=0; for(i=0;i<dist.length;i++) if(dist[i]>mxd){mxd=dist[i];mp=i;}
+    var cm=mxy(mp), um=nodeFor(mp);
+    edges.push({u:um,v:um,pts:_r58Raute(wx(cm[0]),wx(cm[1]),mxd/S),len:1,punkt:true,hw:mxd/S}); }
+  return {ink:ink,nodes:nodes,edges:edges,dev:dev};
+}
+/* [r58-schrift-klein] Weg durch alle Kanten einer Glyphe: an jedem Knoten zuerst kurze Sackgassen (hin und zurück auf
+   derselben Linie, verstärkt den Strich), dann Ringe, dann die längste Kante. Ohne offene Kante am Knoten: auf dem kürzesten
+   schon gestickten Weg zum nächsten Knoten mit offener Kante (Rückweg auf der Linie statt Sprung). Nur zwischen getrennten
+   Teilen (i-Punkt, abgesetzte Striche) ein Sprung, Start jeweils am offenen Knoten nächst der Nadel. Punkte: eine kleine Raute. */
+function _r58Weg(A,von){
+  var N=A.nodes.length,E=A.edges,used=E.map(function(){return false;}),left=E.length,adj=[],i,segs=[];
+  for(i=0;i<N;i++) adj.push([]);
+  E.forEach(function(e,ei){ adj[e.u].push(ei); if(e.v!==e.u) adj[e.v].push(ei); });
+  function offen(n){ var c=0; adj[n].forEach(function(ei){ if(!used[ei]) c+=(E[ei].u===E[ei].v&&!E[ei].punkt)?2:1; }); return c; }
+  function anderes(ei,n){ return E[ei].u===n?E[ei].v:E[ei].u; }
+  var pos=von;
+  while(left>0){
+    var best=-1,bd=1e18,n;
+    for(n=0;n<N;n++){ var o=offen(n); if(!o) continue; var d=pos?Math.hypot(A.nodes[n].x-pos.x,A.nodes[n].y-pos.y):A.nodes[n].x; if(o%2===1) d-=1e6; if(d<bd){bd=d;best=n;} }
+    if(best<0) break;
+    var cur=best, seg=[];
+    while(true){
+      var cand=adj[cur].filter(function(ei){return !used[ei];});
+      if(cand.length){
+        var sack=cand.filter(function(ei){ var o=anderes(ei,cur); return o!==cur&&offen(o)===1; }).sort(function(a,b){return E[a].len-E[b].len;});
+        var ringe=cand.filter(function(ei){ return E[ei].u===E[ei].v; });
+        var pick=(sack.length&&cand.length>1)?sack[0]:ringe.length?ringe[0]:cand.sort(function(a,b){return E[b].len-E[a].len;})[0];
+        if(E[pick].punkt){ seg.push({ei:pick,dir:1}); }
+        else seg.push({ei:pick,dir:E[pick].u===cur?1:-1});
+        used[pick]=true; left--;
+        var nx=anderes(pick,cur);
+        /* Sackgasse: zurück auf derselben Linie */
+        if(pick===sack[0]&&cand.length>1){ seg.push({ei:pick,dir:E[pick].u===cur?-1:1,zurueck:true}); }
+        else cur=nx;
+        continue;
+      }
+      /* kürzester Weg über gestickte Kanten zum nächsten Knoten mit offener Kante */
+      var D=[],P=[],Q=[],m; for(m=0;m<N;m++){ D.push(Infinity); P.push(-1); } D[cur]=0; Q.push(cur);
+      var done=new Uint8Array(N), ziel=-1;
+      while(true){ var bi=-1,bv=Infinity; for(m=0;m<N;m++) if(!done[m]&&D[m]<bv){bv=D[m];bi=m;}
+        if(bi<0) break; done[bi]=1; if(offen(bi)){ ziel=bi; break; }
+        adj[bi].forEach(function(ei){ if(E[ei].punkt) return; var o=anderes(ei,bi); if(D[bi]+E[ei].len<D[o]){ D[o]=D[bi]+E[ei].len; P[o]=ei; } }); }
+      if(ziel<0) break;
+      var weg=[],z=ziel; while(z!==cur){ var pe=P[z],pz=anderes(pe,z); weg.unshift({ei:pe,dir:E[pe].u===pz?1:-1,zurueck:true}); z=pz; }
+      seg=seg.concat(weg); cur=ziel;
+    }
+    segs.push(seg);
+    pos={x:A.nodes[cur].x,y:A.nodes[cur].y};
+  }
+  return segs;
+}
+/* [r58-schrift-klein] Achsen und Wege je Glyphe, gleiche Lage wie textToStitches (gleiche Maske, gleiche Glyphenlage).
+   Rückfall auf Satin (wordStitches für diese eine Glyphe), wenn die Glyphe Tinte hat, aber keine Achse ergibt. */
+function r58LaufAchsen(opts){
+  opts=opts||{};
+  state.font=opts.fontFamily||'Nunito'; state.text=String(opts.text||'');
+  state.sizeMM=_px2mm(opts.fontSizePx||_mm2px(20));
+  state.bold=!!opts.bold; state.italic=!!opts.italic;
+  state.glyphLayout=Array.isArray(opts.glyphLayout)?opts.glyphLayout:null; state.referenceLayout=null;
+  state.pitch=0.3; state.stitch='satin'; state.underlay=false; state.textDensityMM=0.30;
+  var fontSizePx=_mm2px(state.sizeMM), glyphs=state.glyphLayout, out={glyphs:[],diag:{glyphen:0,rueckfall:0,rueckfallZeichen:[],dev:[]}};
+  if(!glyphs){ var mctx=makeMeasureCtx(fontSizePx); glyphs=[];
+    String(state.text).replace(/\r\n?/g,'\n').split('\n').forEach(function(line,row){ var prefix='';
+      window._vtTextGraphemes(line).forEach(function(ch){prefix+=ch;if(ch.trim())glyphs.push({ch:ch,x:mctx.measureText(prefix).width-mctx.measureText(ch).width,y:row*fontSizePx*1.2});}); }); }
+  var pos=null;
+  for(var ci=0;ci<glyphs.length;ci++){ var gl=glyphs[ci],ch=gl.ch; if(!String(ch).trim()) continue;
+    var ext=extractSegments(ch,state.font,fontSizePx,state.bold,state.italic,true);
+    var penX=gl.x, penY=gl.y-(state.glyphLayout?ext.baseLocalY:0);
+    var A=null; try{ A=_r58Mittelachse(ext); }catch(eA){ A=null; }
+    out.diag.glyphen++;
+    if(!A||(A.ink>0&&!A.edges.length)){
+      out.diag.rueckfall++; out.diag.rueckfallZeichen.push(ch);
+      var saveGL=state.glyphLayout,saveT=state.text,saveR=state.referenceLayout,prevBF=window._bowlFill,raw=[];
+      state.glyphLayout=[{ch:ch,x:gl.x,y:saveGL?gl.y:gl.y+ext.baseLocalY}]; state.text=ch; state.referenceLayout=null; window._bowlFill='satin';
+      try{ raw=wordStitches()||[]; } finally { state.glyphLayout=saveGL; state.text=saveT; state.referenceLayout=saveR; window._bowlFill=prevBF; }
+      out.glyphs.push({ch:ch,raw:raw}); if(raw.length) pos={x:raw[raw.length-1].x,y:raw[raw.length-1].y}; continue; }
+    if(!A.edges.length) continue;
+    var von=pos?{x:pos.x-penX,y:pos.y-penY}:null, segs=_r58Weg(A,von);
+    A.dev.forEach(function(d){ out.diag.dev.push(d); });
+    var edges=A.edges.map(function(e){ return e.pts.map(function(p){ return {x:p.x+penX,y:p.y+penY}; }); });
+    out.glyphs.push({ch:ch,edges:edges,segs:segs});
+    var ls=segs[segs.length-1], lst=ls&&ls[ls.length-1];
+    if(lst){ var lp=edges[lst.ei], q=lst.dir>0?lp[lp.length-1]:lp[0]; pos={x:q.x,y:q.y}; }
+  }
+  return out;
 }
 /* === VT-REALBILD v1 (2026-06-20): realistischer Faden-Render. Eigener canvas-2D-Code
    (prozedurale Tube-/Twist-/Sheen-Sprites), Look an gaengigen Online-Stickviewern
@@ -68502,6 +69373,7 @@ function textToStitches(opts){
   /* [VT-TEXT-DENSITY v1] Schrift-Dichte (Quer-/Reihenabstand in mm) vom "Abstand zwischen Reihen"-
      Slider; steuert Satin/Tatami/Laengs-Dichte in _satinByCrossSection. Default 0.30 mm. */
   state.textDensityMM=(isFinite(opts.densityMM)&&opts.densityMM>0)?opts.densityMM:0.30;
+  state.r59Zerlegung=!!opts.r59Zerlegung; /* [r59-zerlegung-2] */
   /* bowlFill steuert die Strich-Fuellung: 'satin' (Satin-Saeulen), 'tatami' (Reihen),
      'laengs' (contourFlow = Stiche LAENGS der Strichachse). Engine liest window._bowlFill;
      temporaer setzen + zuruecksetzen, damit es nichts anderes beeinflusst. */
@@ -68511,7 +69383,7 @@ function textToStitches(opts){
   try{ r=wordStitches(); } finally { if(typeof window!=='undefined') window._bowlFill=_prevBowl; }
   return r||[];
 }
-return { textToStitches:textToStitches, drawReal:drawReal, _mm2px:_mm2px, _px2mm:_px2mm, _rasterize:rasterize };
+return { textToStitches:textToStitches, r58LaufAchsen:r58LaufAchsen, drawReal:drawReal, _mm2px:_mm2px, _px2mm:_px2mm, _rasterize:rasterize };
 }
 window.VTSatinEngine=_vtCreateSatinEngine();
 

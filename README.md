@@ -10,13 +10,15 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 8 December 2026 release uses the tested `VT-20261208-local-r58.1` build
+The 8 December 2026 release uses the tested `VT-20261208-local-r59` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `e8426ddbfd7277e5b1ebc532ca1cf1dce114917498725728a82ccf084d97d806`).
-r58.1 brings satin lettering, satin outlines, running and bean stitch, fills and traced photos closer to Ink/Stitch 3.3 and fixes
+to the tested file; SHA-256 `cd83056d4129b6f2a9d5853e61b3aa641a0973ce2e0c8de6cf2fc5cfdafe646d`).
+r59 splits satin lettering into strokes where this is safe (fewer trims, less stacked thread), ties in and off every thread section
+of traced line drawings and photos, splits long stitches into equal parts, leaves out specks below 1 mm in traced line drawings
+while keeping dotted lines, and offers running stitch for small lettering. Embroidery has not yet been tested on a physical machine.
+r58.1 brought satin lettering, satin outlines, running and bean stitch, fills and traced photos closer to Ink/Stitch 3.3 and fixed
 faults of r56: satin outlines of shapes with holes, missing pieces in narrow satin bands, holes in traced photos, the EXP start stitch
-and unreadable very large projects. Traced photos need well over half fewer trims. Embroidery has not yet been tested on a
-physical machine.
+and unreadable very large projects. Traced photos need well over half fewer trims.
 r56 brought embroidery closer to Ink/Stitch 3.3: fill angles are counted counterclockwise, every fill gets an
 underlay, satin bands are a true zigzag (new satin shapes twice as dense), and traced photos need fewer trims
 and leave less loose thread on top. Projects from older versions are converted once when opened; r56 files
