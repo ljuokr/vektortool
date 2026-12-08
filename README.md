@@ -10,12 +10,15 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 8 December 2026 release uses the tested `VT-20261208-local-r59` build
+The 8 December 2026 release uses the tested `VT-20261208-local-r60` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `cd83056d4129b6f2a9d5853e61b3aa641a0973ce2e0c8de6cf2fc5cfdafe646d`).
-r59 splits satin lettering into strokes where this is safe (fewer trims, less stacked thread), ties in and off every thread section
-of traced line drawings and photos, splits long stitches into equal parts, leaves out specks below 1 mm in traced line drawings
-while keeping dotted lines, and offers running stitch for small lettering. Embroidery has not yet been tested on a physical machine.
+to the tested file; SHA-256 `42926cbd9b4790facae23f7635a41d188150ba88a1160e5ed462f6996c097943`).
+r60 changes only the groundwork: undo now skips empty steps after number fields, the embroidery cache recalculates for every setting
+that changes stitches, and project files carry a format number with a notice for projects from newer versions. Embroidery files are
+byte-identical to r59. Embroidery has not yet been tested on a physical machine.
+r59 split satin lettering into strokes where this is safe (fewer trims, less stacked thread), tied in and off every thread section
+of traced line drawings and photos, split long stitches into equal parts, left out specks below 1 mm in traced line drawings
+while keeping dotted lines, and added running stitch for small lettering.
 r58.1 brought satin lettering, satin outlines, running and bean stitch, fills and traced photos closer to Ink/Stitch 3.3 and fixed
 faults of r56: satin outlines of shapes with holes, missing pieces in narrow satin bands, holes in traced photos, the EXP start stitch
 and unreadable very large projects. Traced photos need well over half fewer trims.

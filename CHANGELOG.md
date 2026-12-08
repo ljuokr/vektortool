@@ -1,5 +1,41 @@
 # Changelog
 
+## 8 December 2026 — r60
+
+Release build `VT-20261208-local-r60`, byte-identical to the tested local file
+(SHA-256 `42926cbd9b4790facae23f7635a41d188150ba88a1160e5ed462f6996c097943`).
+r60 follows r59 and changes only the groundwork: undo, the embroidery cache and the project file format. Embroidery files (DST, PES,
+EXP) are byte-identical to r59. The stitch cache version changes from 283 to 284, so all designs are recalculated once, with the same
+result.
+
+Fixed (faults in r59 and earlier):
+- Undo after typing in a number field (stitch settings in the embroidery window, and the geometry fields of ellipses, stars,
+  polygons and gears) did nothing visible: an input without a real change left an empty undo step behind. Such empty steps are
+  now skipped. Ctrl+Z / Cmd+Z with the cursor in a number field of the embroidery window now goes to the undo history, as in the editor.
+- Changing a few settings could keep showing the old stitches until the next full recalculation: fill style of spirals, connection
+  between fill rows per shape, row spacing at the end of a fill, turning off smoothing of freehand lines or exact nodes of imported
+  paths, turning off a satin band, and the offset of lengthwise lettering. These settings now always trigger a recalculation.
+  Removing the fill of a shape now switches it to running stitch before the background recalculation starts.
+
+New:
+- Project files now carry a format number. Projects saved by a newer version of Vektortool still open, with a notice that some
+  settings may not load correctly. Older projects open exactly as before.
+
+The notice text is machine-translated and not yet checked by native speakers.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 8 December 2026), run as four
+parallel strands, with the timing-sensitive tests (T04, T23) run alone afterwards. Compared with the tested r59 build, all 842
+embroidery files (DST and PES) of the satin, gecko, text-island, material, SVG text, font, satin band, stitch matrix, report and
+motif tests are byte-identical, and the motif and stitch matrix measurements (coverage, jumps, trims) are unchanged. Saved project
+files differ from r59 only by the new format number: 95 files differ by that number alone, 6 only by their autosave time, 206 are
+identical, none differs otherwise. Ten designs give byte-identical DST and PES files when calculated twice and with a four times
+throttled CPU, and the same files as r59. A random-shape test with 9,000 shapes in three seeds finds no new serious fault compared
+with r56, and 600 random fills in two seeds give point-identical stitches to r59. The new checks for undo, the number fields of the
+stitch window, the project format number and the settings that must trigger a recalculation pass in all three browsers. Known
+deviations are unchanged from r59: one SVG text layout case per browser (T03), the travel length of one small tatami text in
+Firefox (T23) and one backup-download check (T01b) that occasionally fails in earlier builds alike. Embroidery has not been checked
+on a physical machine.
+
 ## 8 December 2026 — r59
 
 Release build `VT-20261208-local-r59`, byte-identical to the tested local file

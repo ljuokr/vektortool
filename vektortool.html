@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261208-local-r59 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261208-local-r60 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -7514,6 +7514,8 @@ var _vtSsetGroup = null; /* Buendelung der .sset-Regler-Schritte, siehe .sset-Ha
 function _vtDocHist(kind) { var c = canvasTabs[activeTabIdx]; if (!c) return []; var k = kind === 'redo' ? '_redoDocs' : '_undoDocs'; return c[k] || (c[k] = []); }
 function _vtDocAlign(arr, n) { if (arr.length > n) arr.length = n; while (arr.length < n) arr.unshift(null); return arr; }
 function _vtDocNow() { return [docW, docH, docName]; }
+/* [r60-undo-leer] Formatangabe eines Verlaufsschritts gleich dem aktuellen Format (null = unbekannt, Anwenden täte nichts) */
+function _vtR60DocGleich(d) { return !d || (d[0] === docW && d[1] === docH && d[2] === docName); }
 function _vtDocApply(d) {
   if (!d || (d[0] === docW && d[1] === docH && d[2] === docName)) return;
   docW = d[0]; docH = d[1]; docName = d[2];
@@ -7551,7 +7553,14 @@ function undo() {
   _vtNudgeGroup = null; _vtSsetGroup = null; window._vtDgpKeyGroup = null; /* [r53-fix2] Regler-Tastengruppe endet bei Undo/Redo */
   _renderStaticCache = null; /* [VT-PREVIEW-LAYER v1] */
   var _udH = _vtDocAlign(_vtDocHist('undo'), undoStack.length), _rdH = _vtDocAlign(_vtDocHist('redo'), redoStack.length); /* [r51-ebenen] */
-  redoStack.push(_puSerializeShapes()); /* [uxfix v1] B19 */
+  var _r60Jetzt = _puSerializeShapes();
+  /* [r60-undo-leer] Zustandsgleiche Schritte (pu() ohne folgende Änderung, z. B. doppeltes change eines Zahlenfelds) überspringen,
+     sonst stellt Rückgängig scheinbar nichts her */
+  if (!window._vtR60UndoLeerAus) {
+    while (undoStack.length && undoStack[undoStack.length - 1] === _r60Jetzt && _vtR60DocGleich(_udH[_udH.length - 1])) { undoStack.pop(); undoLabels.pop(); _udH.pop(); }
+    if (!undoStack.length) { _updateUndoButtons(); if (typeof window.renderLayerList === 'function') window.renderLayerList(); return; }
+  }
+  redoStack.push(_r60Jetzt); /* [uxfix v1] B19 */
   redoLabels.push(undoLabels.pop() || 'Aktion');
   _rdH.push(_vtDocNow()); _vtDocApply(_udH.pop()); /* [r51-ebenen] Format zurück */
   shapes = JSON.parse(undoStack.pop());
@@ -12074,7 +12083,7 @@ function _vtAutoSavePayload(raw) {
      discards. Only known shape cache fields are excluded; extension data,
      geometry, needle settings, fonts and all user-editable content remain. */
   try {
-    var data=JSON.parse(raw);delete data._autosave;
+    var data=JSON.parse(raw);delete data._autosave;if(!window._vtR60FormatAus)delete data.formatVersion; /* [r60-format] Nummer ist kein Inhalt: Start sichert nicht nur ihretwegen */
     if(Array.isArray(data.canvases)) data.canvases.forEach(function(canvas){
       if(!Array.isArray(canvas.shapes)) return;
       canvas.shapes.forEach(function(shape){
@@ -12260,6 +12269,7 @@ function _vtProjectSnapshot() {
   saveCurrentTabState();
   return {
     version:2, historyIncluded:false, activeCanvasIdx:_vtSavedCanvasIndex(canvasTabs,activeTabIdx),
+    formatVersion:window._vtR60FormatAus?undefined:_vtFormatVersion(), /* [r60-format] */
     stitchSettings:typeof window._vtStitchProjectSettings==='function'?window._vtStitchProjectSettings():(window._vtPendingStitchSettings||null),
     defaults:_vtNormalizePaintFields(_vtDeepClone(state.defaults)),mirror:_vtDeepClone(state.mirror),
     customFonts:(typeof userFonts!=='undefined'?userFonts:_vtPendingCustomFonts).map(function(f){return {name:f.name,dataUrl:f.dataUrl};}),
@@ -12662,6 +12672,7 @@ function _autoLoad(rawOverride) {
        mit derselben (neu vergebenen) groupId mit dran. */
     refreshUidFromCanvases();
     loadTabState(activeTabIdx);
+    _vtR60NeuerZeigen(data); /* [r60-format] */
     return true;
   } catch(e) { return false; }
 }
@@ -16986,11 +16997,14 @@ function _zOrderSelection(action) {
 function _vtStitchHistoryShortcut(e, inInput) {
   var modal = document.getElementById('dstvModal');
   var range = document.activeElement && document.activeElement.type === 'range';
-  if (!modal || !modal.classList.contains('open') || (inInput && !range) ||
+  /* [r60-undo-leer] Zahlenfeld und Auswahl wie im Editor ([fokus-ininput v1]): kein sinnvolles Text-Undo, Kürzel gehört dem Verlauf */
+  var _r60Ae = document.activeElement, _r60Feld = !window._vtR60UndoLeerAus && !!_r60Ae && ((_r60Ae.tagName === 'INPUT' && _r60Ae.type === 'number') || _r60Ae.tagName === 'SELECT');
+  if (!modal || !modal.classList.contains('open') || (inInput && !range && !_r60Feld) ||
       !(e.ctrlKey || e.metaKey) || e.altKey) return false;
   var key = e.key.toLowerCase(), isRedo = key === 'y' || (key === 'z' && e.shiftKey);
   if (key !== 'z' && key !== 'y') return false;
   e.preventDefault(); e.stopPropagation();
+  if (_r60Feld) _r60Ae.blur(); /* [r60-undo-leer] offene Eingabe zuerst übernehmen (change), dann Rückgängig */
   if (isRedo ? !redoStack.length : !undoStack.length) return true;
   if (window._dstvCancelPendingPreview) window._dstvCancelPendingPreview('history');
   if (typeof _stitchGearClose === 'function') _stitchGearClose();
@@ -19125,7 +19139,8 @@ function _showUndoHistory(anchorEl) {
         : parseInt(this.getAttribute('data-idx')) + 1;
       // Use the reverse count for redo
       if (action === 'redo') steps = redoLabels.length - parseInt(this.getAttribute('data-idx'));
-      for (var si = 0; si < steps; si++) { if (action === 'undo') undo(); else redo(); }
+      var _r60Ziel = undoLabels.length - steps; /* [r60-undo-leer] undo() kann leere Schritte mitnehmen: genau bis zum gewählten Eintrag */
+      for (var si = 0; si < steps; si++) { if (action === 'undo') { if (!window._vtR60UndoLeerAus && undoLabels.length <= _r60Ziel) break; undo(); } else redo(); }
       popup.style.display = 'none';
     });
   });
@@ -23664,6 +23679,28 @@ function _vtValidateProjectContentSafety(data) {
      an otherwise migrated project. Unchanged history serialization is kept. */
   rasterHistories.forEach(function(h){if(h.changed)h.parent[h.key]=JSON.stringify(h.snapshot);});
 }
+/* [r60-format] Formatnummer gespeicherter Projekte. Fehlt sie (alle Stände bis r59), gelten nur die Kennzeichen-Umrechnungen oben
+   unverändert. Nur Funktionen, keine var: _autoLoad läuft beim Start, bevor dieser Skriptteil ausgeführt ist. */
+function _vtFormatVersion() { var t = window._vtR60FormatTest; return (t && t.version) || 1; }
+/* Künftige Umrechnungen: Eintrag n bringt ein Projekt mit Formatnummer unter n auf Stand n (verändert data, auch Verlaufsschritte).
+   Testschalter window._vtR60FormatTest = { version, schritte } prüft den Weg, ohne eine echte Umrechnung einzubauen. */
+function _vtFormatSchritte() { var t = window._vtR60FormatTest; return (t && t.schritte) || {}; }
+function _vtR60FormatLesen(data) {
+  if (window._vtR60FormatAus) return;
+  var v = data.formatVersion, eigene = _vtFormatVersion(), schritte = _vtFormatSchritte();
+  if (!(typeof v === 'number' && Number.isInteger(v) && v >= 1)) v = 0; /* fehlt oder ungültig: Weg wie r59, keine Meldung */
+  for (var n = v + 1; n <= eigene; n++) if (typeof schritte[n] === 'function') schritte[n](data);
+  if (v < eigene) data.formatVersion = eigene; /* umgerechnet: zweite Prüfung desselben Objekts (SVG-Projekt) rechnet nicht noch einmal */
+}
+/* Hinweis «neuere Version» erst, wenn das Projekt übernommen ist (Aufruf am Ende von Laden und Start-Lader) */
+function _vtR60NeuerZeigen(data) {
+  if (window._vtR60FormatAus || !data) return;
+  var v = data.formatVersion;
+  if (!(typeof v === 'number' && Number.isInteger(v) && v > _vtFormatVersion())) return;
+  window._vtR60NeuerVersion = v;
+  var versuche = 0;
+  (function zeige() { if (typeof window._vtToast === 'function') window._vtToast("Dieses Projekt stammt aus einer neueren Version von Vektortool. Manche Einstellungen werden hier möglicherweise nicht richtig geladen.", 'warn'); else if (++versuche < 100) setTimeout(zeige, 200); })();
+}
 function _vtValidateProjectImport(data) {
   /* Validate the detached parsed object before fonts, history, settings or tabs
      are touched. Preserve unknown extension fields, reject unsafe structure. */
@@ -23758,6 +23795,7 @@ function _vtValidateProjectImport(data) {
     ['undoStack', 'redoStack'].forEach(function(k) { if (Array.isArray(c[k])) c[k] = c[k].map(function(snap) {
       var list = JSON.parse(snap), changed = false; list.forEach(function(s) { if (_r55AngleCcw(s)) changed = true; if (_r56SatinZz(s)) changed = true; });
       return changed ? JSON.stringify(list) : snap; }); }); });
+  _vtR60FormatLesen(data); /* [r60-format] nach den Kennzeichen-Umrechnungen */
   return data;
 }
 function _vtImportProjectText(projectText) {
@@ -23843,6 +23881,7 @@ function _vtImportProjectText(projectText) {
                  und tat so, als sei geladen worden - jetzt ehrliche Fehlermeldung. */
               alert(window.t('Datei enthält keine ladbaren Zeichenflächen oder Formen.'));
             }
+            _vtR60NeuerZeigen(data); /* [r60-format] erst nach dem Übernehmen */
             if (typeof window._vtScheduleProjectSave === 'function') window._vtScheduleProjectSave();
           } catch(err) { /* JSON-Fehler der Engine nicht roh zeigen */ alert(window.t('Fehler beim Laden:')+' '+(err instanceof SyntaxError ? window.t('Die Datei ist leer oder beschädigt und keine gültige Projektdatei.') : window.t(err.message))); }
 }
@@ -37602,7 +37641,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 283; /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 284; /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -38341,6 +38380,25 @@ window._stitchRecalcAllChunkedAsync = async function(progressCb, shouldCancel) {
   return { total: total, stitches: totalStitches };
 };
 
+/* [r60-key] Werte, die der Rechner liest, die aber bis r59 nicht im Schlüssel standen (Wächter t-cachekey-waechter.cjs).
+   Jeder Teil bleibt bei Standardwerten leer, damit gewöhnliche Formen ihren Schlüssel behalten. */
+function _r60KeyAnhang(shape, st, params) {
+  var a = '';
+  if (st.type === 'fill') {
+    if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
+    if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
+    if (params.endRowSpacing != null) a += '|ers:' + params.endRowSpacing;
+    /* wie r58 fix-key-2: Trimm-Schwelle (Umleitung in _fillRerouteOutsideJumps) und «Spitzen glätten» (deComb) */
+    var tr = window._dstTrimSettings;
+    if (tr && (tr.enabled === false || tr.thresholdMM !== DST_TRIM_DEFAULT_MM)) a += '|trim:' + (tr.enabled === false ? 'aus' : tr.thresholdMM);
+    if (window._stitchGlobal && window._stitchGlobal.deComb === false) a += '|dc0';
+  } else if (st.type === 'satincol' || st.type === 'satin') {
+    if (!st._strokeBand) a += '|nb';
+    /* wie r58 fix-key-3: Füllung schliesst das Gehrungsband einer offenen Linie */
+    else if (!shape.closed && shape.fillEnabled && shape.fill && shape.fill !== 'none') a += '|fz';
+  }
+  return a;
+}
 function _stitchCacheKey(shape, st) {
   if (!shape || !st) return '';
   var params = st.params || {};
@@ -38367,7 +38425,7 @@ function _stitchCacheKey(shape, st) {
       /* [satin-dichte-fix v2] rimDensity (Umriss-Satinband-Dichte) MUSS in den Key, sonst wirkt der Regler
          nicht: gefuellte Form mit andersfarbigem Umriss bekommt ein Satin-Rand-Band, dessen Dichte = rimDensity. */
       (Number(params.rimDensity) > 0 ? params.rimDensity : 0.2),
-      'off:' + Math.round(offsetAmtKey * 100) + ':' + (offsetAmtKey > 0 ? offsetSeedKey : 0),
+      'off:' + Math.round(offsetAmtKey * 100) + ':' + ((offsetAmtKey > 0 || (!window._vtR60KeyAus && shape.type === 'text' && (shape.textStitch === 'satin' || shape.textStitch === 'laengs'))) ? offsetSeedKey : 0), /* [fix-key-4] [r60-key] Laengs-Versatz liest den Seed immer */
       /* [VT-TEXT-SATIN v1] Text-Stichart (Satin/Tatami/Laengs) in den Cache-Key,
          sonst greift ein Wechsel nicht (gleicher Key -> _stitchRecalc returnt frueh). */
       (shape.type === 'text' ? ('text-stitches-v6-word-gaps|ts:' + (shape.textStitch || 'tatami')) : '') +
@@ -38402,6 +38460,7 @@ function _stitchCacheKey(shape, st) {
       params.pullCompensation || 0
     ].join('|') + _r58SaeuleKey(shape) + (Number(params.satinPullComp) ? '|szug:' + Number(params.satinPullComp) : ''); /* [r58-saeule] Lage der zweiten Linie, [r58-zug] Satin-Zugausgleich, beides leer = r57 */
   }
+  if (!window._vtR60KeyAus) paramKey += _r60KeyAnhang(shape, st, params); /* [r60-key] leer bei Standardwerten */
   var geomKey = _stitchGeometryCacheKey(shape);
   /* A finishing edge can touch an UNDER-shape as well as an overlay. Its
      visibility/owner must invalidate even when the usual fill is unchanged. */
@@ -40832,6 +40891,10 @@ function _stitchGeometryCacheKey(shape) {
     }
   } else if (shape.points && shape.points.length) {
     geomKey += JSON.stringify(shape.points);
+  }
+  if (!window._vtR60KeyAus) { /* [r60-key] Glättung aus (Freihand), SVG-Pfad ohne exakte Knoten: andere Kontur bei gleichen Punkten */
+    if (shape.smooth === false) geomKey += '|sm0';
+    if (shape.type === 'svgpath' && !shape.svgNodeExact) geomKey += '|nx0';
   }
   if (shape.type === 'ellipse' && (shape.pointed || 'none') !== 'none') geomKey += '|spitz:' + shape.pointed + ':' + (shape.sharpness != null ? shape.sharpness : 1); /* [fix-key-1] Spitze der Ellipse */
   if (shape.type === 'gear') geomKey += '|zahn:' + JSON.stringify([shape.gearTeeth, shape.gearModule, shape.gearToothWidth, shape.gearRounding, shape.gearPressureAngle, shape.gearTipWidth]); /* [fix-key-1] Zahnrad-Parameter */
@@ -47942,6 +48005,7 @@ function _vtHgYield(){
   });
 }
 async function _stitchRecalcCooperative(shape, shouldCancel) {
+  if(!window._vtR60KeyAus&&shape&&shape.stitch)_stitchMaybeUpgradeLegacyParams(shape); /* [r60-key] Auto-Typ vor der Wegwahl */
   var textWorker=shape&&shape.type==='text'&&(shape.textStitch==='satin'||shape.textStitch==='laengs');
   if(!shape||!shape.stitch||shape.stitch.type!=='fill'||(shape.type==='text'&&!textWorker)){
     _stitchRecalc(shape);return {cancelled:false};
@@ -63170,7 +63234,9 @@ installBriefToolPreview();
 ["Das Projekt ist zu gross, um es wieder zu öffnen ({n} Werte, höchstens {max}). Es wurde trotzdem gesichert. Bitte Formen löschen oder zusammenfassen, oder einen Teil in ein eigenes Projekt verschieben.",0,null,"The project is too large to reopen ({n} values, maximum {max}). It was saved anyway. Please delete or merge shapes, or move a part into a separate project.","Le projet est trop volumineux pour être rouvert ({n} valeurs, maximum {max}). Il a quand même été sauvegardé. Veuillez supprimer ou fusionner des formes, ou déplacer une partie dans un projet distinct.","Il progetto è troppo grande per essere riaperto ({n} valori, massimo {max}). È stato comunque salvato. Elimina o unisci delle forme, oppure sposta una parte in un progetto separato.","El projecte és massa gran per tornar-lo a obrir ({n} valors, màxim {max}). S'ha desat igualment. Suprimeix o combina formes, o mou una part a un projecte separat.","Proiectul este prea mare pentru a fi redeschis ({n} valori, maximum {max}). A fost salvat oricum. Șterge sau îmbină forme ori mută o parte într-un proiect separat.","Projektet er for stort til at åbne igen ({n} værdier, højst {max}). Det blev alligevel gemt. Slet eller sammenlæg former, eller flyt en del til et separat projekt.","Prosjektet er for stort til å åpnes igjen ({n} verdier, maks {max}). Det ble lagret likevel. Slett eller slå sammen former, eller flytt en del til et eget prosjekt.","Το έργο είναι πολύ μεγάλο για να ανοίξει ξανά ({n} τιμές, το πολύ {max}). Αποθηκεύτηκε παρ' όλα αυτά. Διαγράψτε ή συγχωνεύστε σχήματα ή μετακινήστε ένα μέρος σε ξεχωριστό έργο.","Proje yeniden açılamayacak kadar büyük ({n} değer, en fazla {max}). Yine de kaydedildi. Lütfen şekilleri silin veya birleştirin ya da bir bölümü ayrı bir projeye taşıyın.","El proyecto es demasiado grande para volver a abrirlo ({n} valores, máximo {max}). Se guardó de todos modos. Elimina o combina formas, o mueve una parte a un proyecto aparte.","O projeto é demasiado grande para ser reaberto ({n} valores, máximo {max}). Foi guardado mesmo assim. Elimine ou combine formas, ou mova uma parte para um projeto separado.","Projekti on liian suuri avattavaksi uudelleen ({n} arvoa, enintään {max}). Se tallennettiin silti. Poista tai yhdistä muotoja tai siirrä osa omaan projektiinsa.","A projekt túl nagy az újbóli megnyitáshoz ({n} érték, legfeljebb {max}). Mégis elmentettük. Töröljön vagy vonjon össze alakzatokat, vagy helyezzen át egy részt külön projektbe.","הפרויקט גדול מדי לפתיחה מחדש ({n} ערכים, מקסימום {max}). הוא נשמר בכל זאת. נא למחוק או למזג צורות, או להעביר חלק לפרויקט נפרד.","پروژه برای باز شدن دوباره بیش از حد بزرگ است ({n} مقدار، حداکثر {max}). با این حال ذخیره شد. لطفاً شکل‌ها را حذف یا ادغام کنید یا بخشی را به پروژه‌ای جداگانه منتقل کنید.","प्रोजेक्ट दोबारा खोलने के लिए बहुत बड़ा है ({n} मान, अधिकतम {max})। फिर भी इसे सहेज लिया गया है। कृपया आकृतियाँ हटाएँ या मिलाएँ, या कुछ हिस्सा अलग प्रोजेक्ट में ले जाएँ।","โปรเจกต์ใหญ่เกินกว่าจะเปิดใหม่ได้ ({n} ค่า สูงสุด {max}) แต่ได้บันทึกไว้แล้ว โปรดลบหรือรวมรูปทรง หรือย้ายบางส่วนไปยังโปรเจกต์แยกต่างหาก","Proyek terlalu besar untuk dibuka kembali ({n} nilai, maksimum {max}). Proyek tetap disimpan. Hapus atau gabungkan bentuk, atau pindahkan sebagian ke proyek terpisah.","المشروع كبير جدًا بحيث لا يمكن فتحه مجددًا ({n} قيمة، الحد الأقصى {max}). تم حفظه مع ذلك. يرجى حذف الأشكال أو دمجها، أو نقل جزء منها إلى مشروع منفصل.","프로젝트가 너무 커서 다시 열 수 없습니다({n}개 값, 최대 {max}개). 그래도 저장되었습니다. 도형을 삭제하거나 병합하거나, 일부를 별도 프로젝트로 옮기세요.","Dự án quá lớn để mở lại ({n} giá trị, tối đa {max}). Dự án vẫn đã được lưu. Hãy xóa hoặc gộp các hình, hoặc chuyển một phần sang dự án riêng.","Het project is te groot om opnieuw te openen ({n} waarden, maximaal {max}). Het is toch opgeslagen. Verwijder of voeg vormen samen, of verplaats een deel naar een apart project.","Projektet är för stort för att öppnas igen ({n} värden, högst {max}). Det sparades ändå. Ta bort eller slå ihop former, eller flytta en del till ett eget projekt.","Projekt jest zbyt duży, aby go ponownie otworzyć ({n} wartości, maksymalnie {max}). Mimo to został zapisany. Usuń lub połącz kształty albo przenieś część do osobnego projektu.","Projekt je příliš velký na to, aby se dal znovu otevřít ({n} hodnot, nejvýše {max}). Přesto byl uložen. Smažte nebo sloučte tvary, nebo přesuňte část do samostatného projektu.","Проект слишком большой, чтобы открыть его снова ({n} значений, максимум {max}). Он всё равно сохранён. Удалите или объедините фигуры либо перенесите часть в отдельный проект.","Проєкт завеликий, щоб відкрити його знову ({n} значень, максимум {max}). Його все одно збережено. Видаліть або об'єднайте фігури чи перенесіть частину в окремий проєкт.","Projekt je príliš veľký na opätovné otvorenie ({n} hodnôt, najviac {max}). Napriek tomu bol uložený. Odstráňte alebo zlúčte tvary, alebo presuňte časť do samostatného projektu.","Проектът е твърде голям, за да се отвори отново ({n} стойности, максимум {max}). Въпреки това е запазен. Изтрийте или обединете фигури, или преместете част в отделен проект.","项目过大，无法重新打开（{n} 个值，上限 {max}）。但已保存。请删除或合并形状，或将一部分移到单独的项目中。","プロジェクトが大きすぎて再度開けません（値 {n} 個、上限 {max}）。保存は完了しています。図形を削除または結合するか、一部を別のプロジェクトに移してください。"],
 ["Texte kleiner als 6 mm ({n}): sticken evtl. unsauber. Grösser setzen oder feinen Faden (Nr. 60) verwenden",1,null,"Texts smaller than 6 mm ({n}): may not embroider cleanly. Make them larger or use fine thread (No. 60)","Textes inférieurs à 6 mm ({n}) : la broderie risque d’être imprécise. Agrandissez-les ou utilisez un fil fin (n° 60)","Testi più piccoli di 6 mm ({n}): il ricamo potrebbe non essere pulito. Ingrandiscili o usa un filo sottile (n. 60)","Textos més petits de 6 mm ({n}): poden no brodar-se nets. Feu-los més grans o useu fil fi (núm. 60)","Texte mai mici de 6 mm ({n}): broderia poate ieși imprecisă. Măriți-le sau folosiți fir subțire (nr. 60)","Tekster mindre end 6 mm ({n}): broderes muligvis ikke rent. Gør dem større eller brug fin tråd (nr. 60)","Tekster mindre enn 6 mm ({n}): kan bli unøyaktig brodert. Gjør dem større eller bruk fin tråd (nr. 60)","Κείμενα μικρότερα από 6 mm ({n}): το κέντημα ίσως δεν βγει καθαρό. Μεγαλώστε τα ή χρησιμοποιήστε λεπτή κλωστή (αρ. 60)","6 mm’den küçük metinler ({n}): temiz işlenmeyebilir. Büyütün veya ince iplik (No. 60) kullanın","Textos menores de 6 mm ({n}): pueden no bordarse limpios. Agrándalos o usa hilo fino (n.º 60)","Textos menores que 6 mm ({n}): podem não bordar de forma limpa. Aumente-os ou use fio fino (n.º 60)","Alle 6 mm:n tekstit ({n}): eivät ehkä kirjoudu siististi. Suurenna tai käytä ohutta lankaa (nro 60)","6 mm-nél kisebb szöveg ({n}): lehet, hogy nem hímződnek tisztán. Nagyítsa fel őket, vagy használjon vékony cérnát (60-as)","טקסטים קטנים מ־6 מ״מ ({n}): ייתכן שלא ייראו נקיים ברקמה. הגדילו אותם או השתמשו בחוט דק (מס׳ 60)","متن‌های کوچک‌تر از 6 میلی‌متر ({n}): ممکن است تمیز دوخته نشوند. آن‌ها را بزرگ‌تر کنید یا از نخ نازک (شماره 60) استفاده کنید","6 मिमी से छोटे टेक्स्ट ({n}): शायद कढ़ाई साफ़ न आए। इन्हें बड़ा करें या पतला धागा (नं. 60) इस्तेमाल करें","ข้อความเล็กกว่า 6 มม. ({n}): อาจปักไม่เรียบร้อย ขยายให้ใหญ่ขึ้นหรือใช้ด้ายเส้นเล็ก (เบอร์ 60)","Teks lebih kecil dari 6 mm ({n}): mungkin tidak terbordir rapi. Perbesar atau gunakan benang halus (No. 60)","نصوص أصغر من 6 مم ({n}): قد لا تُطرَّز بشكل نظيف. كبّرها أو استخدم خيطاً رفيعاً (رقم 60)","6 mm보다 작은 글자 ({n}): 깔끔하게 수놓이지 않을 수 있습니다. 크게 하거나 가는 실(60번)을 사용하세요","Chữ nhỏ hơn 6 mm ({n}): có thể thêu không sắc nét. Phóng to hoặc dùng chỉ mảnh (số 60)","Teksten kleiner dan 6 mm ({n}): worden mogelijk niet netjes geborduurd. Maak ze groter of gebruik dunne draad (nr. 60)","Texter mindre än 6 mm ({n}): kan bli otydligt broderade. Gör dem större eller använd tunn tråd (nr 60)","Teksty mniejsze niż 6 mm ({n}): haft może być nieczysty. Powiększ je lub użyj cienkiej nici (nr 60)","Texty menší než 6 mm ({n}): výšivka nemusí být čistá. Zvětšete je nebo použijte tenkou nit (č. 60)","Тексты меньше 6 мм ({n}): вышивка может получиться неаккуратной. Увеличьте их или используйте тонкую нить (№ 60)","Тексти менші за 6 мм ({n}): вишивка може бути неохайною. Збільште їх або використайте тонку нитку (№ 60)","Texty menšie ako 6 mm ({n}): výšivka nemusí byť čistá. Zväčšite ich alebo použite tenkú niť (č. 60)","Текстове под 6 мм ({n}): бродерията може да не е чиста. Увеличете ги или използвайте тънък конец (№ 60)","小于 6 毫米的文字（{n}）：可能绣得不清晰。请放大或使用细线（60 号）","6 mm 未満の文字（{n}）：きれいに刺繍できないことがあります。大きくするか細い糸（60番）を使ってください"],
 ["Auf Laufstich-Schrift umstellen",0,null,"Switch to running-stitch lettering","Passer au lettrage en point droit","Passa alla scritta a punto dritto","Canvia a lletra de puntada recta","Treceți la scris cu cusătură dreaptă","Skift til skrift med løbesting","Bytt til skrift med løpesting","Αλλαγή σε γράμματα με ίσια βελονιά","Düz dikiş yazıya geç","Cambiar a letras de puntada recta","Mudar para letras em ponto corrido","Vaihda etupistokirjaimiin","Váltás futóöltéses betűkre","מעבר לכיתוב בתפר ריצה","تغییر به نوشته با کوک دویدنی","रनिंग टाँका अक्षरों पर बदलें","เปลี่ยนเป็นตัวอักษรฝีเข็มเดินเส้น","Ganti ke huruf tusukan jalan","التحويل إلى كتابة بالغرزة الجارية","러닝 스티치 글자로 바꾸기","Chuyển sang chữ mũi chạy","Overschakelen op rijgsteekletters","Byt till text med förstygn","Przełącz na napis ściegiem prostym","Přepnout na písmo předním stehem","Перейти на надпись прямым стежком","Перейти на напис прямим стібком","Prepnúť na písmo predným stehom","Превключване към надпис с прав бод","改用平针文字","ランニングステッチの文字に切り替え"],
-["Laufstich entlang der Strichmitte - für kleine Schrift unter 6 mm",0,null,"Running stitch along the centre of each stroke - for small text under 6 mm","Point droit au milieu de chaque trait - pour petit texte de moins de 6 mm","Punto dritto al centro di ogni tratto - per testo piccolo sotto i 6 mm","Puntada recta pel mig de cada traç - per a text petit de menys de 6 mm","Cusătură dreaptă pe mijlocul fiecărei linii - pentru text mic sub 6 mm","Løbesting midt i hver streg - til lille tekst under 6 mm","Løpesting midt i hver strek - for liten tekst under 6 mm","Ίσια βελονιά στο κέντρο κάθε γραμμής - για μικρό κείμενο κάτω από 6 mm","Her çizginin ortasından düz dikiş - 6 mm altı küçük yazı için","Puntada recta por el centro de cada trazo - para texto pequeño de menos de 6 mm","Ponto corrido no centro de cada traço - para texto pequeno abaixo de 6 mm","Etupisto jokaisen vedon keskellä - alle 6 mm:n pienelle tekstille","Futóöltés minden vonal közepén - 6 mm alatti kis szöveghez","תפר ריצה לאורך מרכז כל קו - לטקסט קטן מתחת ל־6 מ״מ","کوک دویدنی در میانه هر خط - برای متن کوچک زیر 6 میلی‌متر","हर रेखा के बीच में रनिंग टाँका - 6 मिमी से छोटे टेक्स्ट के लिए","ฝีเข็มเดินเส้นตามกึ่งกลางของแต่ละเส้น - สำหรับตัวอักษรเล็กกว่า 6 มม.","Tusukan jalan di tengah setiap garis - untuk teks kecil di bawah 6 mm","غرزة جارية على منتصف كل خط - للنص الصغير أقل من 6 مم","획의 가운데를 따라 러닝 스티치 - 6 mm 미만의 작은 글자용","Mũi chạy dọc giữa mỗi nét - cho chữ nhỏ dưới 6 mm","Rijgsteek door het midden van elke lijn - voor kleine tekst onder 6 mm","Förstygn längs mitten av varje linje - för liten text under 6 mm","Ścieg prosty środkiem każdej kreski - do małego tekstu poniżej 6 mm","Přední steh středem každého tahu - pro malé písmo pod 6 mm","Прямой стежок по середине каждого штриха - для мелкого текста меньше 6 мм","Прямий стібок по середині кожного штриха - для дрібного тексту менше 6 мм","Predný steh stredom každého ťahu - pre malé písmo pod 6 mm","Прав бод по средата на всяка линия - за малък текст под 6 мм","沿每一笔中线的平针 - 适合小于 6 毫米的小字","各線の中心に沿ったランニングステッチ - 6 mm 未満の小さな文字向け"]
+["Laufstich entlang der Strichmitte - für kleine Schrift unter 6 mm",0,null,"Running stitch along the centre of each stroke - for small text under 6 mm","Point droit au milieu de chaque trait - pour petit texte de moins de 6 mm","Punto dritto al centro di ogni tratto - per testo piccolo sotto i 6 mm","Puntada recta pel mig de cada traç - per a text petit de menys de 6 mm","Cusătură dreaptă pe mijlocul fiecărei linii - pentru text mic sub 6 mm","Løbesting midt i hver streg - til lille tekst under 6 mm","Løpesting midt i hver strek - for liten tekst under 6 mm","Ίσια βελονιά στο κέντρο κάθε γραμμής - για μικρό κείμενο κάτω από 6 mm","Her çizginin ortasından düz dikiş - 6 mm altı küçük yazı için","Puntada recta por el centro de cada trazo - para texto pequeño de menos de 6 mm","Ponto corrido no centro de cada traço - para texto pequeno abaixo de 6 mm","Etupisto jokaisen vedon keskellä - alle 6 mm:n pienelle tekstille","Futóöltés minden vonal közepén - 6 mm alatti kis szöveghez","תפר ריצה לאורך מרכז כל קו - לטקסט קטן מתחת ל־6 מ״מ","کوک دویدنی در میانه هر خط - برای متن کوچک زیر 6 میلی‌متر","हर रेखा के बीच में रनिंग टाँका - 6 मिमी से छोटे टेक्स्ट के लिए","ฝีเข็มเดินเส้นตามกึ่งกลางของแต่ละเส้น - สำหรับตัวอักษรเล็กกว่า 6 มม.","Tusukan jalan di tengah setiap garis - untuk teks kecil di bawah 6 mm","غرزة جارية على منتصف كل خط - للنص الصغير أقل من 6 مم","획의 가운데를 따라 러닝 스티치 - 6 mm 미만의 작은 글자용","Mũi chạy dọc giữa mỗi nét - cho chữ nhỏ dưới 6 mm","Rijgsteek door het midden van elke lijn - voor kleine tekst onder 6 mm","Förstygn längs mitten av varje linje - för liten text under 6 mm","Ścieg prosty środkiem każdej kreski - do małego tekstu poniżej 6 mm","Přední steh středem každého tahu - pro malé písmo pod 6 mm","Прямой стежок по середине каждого штриха - для мелкого текста меньше 6 мм","Прямий стібок по середині кожного штриха - для дрібного тексту менше 6 мм","Predný steh stredom každého ťahu - pre malé písmo pod 6 mm","Прав бод по средата на всяка линия - за малък текст под 6 мм","沿每一笔中线的平针 - 适合小于 6 毫米的小字","各線の中心に沿ったランニングステッチ - 6 mm 未満の小さな文字向け"],
+["Dieses Projekt stammt aus einer neueren Version von Vektortool. Manche Einstellungen werden hier möglicherweise nicht richtig geladen.",0,null,"This project comes from a newer version of Vektortool. Some settings may not load correctly here.","Ce projet provient d'une version plus récente de Vektortool. Certains réglages risquent de ne pas se charger correctement ici.","Questo progetto proviene da una versione più recente di Vektortool. Alcune impostazioni potrebbero non essere caricate correttamente qui.","Aquest projecte prové d'una versió més recent de Vektortool. És possible que alguns paràmetres no es carreguin correctament aquí.","Acest proiect provine dintr-o versiune mai nouă a Vektortool. Unele setări s-ar putea să nu se încarce corect aici.","Dette projekt stammer fra en nyere version af Vektortool. Nogle indstillinger indlæses måske ikke korrekt her.","Dette prosjektet kommer fra en nyere versjon av Vektortool. Noen innstillinger lastes kanskje ikke riktig her.","Αυτό το έργο προέρχεται από νεότερη έκδοση του Vektortool. Ορισμένες ρυθμίσεις ίσως δεν φορτωθούν σωστά εδώ.","Bu proje Vektortool'un daha yeni bir sürümünden geliyor. Bazı ayarlar burada doğru yüklenmeyebilir.","Este proyecto procede de una versión más reciente de Vektortool. Es posible que algunos ajustes no se carguen correctamente aquí.","Este projeto vem de uma versão mais recente do Vektortool. Algumas definições podem não ser carregadas corretamente aqui.","Tämä projekti on Vektortoolin uudemmasta versiosta. Kaikki asetukset eivät ehkä lataudu tässä oikein.","Ez a projekt a Vektortool egy újabb verziójából származik. Egyes beállítások itt esetleg nem töltődnek be helyesen.","פרויקט זה מגיע מגרסה חדשה יותר של Vektortool. ייתכן שחלק מההגדרות לא ייטענו כאן כראוי.","این پروژه از نسخهٔ جدیدتر Vektortool است. ممکن است برخی تنظیمات اینجا درست بارگذاری نشوند.","यह प्रोजेक्ट Vektortool के नए संस्करण से है। कुछ सेटिंग्स यहाँ शायद सही ढंग से लोड न हों।","โปรเจกต์นี้มาจาก Vektortool เวอร์ชันที่ใหม่กว่า การตั้งค่าบางอย่างอาจโหลดไม่ถูกต้องที่นี่","Proyek ini berasal dari versi Vektortool yang lebih baru. Beberapa pengaturan mungkin tidak dimuat dengan benar di sini.","هذا المشروع من إصدار أحدث من Vektortool. قد لا يتم تحميل بعض الإعدادات بشكل صحيح هنا.","이 프로젝트는 더 새로운 버전의 Vektortool에서 만들어졌습니다. 일부 설정이 여기서 올바르게 불러와지지 않을 수 있습니다.","Dự án này đến từ phiên bản Vektortool mới hơn. Một số thiết lập có thể không được tải đúng ở đây.","Dit project komt uit een nieuwere versie van Vektortool. Sommige instellingen worden hier mogelijk niet goed geladen.","Det här projektet kommer från en nyare version av Vektortool. Vissa inställningar läses kanske inte in korrekt här.","Ten projekt pochodzi z nowszej wersji Vektortool. Niektóre ustawienia mogą się tu nie wczytać poprawnie.","Tento projekt pochází z novější verze Vektortoolu. Některá nastavení se zde nemusí načíst správně.","Этот проект создан в более новой версии Vektortool. Некоторые настройки здесь могут загрузиться неправильно.","Цей проєкт створено в новішій версії Vektortool. Деякі налаштування тут можуть завантажитися неправильно.","Tento projekt pochádza z novšej verzie Vektortoolu. Niektoré nastavenia sa tu nemusia načítať správne.","Този проект е от по-нова версия на Vektortool. Някои настройки може да не се заредят правилно тук.","此项目来自更新版本的 Vektortool。部分设置在这里可能无法正确加载。","このプロジェクトは新しいバージョンの Vektortool で作成されました。一部の設定はここで正しく読み込まれない可能性があります。"]
+ /* [r60-format] Hinweis neuere Projektversion, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-schrift-klein] Laufstich-Schrift: Knopf und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-zahl] Schriftwarnung Mehrzahl mit Zahl hinter dem Text, 31 Sprachen (abgeleitet, nicht muttersprachlich geprüft) */ /* [r58-ladegrenze] Meldung Ladegrenze, 31 Sprachen (nicht muttersprachlich geprüft) */ /* [r58-austausch] Illustrator 72 dpi und Zwischenablage-Hinweis, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-laufstich] Wiederholungen, Zickzack: Feld und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
@@ -64167,6 +64233,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-08', t:'VT-20261208-local-r60', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r59', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r58.1', c:null},
     {d:'2026-12-07', t:'VT-20261207-local-r57.1', c:null},
