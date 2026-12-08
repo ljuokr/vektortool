@@ -1,5 +1,58 @@
 # Changelog
 
+## 8 December 2026 — r58.1
+
+Release build `VT-20261208-local-r58.1`, byte-identical to the tested local file
+(SHA-256 `e8426ddbfd7277e5b1ebc532ca1cf1dce114917498725728a82ccf084d97d806`).
+r58.1 follows r56 and brings embroidery closer to Ink/Stitch 3.3 for satin lettering, satin outlines, running and bean stitch,
+fills and traced photos, and fixes several faults of the live version. All designs are recalculated: the stitch cache version
+changes from 279 to 282. Most embroidery files with fills, satin lettering, satin outlines or traced photos differ from r56.
+
+Fixed (faults in r56):
+- Satin outline of a shape with a hole: the band no longer runs straight across the filled area; every ring gets its own band.
+- Satin bands and outlines no longer lose pieces at narrow places (an L-shaped outline could miss 15 mm of band).
+- Traced photos: areas that were left as holes in some photos are now embroidered (largest test photo: 148 mm² of holes → none),
+  and one traced image that could not be exported (an object made only of tiny specks) now exports.
+- EXP export: the needle now also goes down at the start of an open line, as in DST and PES.
+- Large projects: projects with more than about 22,700 shapes were saved but could not be read back after reloading. The limit is
+  now much higher, and a note appears when a project gets very large.
+- Ellipses with a pointed end and gears: changing the point or the number of teeth now recalculates the stitches.
+- PES files no longer contain extra zero-length stitches after jumps, so PES and DST contain the same stitches.
+
+New and changed:
+- Satin lettering: in tight inner curves the needle points are spread out instead of piling up on one spot. Lettering smaller
+  than 6 mm gets a warning that it may not embroider cleanly.
+- Satin outline of a filled shape: the band has the width of the drawn outline instead of a fixed 2.5 mm, as in Ink/Stitch, and
+  the fill reaches 0.5 mm under it. Projects from earlier versions with a satin outline embroider narrower.
+- Satin: a satin column can be made from two lines (context menu), satin has its own pull compensation, and the satin underlay
+  offers centre line, contour, zigzag and their combinations.
+- Running stitch: stitches are spread evenly along curves as in Ink/Stitch. Bean stitch (triple stitch) can be chosen for lines,
+  running stitch can be repeated, and a zigzag option is available for lines.
+- Fills: overlong edge stitches are split as in Ink/Stitch (a few more stitches, same thread).
+- Traced photos: specks smaller than 1 mm² join the surrounding colour, and the parts of each colour are planned and ordered
+  better. The three largest test photos need 56 to 72 % fewer trims than in r56 (1423 → 398, 935 → 413, 666 → 248) and
+  22 to 45 % less machine time.
+  A note in the embroidery panel says how many specks were joined or left out.
+- SVG import: dash patterns are kept, nested groups are kept when a file is imported again, files from Illustrator that come in
+  too small can be scaled to 72 dpi with one click, and pasting only a pixel image shows a hint once per session.
+- Background recalculation: changing a slider no longer blocks the interface while the embroidery is recalculated.
+- Translations: corrections and terminology clean-up in all 31 interface languages; new texts in all languages. They have not
+  been reviewed by native speakers.
+
+Embroidery has not been tested on a physical machine.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 8 December 2026), run as four
+parallel strands, with the timing-sensitive tests (T04, T23) run alone afterwards. Embroidery is calculated by counted work, so the
+parallel run does not change any embroidery file. Compared with the tested r57 build, every embroidery file that differs was traced
+to its cause: all differences in the stitch matrix, the material, lettering-as-fill and gecko tests come only from the new split of
+overlong fill edge stitches (with that change switched off, 241 of 241 files are byte-identical); the satin band test differs only in
+the two outline cases that were fixed; traced photos and line drawings differ as intended. Satin lettering files are unchanged. Ten
+designs give byte-identical DST and PES files when calculated twice and with a four times throttled CPU. A random-shape test with
+9,000 shapes in three seeds finds no new serious fault compared with r56 and removes several hundred faults that r56 had. Known
+deviations are unchanged from r56: one SVG text layout case per browser (T03), the travel length of one small tatami text in Firefox
+(T23) and one backup-download check (T01b) that occasionally fails in r56, r57 and r58.1 alike. Embroidery has not been checked on a
+physical machine.
+
 ## 7 December 2026 — r56
 
 Release build `VT-20261207-local-r56`, byte-identical to the tested local file
