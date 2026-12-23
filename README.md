@@ -6,6 +6,8 @@ entirely in your browser - a single HTML file, no server.
 
 ➡ **[vektortool.app](https://vektortool.app)**
 
+Examples of what can be drawn and made, with project files to open (in German): **[vektortool.app/demo](https://vektortool.app/demo/)**
+
 ![Vektortool](preview.png)
 
 ## Release status
