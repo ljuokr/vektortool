@@ -1,5 +1,59 @@
 # Changelog
 
+## 23 December 2026 — r61.1
+
+Release build `VT-20261223-local-r61.1`, byte-identical to the tested local file
+(SHA-256 `0d5dc98b02262daf71d02207c1bbe0538b5071579e07ed19031d3c741555209a`).
+r61.1 follows r60. It repairs a few fill stitch faults found by random testing, makes the undo history use far less memory and
+fixes six small interface faults. An internal candidate r61 was not released. The stitch cache version changes from 284 to 285,
+so all designs are recalculated once.
+
+Fixed (faults in r60 and earlier):
+- Fills in very narrow teeth and bridges produced chains of stitches far below the minimum stitch length. Such chains are now
+  tightened where the replacement stitch stays inside the shape. In teeth narrower than the thread, short stitches remain.
+- Spiral fills: the travel between two spiral chains could give one stitch longer than the stitch length setting (up to 7.3 mm at
+  3 mm). It is now split at the stitch length. Tiny caps at the centre of a spiral that stacked up to 18 needle points in one
+  spot are left out.
+- A fill made of two areas that touch only at a corner could leave one area almost empty. The choice between fill variants now
+  compares the whole shape in that case.
+- The label of the active "Pattern" / "Embroidery" button was white on light pink and practically invisible.
+- The laser dialog did not keep the keyboard focus inside the dialog. After Escape the focus returns to the export button.
+- A hidden button could receive the keyboard focus.
+- Windows 600 to 1023 px wide (iPad in portrait): Save, Import and Delete were outside the screen. The file group now stays
+  visible. Not yet for Arabic, Hebrew and Persian, where the toolbar behaves as before.
+- The embroidery preview turned black at small sizes because the stitch dots covered the thread colours. Dots are now drawn only
+  where a stitch is at least 6 px long on screen.
+- Several small texts were below a contrast of 4.5:1. Errors and warnings in the embroidery status and in notices now also carry
+  a sign, so they can be told apart without relying on colour.
+
+Changed:
+- Each undo step used to keep a full copy of all shapes. Unchanged shapes are now shared between steps. Measured in Chrome after
+  200 edits: 91 → 35 MB with a photo, 62 → 15 MB with 600 shapes. Undo and redo behave as before.
+
+Internal:
+- Stitch planning (trims, jumps, tie-in and tie-off) is separated from the DST, PES and EXP writers. Output is byte-identical.
+- A new satin mitre for sharp corners is included but switched off.
+
+Embroidery files change only where the fixes apply. In the regression this is text with spiral fill, three spiral fill cases of
+the stitch matrix and three colour photo motifs (same coverage, fewer stitches below 0.5 mm). Measured on 1,800 random fills, 132
+change: stacking improves on 91 and worsens on 1, short stitches improve on 84 and worsen on 6, and no fill breaks a limit it kept
+before. Some changed fills lose a little coverage at the spiral centre or in teeth narrower than the thread (at most 0.8 mm²), a
+few have one trim more.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 23 December 2026), run as four
+parallel strands, with the timing-sensitive tests (T04, T23) run alone afterwards. All 842 embroidery files (DST and PES) are
+byte-identical to the internal r61 candidate with the same stitch logic. Compared with r60, 32 of them differ (text with spiral
+fill, the spiral cases of the stitch matrix, three colour motifs), all others are byte-identical. Saved project files are
+unchanged. Ten designs give byte-identical DST and PES files when calculated twice and with a four times throttled CPU. A
+random-shape test with 9,000 shapes in three seeds finds no new serious fault compared with r56, 1,200 random fills in two seeds
+find none compared with r60. The checks for undo, the project format number and the settings that must trigger a recalculation
+pass in all three browsers. The interface fixes were measured before and after in all three browsers and reviewed independently.
+Known deviations: one SVG text layout case per browser (T03) and the travel length of one small tatami text in Firefox (T23), both
+as in r60. One upgrade check (T01b) reports that the unreadable raw record of a very old version is replaced by the repaired one
+without keeping a copy. r60 behaves the same; the check only reads later now. A zoom check of the tracer preview in Firefox
+fails under parallel load and passes when run alone. Embroidery has not been checked on a physical machine, the interface not on
+a physical iPad or with a screen reader.
+
 ## 8 December 2026 — r60
 
 Release build `VT-20261208-local-r60`, byte-identical to the tested local file

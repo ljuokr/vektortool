@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261208-local-r60 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261223-local-r61.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -899,7 +899,7 @@
    nur dezenter Hover. Aktiv-Zustand bekommt sanften Korallen-Hintergrund. */
 .usp-btn { transition:background var(--dur), box-shadow var(--dur); position:relative; }
 .usp-btn:hover { background:var(--usp-bg) !important; }
-.usp-btn.active { background:var(--usp-bg) !important; box-shadow:inset 0 -2px 0 var(--usp) !important; }
+.usp-btn.active { background:var(--usp-bg) !important; box-shadow:inset 0 -2px 0 var(--usp) !important; color:var(--usp-tx) !important; } /* [r61.1-design V1] Schrift sonst weiss auf --usp-bg (1,1:1) */
 .usp-label { color:var(--usp-tx) !important; font-weight:700 !important; }
 /* Standard Section-Title: konsistent über alle Panels (gen3d, stitch, layer …) */
 .panel-section-title { font-size:var(--fs-sm); font-weight:800; color:var(--fg); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:9px; padding-left:8px; border-left:3px solid var(--ac); line-height:1.1; }
@@ -1257,6 +1257,7 @@ body.stick-mode #stitchPanel .stitch-panel-head { display:none !important; }
 }
 #stickModeToggle:hover { background:var(--ac); color:var(--white); }
 body.stick-mode #stickModeToggle { top:8px; right:8px; z-index:99; }
+#stickModeToggle { visibility:hidden; } /* [r61.1-design V3] liegt immer verdeckt unter Leiste bzw. Stickansicht, war aber ein unsichtbarer Tab-Halt; .click() aus Skripten wirkt weiter */
 /* In Stick-Modus mainSvg accepts pointer events for shape selection */
 body.stick-mode #stitchOverlay { pointer-events:auto !important; }
 body.stick-mode #stitchOverlay path[data-shape-id] { cursor:pointer; }
@@ -1325,13 +1326,13 @@ body.stick-mode #stitchPanel .stitch-content[data-stab="type"] { display:none !i
 #importChoiceOverlay { position:fixed; inset:0; z-index:10010; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.35); } /* [uxfix v1] B06: über dstvModal (9999) und stitchPanel (10000), sonst öffnete der Dialog unsichtbar HINTER dem Stick-Viewer */
 #importChoiceDialog { background:var(--white); border-radius:var(--radius-lg); box-shadow:var(--shadow-4); padding:28px 32px 22px; min-width:320px; max-width:400px; text-align:center; }
 #importChoiceDialog h3 { margin:0 0 var(--space-3); font-size:var(--fs-xl); font-weight:700; color:var(--fg); }
-#importChoiceDialog .icd-sub { font-size:var(--fs-md); color:var(--n-500); margin-bottom:18px; }
+#importChoiceDialog .icd-sub { font-size:var(--fs-md); color:var(--fg3); /* [r61.1-design V6] war --n-500 2,85:1 */ margin-bottom:18px; }
 #importChoiceDialog .icd-btns { display:flex; flex-direction:column; gap:var(--space-4); }
 #importChoiceDialog .icd-btn { display:flex; align-items:center; gap:var(--space-6); padding:var(--space-6) var(--space-8); border:1px solid var(--n-100); border-radius:var(--radius-md); background:#fafafa; cursor:pointer; text-align:left; transition:background var(--dur), border-color var(--dur); }
 #importChoiceDialog .icd-btn:hover { background:#eef4ff; border-color:var(--ac); }
 #importChoiceDialog .icd-btn svg { width:28px; height:28px; flex-shrink:0; opacity:0.55; }
 #importChoiceDialog .icd-btn strong { font-size:var(--fs-lg); display:block; color:var(--fg); }
-#importChoiceDialog .icd-btn small { font-size:var(--fs-sm); color:var(--n-500); }
+#importChoiceDialog .icd-btn small { font-size:var(--fs-sm); color:var(--fg3); } /* [r61.1-design V6] war 2,73:1 */
 
 #statusbar { position:fixed; bottom:0; left:0; right:0; height:var(--statusbar-h); background:var(--panel); border-top:1px solid var(--border); display:flex; align-items:center; padding:0 var(--space-8); gap:var(--space-10); font-size:var(--fs-md); color:var(--fg2); z-index:100; line-height:1.2; }
 #statusbar > * { display:flex; align-items:center; }
@@ -1366,8 +1367,11 @@ body.stick-mode #stitchPanel .stitch-content[data-stab="type"] { display:none !i
    zentriertes 22x22px-Trefferfeld mit Hover-Hintergrund. */
 #tabbar .tab .tab-close { font-size:var(--fs-2xl); opacity:0.6; margin-left:var(--space-1); padding:0 var(--space-2); line-height:1; display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; border-radius:var(--radius-sm); }
 #tabbar .tab .tab-close:hover { opacity:1; color:#c00; background:var(--bg2); }
-#tabbar .tab-add { display:flex; align-items:center; justify-content:center; width:28px; cursor:pointer; font-size:var(--fs-xl); font-weight:700; color:var(--ac); opacity:0.6; }
+#tabbar .tab-add { display:flex; align-items:center; justify-content:center; width:28px; cursor:pointer; font-size:var(--fs-xl); font-weight:700; color:var(--ac); } /* [r61.1-design V6] opacity .6 ergab 2,45:1 */
 #tabbar .tab-add:hover { opacity:1; background:var(--bg2); }
+/* [r61.1-design V6b] Warnung und Fehler in Meldungen auch ohne Farbe unterscheidbar; Zeichen nicht vorlesen (Alt-Text leer) */
+#vtToastWrap > [data-vt-typ="error"]::before { content:"\2715\00a0"; content:"\2715\00a0" / ""; }
+#vtToastWrap > [data-vt-typ="warn"]::before { content:"\26a0\00a0"; content:"\26a0\00a0" / ""; }
 #ctxMenu { display:none; position:fixed; z-index:500; background:var(--white); border:1px solid var(--border); border-radius:var(--radius-sm); box-shadow:var(--shadow-3); padding:var(--space-2) 0; min-width:160px; font-size:var(--fs-md); }
 #ctxMenu .ctx-item { padding:var(--space-3) var(--space-8); cursor:pointer; display:flex; align-items:center; gap:var(--space-4); position:relative; white-space:nowrap; }
 #ctxMenu .ctx-item:hover { background:var(--ac2); }
@@ -1810,6 +1814,10 @@ body.layer-panel-open #rsidebar #rsActions { display:none !important; }
 /* [ansicht-zoom-touch] Pfeil ist ein Knopf, klickbar nur solange sichtbar */
 #topbarScrollHint.vt-on{pointer-events:auto;}
 #topbar::-webkit-scrollbar{height:6px;}
+/* [r61.1-design V4] Schmale Fenster (iPad hochkant): Gruppe Pfade/Datei klebt am Leistenende, damit Speichern, Import und Löschen sichtbar bleiben.
+   Rechts 34px Platz für den Scroll-Pfeil. Nicht bei RTL: WebKit setzt sticky in RTL-Scrollbereichen falsch (Gruppe mitten in der Leiste, verdeckt Spiegeln/Nachzeichnen). */
+@media (min-width:600px) and (max-width:1023px){html:not([dir="rtl"]) #topbar .tb-right{position:sticky;inset-inline-end:calc(-1 * var(--space-5));z-index:2;align-self:stretch;display:flex;align-items:center;background:var(--panel);margin-inline-end:calc(-1 * var(--space-5));padding-right:34px;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25);}html:not([dir="rtl"]) #topbar{scroll-padding-inline-end:300px;}}
+/* [r61.1-design V4b] Per Tab fokussierte Knöpfe nicht unter der klebenden Gruppe stehen lassen (LTR; bei RTL verdeckte die Variante in WebKit den Sprachknopf) */
 /* C: Label-Lesbarkeit */
 .tb-stack .tb-label{font-size:var(--fs-sm);}
 .tool-btn .key{font-size:var(--fs-xs);opacity:.8;}
@@ -7485,6 +7493,43 @@ function _vtNoStitchCache(_k, _v) {
 function _puSerializeShapes() {
   return JSON.stringify(shapes, _vtNoStitchCache); /* [r54-absturz] vorher nur _editing ausgelassen */
 }
+/* [r61-speicher] Verlaufsschritt mit geteilten Teilen: je Form eine JSON-Zeichenkette. Eine unveränderte Form teilt ihre
+   Zeichenkette mit dem vorigen Schritt, statt sie bei jedem Schritt neu abzulegen (vorher Vollkopie aller Formen je Schritt).
+   String(schritt) ist genau _puSerializeShapes() von damals und length dessen Länge: JSON.parse, Grössengrenze und Vergleiche
+   bleiben gleich. Ob eine Form unverändert ist, entscheidet immer der Zeichenvergleich, die WeakMap ist nur ein Hinweis.
+   Einträge aus alten Projektdateien bleiben Zeichenketten, alle Stellen vergleichen über _vtR61Gleich. */
+function _VtR61Schritt(teile, n) { this.teile = teile; this.length = n; }
+_VtR61Schritt.prototype.toString = function() { return '[' + this.teile.join(',') + ']'; };
+var _vtR61Teile = typeof WeakMap === 'function' ? new WeakMap() : null;
+function _vtR61Schritt() {
+  if (window._vtR61VerlaufAus || !_vtR61Teile) return _puSerializeShapes();
+  var teile = new Array(shapes.length), n = 2 + Math.max(0, shapes.length - 1);
+  for (var i = 0; i < shapes.length; i++) {
+    var s = shapes[i], t = JSON.stringify(s, _vtNoStitchCache);
+    if (t === undefined) t = 'null';
+    if (s && typeof s === 'object') { var alt = _vtR61Teile.get(s); if (alt === t) t = alt; else _vtR61Teile.set(s, t); }
+    teile[i] = t; n += t.length;
+  }
+  return new _VtR61Schritt(teile, n);
+}
+function _vtR61Gleich(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return false;
+  if (a instanceof _VtR61Schritt && b instanceof _VtR61Schritt) {
+    if (a.length !== b.length || a.teile.length !== b.teile.length) return false;
+    for (var i = 0; i < a.teile.length; i++) if (a.teile[i] !== b.teile[i]) return false;
+    return true;
+  }
+  return String(a) === String(b);
+}
+window._vtR61Gleich = _vtR61Gleich;
+/* Formen aus einem Schritt holen. Die neuen Objekte bekommen ihre Teile als Hinweis, damit der nächste Schritt sie wieder teilt. */
+function _vtR61Lade(e) {
+  var l = JSON.parse(e);
+  if (_vtR61Teile && e instanceof _VtR61Schritt && Array.isArray(l) && l.length === e.teile.length)
+    for (var i = 0; i < l.length; i++) if (l[i] && typeof l[i] === 'object') _vtR61Teile.set(l[i], e.teile[i]);
+  return l;
+}
 function pu(label) {
   // A separate mutation (e.g. Delete while holding the mouse) must finish
   // the provisional gesture before it creates its own independent snapshot.
@@ -7492,7 +7537,7 @@ function pu(label) {
   _vtNudgeGroup = null; _vtSsetGroup = null;
   _renderStaticCache = null; /* [VT-PREVIEW-LAYER v1] jede Mutation invalidiert den Statik-Cache */
   window._canvasCloseWasLast = false; /* [canvas-reopen v1] neue Zeichenaktion ist jetzt die juengste, nicht mehr das Tab-Schliessen */
-  undoStack.push(_puSerializeShapes());
+  undoStack.push(_vtR61Schritt()); /* [r61-speicher] */
   undoLabels.push(label || _puToolNames[tool] || 'Bearbeiten');
   var _ud = _vtDocAlign(_vtDocHist('undo'), undoStack.length - 1); _ud.push(_vtDocNow()); /* [r51-ebenen] Format mitführen */
   /* [r51-ebenen] Grenze 300 statt 80 (Speicherschutz: über 80 Schritte höchstens ca. 50 Mio. Zeichen), Hinweis beim ersten Verwerfen */
@@ -7553,17 +7598,17 @@ function undo() {
   _vtNudgeGroup = null; _vtSsetGroup = null; window._vtDgpKeyGroup = null; /* [r53-fix2] Regler-Tastengruppe endet bei Undo/Redo */
   _renderStaticCache = null; /* [VT-PREVIEW-LAYER v1] */
   var _udH = _vtDocAlign(_vtDocHist('undo'), undoStack.length), _rdH = _vtDocAlign(_vtDocHist('redo'), redoStack.length); /* [r51-ebenen] */
-  var _r60Jetzt = _puSerializeShapes();
+  var _r60Jetzt = _vtR61Schritt(); /* [r61-speicher] */
   /* [r60-undo-leer] Zustandsgleiche Schritte (pu() ohne folgende Änderung, z. B. doppeltes change eines Zahlenfelds) überspringen,
      sonst stellt Rückgängig scheinbar nichts her */
   if (!window._vtR60UndoLeerAus) {
-    while (undoStack.length && undoStack[undoStack.length - 1] === _r60Jetzt && _vtR60DocGleich(_udH[_udH.length - 1])) { undoStack.pop(); undoLabels.pop(); _udH.pop(); }
+    while (undoStack.length && _vtR61Gleich(undoStack[undoStack.length - 1], _r60Jetzt) && _vtR60DocGleich(_udH[_udH.length - 1])) { undoStack.pop(); undoLabels.pop(); _udH.pop(); }
     if (!undoStack.length) { _updateUndoButtons(); if (typeof window.renderLayerList === 'function') window.renderLayerList(); return; }
   }
   redoStack.push(_r60Jetzt); /* [uxfix v1] B19 */
   redoLabels.push(undoLabels.pop() || 'Aktion');
   _rdH.push(_vtDocNow()); _vtDocApply(_udH.pop()); /* [r51-ebenen] Format zurück */
-  shapes = JSON.parse(undoStack.pop());
+  shapes = _vtR61Lade(undoStack.pop()); /* [r61-speicher] */
   _vtKeepSelAfterHistory(); render();
   updateRightPanel();
   _updateUndoButtons();
@@ -7579,10 +7624,10 @@ function redo() {
   _vtNudgeGroup = null; _vtSsetGroup = null; window._vtDgpKeyGroup = null; /* [r53-fix2] Regler-Tastengruppe endet bei Undo/Redo */
   _renderStaticCache = null; /* [VT-PREVIEW-LAYER v1] */
   var _udH = _vtDocAlign(_vtDocHist('undo'), undoStack.length), _rdH = _vtDocAlign(_vtDocHist('redo'), redoStack.length); /* [r51-ebenen] */
-  undoStack.push(_puSerializeShapes()); /* [uxfix v1] B19 */
+  undoStack.push(_vtR61Schritt()); /* [uxfix v1] B19 */ /* [r61-speicher] */
   undoLabels.push(redoLabels.pop() || 'Aktion');
   _udH.push(_vtDocNow()); _vtDocApply(_rdH.pop()); /* [r51-ebenen] Format wiederherstellen */
-  shapes = JSON.parse(redoStack.pop());
+  shapes = _vtR61Lade(redoStack.pop()); /* [r61-speicher] */
   _vtKeepSelAfterHistory(); render();
   updateRightPanel();
   _updateUndoButtons();
@@ -14398,7 +14443,7 @@ function _endInlineTextEdit(inpArg) {
     }
     /* Bearbeitung ohne Wirkung (leerer neuer Text verworfen, Text unverändert):
        zustandsgleichen Vor-Snapshot verwerfen, sonst stellt Undo einen leeren Text her */
-    if (undoStack.length && undoStack[undoStack.length - 1] === _puSerializeShapes()) {
+    if (undoStack.length && _vtR61Gleich(undoStack[undoStack.length - 1], _vtR61Schritt())) { /* [r61-speicher] */
       undoStack.pop(); undoLabels.pop(); _updateUndoButtons();
       if (typeof window.renderLayerList === 'function') window.renderLayerList();
     }
@@ -14817,7 +14862,7 @@ function _finishGestureHistory(cancel) {
   if (!tx) return;
   _vtGestureHistory = null;
   if (tx.canvas !== canvasTabs[activeTabIdx]) return;
-  if (cancel || !_dragMoved || _puSerializeShapes() === tx.before) {
+  if (cancel || !_dragMoved || _vtR61Gleich(_vtR61Schritt(), tx.before)) { /* [r61-speicher] */
     if (cancel) { shapes = JSON.parse(tx.before); _renderStaticCache = null; }
     undoStack = tx.undo; redoStack = tx.redo;
     undoLabels = tx.undoLabels; redoLabels = tx.redoLabels;
@@ -20965,7 +21010,7 @@ function _vtR58Hinweis72(svgText, ids) {
   knopf.addEventListener('click', function() {
     weg();
     var jetzt = eigene();
-    if (jetzt.length !== ids.length || undoStack.length !== verlauf || undoStack[undoStack.length - 1] !== oben || JSON.stringify(jetzt, ohneIntern) !== stand) {
+    if (jetzt.length !== ids.length || undoStack.length !== verlauf || !_vtR61Gleich(undoStack[undoStack.length - 1], oben) || /* [r61-speicher] */ JSON.stringify(jetzt, ohneIntern) !== stand) {
       if (window._vtToast) window._vtToast(window.t('Die eingefügten Objekte wurden inzwischen verändert. Bitte die Datei erneut importieren.'), 'warn');
       return;
     }
@@ -37641,7 +37686,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 284; /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 285; /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -38384,6 +38429,7 @@ window._stitchRecalcAllChunkedAsync = async function(progressCb, shouldCancel) {
    Jeder Teil bleibt bei Standardwerten leer, damit gewöhnliche Formen ihren Schlüssel behalten. */
 function _r60KeyAnhang(shape, st, params) {
   var a = '';
+  if (window._vtR61Fuge && st.type !== 'running' && st.type !== 'bean') a += '|fg' + (Number(window._vtR61FugeSpitze) || '') + ':' + (Number(window._vtR61FugeMinWinkel) || ''); /* [r61-fuge] Fuge an spitzen Ecken (Satinband, Satin-Umriss) */
   if (st.type === 'fill') {
     if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
     if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
@@ -38392,6 +38438,11 @@ function _r60KeyAnhang(shape, st, params) {
     var tr = window._dstTrimSettings;
     if (tr && (tr.enabled === false || tr.thresholdMM !== DST_TRIM_DEFAULT_MM)) a += '|trim:' + (tr.enabled === false ? 'aus' : tr.thresholdMM);
     if (window._stitchGlobal && window._stitchGlobal.deComb === false) a += '|dc0';
+    if (window._vtR61MikroAus) a += '|r61m0'; /* [r61-mikro] Testschalter */
+    if (window._vtR61WegAus) a += '|r61w0'; /* [r61-spirale-weg] Testschalter */
+    if (window._vtR61DeckelAus) a += '|r61d0'; /* [r61-deckel] Testschalter */
+    if (window._vtR61InselAus) a += '|r61i0'; /* [r61-insel] Testschalter */
+    if (window._vtR61SpiralAn) a += '|r61s:' + (Number(window._vtR61SpiralAn) > 0 ? Number(window._vtR61SpiralAn) : 6); /* [r61-spirale] Schalter */
   } else if (st.type === 'satincol' || st.type === 'satin') {
     if (!st._strokeBand) a += '|nb';
     /* wie r58 fix-key-3: Füllung schliesst das Gehrungsband einer offenen Linie */
@@ -38756,6 +38807,9 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
      statt sie doppelt zu uebersticken. S2 LOKAL: wo der Kruemmungsradius < lokale
      Halbbreite, die INNEN-Rail auf die Mittellinie clampen (sonst klappt sie durch
      = Sonnenstrahl-Faecher). Auf geraden/sanften Stellen bleibt die Breite konstant. */
+  /* [r61-fuge] Fuge an spitzen Ecken als oertlicher Ersatz der Sprossen in der Eckzone (siehe _r61FugeEcken). Kanten, Breite und Lauf
+     der Sprossen bleiben wie ohne Fuge: Verjuengung und gegenseitige Verschmaelerung der Schenkel wirken nur innerhalb der Eckzone. */
+  var _r61fz = (window._vtR61Fuge && !_r57Arm && !_r58R && shape.type !== 'text') ? _r61FugeEcken(P, closed, half) : null;
   var hw = new Array(n);
   for (var i = 0; i < n; i++) hw[i] = half;
   (function () {
@@ -38913,6 +38967,7 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
   var rungs = [];
   var cursor = 0, oldO = _railAt(O, cumO, lenO, 0), oldI = _railAt(I, cumI, lenI, 0);
   rungs.push({ o: oldO, i: oldI });
+  var _r61cur = [0]; /* [r61-fuge] Laufstelle (Anteil) je Sprosse */
   var to_travel = 1 / num, guard = 0, pO, pI;
   while (cursor + to_travel <= 1 + 1e-9 && guard < num * 4 + 20) {
     guard++;
@@ -38925,19 +38980,23 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
       break;
     }
     cursor = Math.min(cursor + to_travel, 1);
-    rungs.push({ o: pO, i: pI }); oldO = pO; oldI = pI; to_travel = 1 / num;
+    rungs.push({ o: pO, i: pI }); oldO = pO; oldI = pI; to_travel = 1 / num; _r61cur.push(cursor);
     if (cursor >= 1 - 1e-9) break;
   }
   var _mmpx = (typeof _mm2px === 'function') ? _mm2px(1) : 3.7795;
   var endO = _railAt(O, cumO, lenO, 1), endI = _railAt(I, cumI, lenI, 1), lr = rungs[rungs.length - 1];
   if (Math.hypot(lr.o.x - endO.x, lr.o.y - endO.y) > 0.1 * _mmpx || Math.hypot(lr.i.x - endI.x, lr.i.y - endI.y) > 0.1 * _mmpx) rungs.push({ o: endO, i: endI });
   if (_r57Arm && _r57Arm.clips) rungs = _r57ClipRungs(rungs, _r57Arm.clips, 0.5 * _mmpx); /* [r57-spitze] Sprossen an der Gehrungslinie kappen */
+  if (_r61fz && _r61fz.liste.length) { /* [r61-fuge] */
+    if (rungs.length > _r61cur.length) _r61cur.push(1);
+    rungs = _r61FugeSprossen(rungs, _r61cur, _r61fz, P, closed, half, hw, pitchPx, cumM, (lenO + lenI) / 2, 0.5 * _mmpx);
+  }
   /* [r58-zug] Zugausgleich wie Ink/Stitch pull_compensation_mm: jede Sprosse an beiden Kanten um den Wert verlaengert (minus: verkuerzt,
      hoechstens bis 0,1 mm Restlaenge). Nur Stichart satincol (Satinband, Saeule), nicht der Satin-Umriss von Flaechen. Standard 0. */
   var _r58pc = (st.type === 'satincol' && st.params && !window._vtR58ZugAus) ? (Number(st.params.satinPullComp) || 0) : 0; /* eigenes Feld: pullCompensation schreibt der globale Fuell-Regler auch in satincol */
   if (_r58pc) rungs = rungs.map(function (g) {
     var dx = g.i.x - g.o.x, dy = g.i.y - g.o.y, l = Math.hypot(dx, dy);
-    if (!(l > 1e-9)) return g;
+    if (!(l > 1e-9) || g.nurO) return g; /* [r61-fuge] */
     var e = Math.max(_mm2px(_r58pc), -(l - 0.1 * _mmpx) / 2) / l;
     return { o: { x: g.o.x - dx * e, y: g.o.y - dy * e }, i: { x: g.i.x + dx * e, y: g.i.y + dy * e } };
   });
@@ -38952,6 +39011,7 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
   var _r56pO = null, _r56pI = null;
   for (var r = 0; r < rungs.length; r++) {
     var ro = rungs[r].o, ri = rungs[r].i, oo = ro, ii = ri;
+    if (rungs[r].nurO) { _r56pO = ro; pts.push(ro); continue; } /* [r61-fuge] Naht der Fuge: nur der Aussenpunkt */
     if (_r56pO && Math.hypot(ro.x - _r56pO.x, ro.y - _r56pO.y) < _r56Kurz) oo = { x: ro.x + (ri.x - ro.x) * 0.15, y: ro.y + (ri.y - ro.y) * 0.15 };
     if (_r56pI && Math.hypot(ri.x - _r56pI.x, ri.y - _r56pI.y) < _r56Kurz) ii = { x: ri.x + (ro.x - ri.x) * 0.15, y: ri.y + (ro.y - ri.y) * 0.15 };
     _r56pO = oo; _r56pI = ii;
@@ -39069,6 +39129,190 @@ function _r57ClipRungs(rungs, clips, minLen) {
   return out;
 }
 
+/* [r61-fuge] Fuge (Gehrung) an spitzen Ecken eines Satinbands. Das Band wird wie ohne Fuge gerechnet, nur die Sprossen in der Eckzone
+   werden ersetzt: Sprossen senkrecht zu jedem Schenkel im gleichen Abstand, an der Gehrungslinie (Winkelhalbierende durch die Ecke)
+   gekappt, die Spitze hoechstens _vtR61FugeSpitze halbe Breiten (Standard 1, so weit wie die gezeichnete runde Ecke) ueber die Ecke,
+   dort flach und mit zwei Tangenten an die Rundung. Ausserhalb der Eckzonen bleiben alle Sprossen wie ohne Fuge. Regel fuer eine Ecke (nur Laengen und Winkel, drehungsfrei):
+   - Bandbreite ab 1,4 mm, Knick ab rund 87 Grad, Innenwinkel mindestens _vtR61FugeMinWinkel (Standard 20 Grad);
+   - Eckzone Z = halbe Breite / tan(halber Innenwinkel) + halbe Breite (so weit ueberlappen sich die Baender beider Schenkel innen);
+   - beide Schenkel gerade (Abweichung hoechstens 2 % der halben Breite, mindestens 0,02 mm) ueber Z + 3 halbe Breiten oder bis zum
+     offenen Ende, das hoechstens Z + halbe Breite nah sein darf;
+   - frei: kein anderes Pfadstueck naeher an der Ecke als Zonenradius + Bandbreite;
+   - die Zonen benachbarter Ecken ueberlappen nicht (sonst beide ohne Fuge).
+   Rueckgabe { liste, cum, tot } oder null (keine Ecke mit Fuge). */
+function _r61FugeEcken(P, closed, half) {
+  var n = P.length, mm = _mm2px(1), i, j, c, cum = [0];
+  if (n < 3 || !(half >= 0.7 * mm)) return null; /* Band unter 1,4 mm: die Spitzensprossen waeren kuerzer als ein Stich von 0,5 mm */
+  for (i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+  var tot = cum[n - 1] + (closed ? Math.hypot(P[0].x - P[n - 1].x, P[0].y - P[n - 1].y) : 0);
+  var bogen = function (a, b) { var s = Math.abs(cum[a] - cum[b]); return closed ? Math.min(s, tot - s) : s; };
+  var minW = (Number(window._vtR61FugeMinWinkel) > 0 ? Number(window._vtR61FugeMinWinkel) : 20) * Math.PI / 180, minSin = Math.sin(minW / 2);
+  var tol = Math.max(0.02 * half, 0.02 * mm);
+  /* Schenkel ab Ecke i in Richtung dir (Einheitsvektor ux, uy) gerade bis L: Infinity, bis zum offenen Ende: dessen Abstand, krumm: -1 */
+  var gerade = function (i, dir, ux, uy, L) {
+    var v = P[i], s = 0, j = i;
+    for (var k = 0; k < n; k++) {
+      var jn = j + dir; if (closed) jn = (jn + n) % n; else if (jn < 0 || jn >= n) return s;
+      s += Math.hypot(P[jn].x - P[j].x, P[jn].y - P[j].y); j = jn;
+      var px = P[j].x - v.x, py = P[j].y - v.y;
+      if (Math.abs(px * uy - py * ux) > tol || px * ux + py * uy < 0) return -1;
+      if (s >= L) return Infinity;
+    }
+    return -1;
+  };
+  var segAbst = function (p, a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l : 0;
+    t = t < 0 ? 0 : (t > 1 ? 1 : t); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  var liste = [];
+  for (i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) {
+    var a = P[(i - 1 + n) % n], v = P[i], b = P[(i + 1) % n];
+    var ax = v.x - a.x, ay = v.y - a.y, la = Math.hypot(ax, ay), bx = b.x - v.x, by = b.y - v.y, lb = Math.hypot(bx, by);
+    if (!(la > 0.2 * mm && lb > 0.2 * mm)) continue;
+    ax /= la; ay /= la; bx /= lb; by /= lb;
+    var cs = ax * bx + ay * by; if (cs >= 0.05) continue;
+    var sinH = Math.sqrt(Math.max(0, (1 + cs) / 2)), cosH = Math.sqrt(Math.max(0, (1 - cs) / 2));
+    if (sinH < minSin) continue;
+    var Z = half * cosH / sinH + half, L = Z + 3 * half;
+    var gA = gerade(i, -1, -ax, -ay, L), gB = gerade(i, 1, bx, by, L);
+    if (gA < Z + half || gB < Z + half) continue;
+    var D = Math.hypot(Z, half) + 2 * half, frei = true;
+    for (j = 0; j < n && frei; j++) {
+      var j2 = j + 1; if (j2 >= n) { if (!closed) break; j2 = 0; }
+      if (bogen(i, j) <= L || bogen(i, j2) <= L) continue;
+      if (segAbst(v, P[j], P[j2]) < D) frei = false;
+    }
+    if (!frei) continue;
+    var wx = bx - ax, wy = by - ay, wl = Math.hypot(wx, wy); wx /= wl; wy /= wl; /* Gehrungslinie, zeigt nach innen */
+    var mx = -wy, my = wx, sA = (-ax * mx - ay * my) >= 0 ? 1 : -1, sB = (bx * mx + by * my) >= 0 ? 1 : -1;
+    var KT = Number(window._vtR61FugeSpitze) > 0 ? Number(window._vtR61FugeSpitze) : 1, tip = half * Math.min(1 / sinH, KT);
+    liste.push({ i: i, v: { x: v.x, y: v.y }, w: { x: wx, y: wy }, dA: { x: ax, y: ay }, dB: { x: bx, y: by }, Z: Z, L: L, tip: tip, ok: true,
+      kA: { x: v.x, y: v.y, nx: mx * sA, ny: my * sA }, kB: { x: v.x, y: v.y, nx: mx * sB, ny: my * sB },
+      kT: { x: v.x - wx * tip, y: v.y - wy * tip, nx: wx, ny: wy },
+      kT2: _r61Tangente(v, -wx, -wy, (Math.PI / 2 - Math.asin(sinH)) / 2, tip), kT3: _r61Tangente(v, -wx, -wy, -(Math.PI / 2 - Math.asin(sinH)) / 2, tip),
+      kU: { x: v.x, y: v.y, nx: -bx, ny: -by }, /* vor dem Anfang des abgehenden Schenkels */
+      kBo: (function () { var ox = by, oy = -bx; if (ox * wx + oy * wy > 0) { ox = -ox; oy = -oy; } return { x: v.x + ox * half, y: v.y + oy * half, nx: -ox, ny: -oy }; })() }); /* Aussenkante des abgehenden Schenkels */
+  }
+  /* Zonen benachbarter Ecken duerfen sich nicht beruehren */
+  var m = liste.length;
+  for (c = 0; c < m; c++) {
+    var c2 = c + 1; if (c2 >= m) { if (!closed || m < 2) break; c2 = 0; }
+    var E1 = liste[c], E2 = liste[c2], d12 = c2 > c ? cum[E2.i] - cum[E1.i] : tot - cum[E1.i] + cum[E2.i];
+    if (d12 < E1.Z + E2.Z + half) { E1.ok = false; E2.ok = false; }
+  }
+  liste = liste.filter(function (E) { return E.ok; });
+  if (!liste.length) return null;
+  return { liste: liste, cum: cum, tot: tot };
+}
+/* [r61-fuge] Halbebene innerhalb der Tangente an den Kreis um v (Radius r), Richtung (ux, uy) um den Winkel a gedreht */
+function _r61Tangente(v, ux, uy, a, r) {
+  var c = Math.cos(a), s = Math.sin(a), tx = ux * c - uy * s, ty = ux * s + uy * c;
+  return { x: v.x + tx * r, y: v.y + ty * r, nx: -tx, ny: -ty };
+}
+/* [r61-fuge] Sprossen der Eckzonen ersetzen. cur[r] = Laufstelle (Anteil der gemeinsamen Bogenlaenge cumM) der Sprosse r. */
+function _r61FugeSprossen(rungs, cur, fz, P, closed, half, hw, pitchPx, cumM, totM, minLen) {
+  var n = P.length, R = rungs.length, r, c, j;
+  var anteil = function (k, t) { var a = cumM[k], b = (k < n - 1) ? cumM[k + 1] : totM; return (a + (b - a) * t) / totM; };
+  var stelle = function (i, dir, d) { /* Laufstelle in Bogenlaenge d (Mittellinie) vor (dir -1) oder nach (dir 1) Punkt i */
+    var jj = i, s = 0;
+    for (var k = 0; k < n; k++) {
+      var jn = jj + dir; if (closed) jn = (jn + n) % n; else if (jn < 0 || jn >= n) return null;
+      var l = Math.hypot(P[jn].x - P[jj].x, P[jn].y - P[jj].y);
+      if (s + l >= d) { var t = l > 1e-9 ? (d - s) / l : 0; return dir > 0 ? anteil(jj, t) : anteil(jn, 1 - t); }
+      s += l; jj = jn;
+    }
+    return null;
+  };
+  var bogen = function (a, b) { var s = Math.abs(fz.cum[a] - fz.cum[b]); return closed ? Math.min(s, fz.tot - s) : s; };
+  var zid = new Array(R);
+  for (r = 0; r < R; r++) zid[r] = -1;
+  for (c = 0; c < fz.liste.length; c++) {
+    var E = fz.liste[c];
+    for (j = 0; j < n && E.ok; j++) { /* ein anderes Bandstueck verschmaelert die Schenkel (Zonen anderer Fugen-Ecken ausgenommen) */
+      var bj = bogen(E.i, j); if (bj <= E.Z + half || bj > E.L || hw[j] >= 0.98 * half) continue;
+      var fremd = true; for (var c3 = 0; c3 < fz.liste.length; c3++) if (c3 !== c && bogen(fz.liste[c3].i, j) <= fz.liste[c3].Z + half) fremd = false;
+      if (fremd) E.ok = false;
+    }
+    var fS = stelle(E.i, -1, E.Z), fE = stelle(E.i, 1, E.Z);
+    if (!E.ok || fS == null || fE == null) { E.ok = false; continue; }
+    E.wrap = fS > fE;
+    for (r = 0; r < R; r++) if (E.wrap ? (cur[r] >= fS || cur[r] <= fE) : (cur[r] >= fS && cur[r] <= fE)) zid[r] = c;
+  }
+  var mitte = function (g) { return { x: (g.o.x + g.i.x) / 2, y: (g.o.y + g.i.y) / 2 }; };
+  /* Anschluss: die Sprosse neben der Zone steht senkrecht zum Schenkel (hoechstens 10 Grad schief), ist voll breit (90 bis 110 %) und
+     mittig. Sonst (etwa auf einer ungeteilten Schlusskante mit dem Faecher der Gegenecke) bliebe ein Keil offen: Ecke ohne Fuge. */
+  var passt = function (E, g, d) {
+    if (!g) return true;
+    var rx = g.i.x - g.o.x, ry = g.i.y - g.o.y, rl = Math.hypot(rx, ry), m = mitte(g);
+    return rl > 1.8 * half && rl < 2.2 * half && Math.abs(rx * d.x + ry * d.y) <= 0.174 * rl && Math.abs((m.x - E.v.x) * d.y - (m.y - E.v.y) * d.x) <= 0.1 * half;
+  };
+  for (c = 0; c < fz.liste.length; c++) {
+    var E4 = fz.liste[c], ra = -1, rb = -1, rr; if (!E4.ok) continue;
+    for (rr = 0; rr < R; rr++) if (zid[rr] === c) { if (ra < 0 || (E4.wrap && rr > 0 && zid[rr - 1] !== c)) ra = rr; rb = rr; }
+    if (ra < 0) { E4.ok = false; continue; }
+    if (E4.wrap) { rb = -1; for (rr = 0; rr < R && zid[rr] === c; rr++) rb = rr; } /* Kopfteil endet bei rb, Schwanzteil beginnt bei ra */
+    var gVor = ra > 0 ? rungs[ra - 1] : null, gNach = rb + 1 < R ? rungs[rb + 1] : null;
+    if (!passt(E4, gVor, E4.dA) || !passt(E4, gNach, E4.dB)) { E4.ok = false; for (rr = 0; rr < R; rr++) if (zid[rr] === c) zid[rr] = -1; }
+  }
+  /* Sprossen senkrecht zum Schenkel d an den Stellen t0 - k * Teilung (t = Abstand vor der Ecke). Vor der Ecke (t >= 0) an der
+     Gehrungslinie gekappt. Hinter der Ecke (t < 0, nur der ankommende Schenkel) fuellen sie das Aussendreieck der Gehrung bis zum
+     Anfang des abgehenden Schenkels und bis zu dessen Aussenkante, so bleibt dort kein Stueck unter 0,5 mm uebrig. */
+  var schenkel = function (E, d, t0, kM, hinter) {
+    var nx = d.y, ny = -d.x, L = [];
+    var sprosse = function (t) {
+      var cx = E.v.x - d.x * t, cy = E.v.y - d.y * t;
+      var g = _r57ClipRungs([{ o: { x: cx + nx * half, y: cy + ny * half }, i: { x: cx - nx * half, y: cy - ny * half } }], t >= 0 ? [kM, E.kT, E.kT2, E.kT3] : [E.kU, E.kBo, E.kT, E.kT2, E.kT3], minLen);
+      return g.length ? g[0] : null;
+    };
+    var t = t0, k, tg = null;
+    for (k = 1; k < 100000; k++) { t = t0 - k * pitchPx; if (t < 0) break; var g = sprosse(t); if (g) L.push(g); tg = t; }
+    if (tg == null) tg = Math.max(0, Math.min(t0, E.Z)); /* Anker naeher als eine Teilung an der Ecke */
+    /* Rest bis zur Ecke (abgehender Schenkel) oder bis zur letzten mindestens 0,5 mm langen Spitzensprosse (ankommender Schenkel)
+       gleichmaessig verteilt, Abstand hoechstens eine Teilung: so endet das Band an der Spitze ohne breiten Rest */
+    var te = 0;
+    if (hinter) { for (var q = 1; q < 400; q++) { var tq = -(q - 0.37) * pitchPx / 8; if (!sprosse(tq)) break; te = tq; } } /* Suchraster versetzt: nie genau auf einer Kappungslinie (sonst kippt die Sprosse je nach Drehlage) */
+    var m = Math.ceil((tg - te) / pitchPx - 1e-9); if (tg - te < 0.5 * pitchPx) m = 0; /* Rest unter einer halben Teilung: keine Sprosse dicht an der letzten */
+    for (k = 1; k <= m; k++) { var g2 = sprosse(tg - (tg - te) * k / m); if (g2) L.push(g2); }
+    return L;
+  };
+  var armA = function (E, g) { var m = g && mitte(g), t0 = m ? (E.v.x - m.x) * E.dA.x + (E.v.y - m.y) * E.dA.y : E.Z; return schenkel(E, E.dA, t0, E.kA, true); };
+  var armB = function (E, g) { /* von der Zone hinaus gerechnet, dann umgedreht: Lauf von der Ecke weg */
+    var m = g && mitte(g), u0 = m ? (m.x - E.v.x) * E.dB.x + (m.y - E.v.y) * E.dB.y : E.Z;
+    var d = { x: -E.dB.x, y: -E.dB.y }, L = schenkel(E, d, u0, E.kB, false);
+    return L.reverse().map(function (g2) { return { o: g2.i, i: g2.o }; }); /* Richtung o -> i wie im Band */
+  };
+  var out = [];
+  for (r = 0; r < R;) {
+    if (zid[r] < 0) { out.push(rungs[r]); r++; continue; }
+    var cc = zid[r], r1 = r; while (r < R && zid[r] === cc) r++;
+    var E2 = fz.liste[cc];
+    if (E2.wrap && r1 === 0) out = out.concat(armB(E2, rungs[r]));
+    else if (E2.wrap) out = out.concat(armA(E2, rungs[r1 - 1]));
+    else {
+      var gA = armA(E2, r1 > 0 ? rungs[r1 - 1] : null), gB = armB(E2, r < R ? rungs[r] : null);
+      /* Uebergang vom ankommenden zum abgehenden Schenkel ohne Stich unter 0,5 mm: von der letzten Spitzensprosse nur den Aussenpunkt
+         (der Stich laeuft dann schraeg ueber die Spitze), reicht das nicht, die Sprosse weglassen */
+      while (gA.length > 1 && gB.length) {
+        var aL = gA[gA.length - 1], b0 = gB[0];
+        if (aL.nurO) { if (Math.hypot(aL.o.x - b0.o.x, aL.o.y - b0.o.y) < minLen) { gA.pop(); continue; } break; }
+        if (Math.hypot(aL.i.x - b0.o.x, aL.i.y - b0.o.y) < minLen) { gA[gA.length - 1] = { o: aL.o, i: aL.i, nurO: true }; continue; }
+        break;
+      }
+      /* Einstich in der Spitze (Winkelhalbierende, auf der Rundung), wenn die Spitze sonst leer bliebe und beide Stiche reichen */
+      if (gA.length && gB.length) {
+        var aE = gA[gA.length - 1].nurO ? gA[gA.length - 1].o : gA[gA.length - 1].i, bO = gB[0].o;
+        var rT = E2.tip, T = { x: E2.v.x - E2.w.x * rT, y: E2.v.y - E2.w.y * rT };
+        var ex = bO.x - aE.x, ey = bO.y - aE.y, el = ex * ex + ey * ey, et = el > 0 ? Math.max(0, Math.min(1, ((T.x - aE.x) * ex + (T.y - aE.y) * ey) / el)) : 0;
+        var aLz = gA[gA.length - 1];
+        if (Math.hypot(T.x - aE.x, T.y - aE.y) >= minLen && Math.hypot(T.x - bO.x, T.y - bO.y) >= minLen && Math.hypot(T.x - aE.x - et * ex, T.y - aE.y - et * ey) >= 0.6 * minLen) gA.push({ o: T, i: T, nurO: true });
+        /* Endet die letzte Sprosse aussen nahe der Spitze (Drehsinn, in dem i aussen liegt), wird ihr Aussenende der Spitzen-Einstich */
+        else if (!aLz.nurO && Math.hypot(T.x - aE.x, T.y - aE.y) < minLen && Math.hypot(T.x - aLz.o.x, T.y - aLz.o.y) >= minLen && Math.hypot(T.x - bO.x, T.y - bO.y) >= minLen) gA[gA.length - 1] = { o: aLz.o, i: T };
+      }
+      out = out.concat(gA, gB);
+    }
+  }
+  return out;
+}
 /* [stichteilung v1] Teilt zu lange Segmente eines Stichpfads in <=maxLenPx-Stuecke,
    gestaffelt gegen eine sichtbare Mittelnaht. Jumps bleiben unangetastet. */
 /* [r58-saeule] Satinsaeule aus zwei gezeichneten Linien. Paar = gleiche Gruppenkette (groupId + groupStack), Linie A mit
@@ -45200,6 +45444,10 @@ function _calcSpiralFillStitch(shape, opts) {
           var rr = Math.max(rowSp * 0.2, Math.min(rowSp * 0.45, restPx * 0.5));
           var cap = [];
           for (var ci8 = 0; ci8 < 8; ci8++) { var an8 = ci8 / 8 * Math.PI * 2; cap.push({ x: ccx + Math.cos(an8) * rr, y: ccy + Math.sin(an8) * rr }); }
+          /* [r61-deckel] Ein Deckel mit Umfang unter 0,6 mm (Radius unter 0,1 mm) setzt 8 Einstiche auf eine Scheibe kleiner als die
+             Fadenbreite. Bei Reihenabstand 0,25 gaben zwei solche Deckel 18 Einstiche in einem Feld von 0,3 mm (Mond, Häufung). Er
+             entfällt, die Restscheibe deckt der Faden der Nachbarringe. Grössere Deckel wie r60. window._vtR61DeckelAus: wie r60. */
+          if (window._vtR61DeckelAus || 2 * Math.PI * rr >= _mm2px(0.6))
           loops.push({ lvl: capLvl, pts: knuRingBottom(cap), cx: ccx, cy: ccy });
         }
       }
@@ -45208,6 +45456,9 @@ function _calcSpiralFillStitch(shape, opts) {
        je Ebene, also kein Loch / keine Verzweigung) eine durchgehende Fermat-
        Spirale bauen (0 interne Sprünge, Start+Ende am Rand). Sonst (Donut, Gecko)
        fällt es unten auf den Travel-Router zurück. */
+    /* [r61-spirale-weg] Innenweg zwischen Ketten und Ringen in Stichlänge + 0,1 mm teilen wie jeden Füllstich (bisher bis 12 mm:
+       Exportstiche bis 7,3 mm bei Stichlänge 6, Festfall B7). Gleiche Linie, nur mehr Einstiche. window._vtR61WegAus: wie r60. */
+    var r61Weg = window._vtR61WegAus ? _mm2px(12) : Math.min(_mm2px(12), stLen + _mm2px(0.1));
     var _fc0 = (opts && opts.fillConnect) || (params && params.fillConnect) || window._fillConnect || 'jump';
     if (_fc0 === 'fermat' || _fc0 === 'continuous') {
       /* Verzweigungs-Fermat: Kontur-Baum (Nähe-Eltern) in lineare KETTEN zerlegen,
@@ -45235,13 +45486,34 @@ function _calcSpiralFillStitch(shape, opts) {
         }
         return Math.sqrt(md);
       }
+      /* [r61-spirale] Eine Kette zieht den Faden je Umlauf nach Umlaufanteil vom Ring zum übernächsten. Das geht nur, wenn die Ringe
+         dieselbe Form haben. Verliert der innere Ring ganze Teile (Kamm: Zähne fallen weg, nur der Sockel bleibt), lief der Faden in
+         Spiessen quer durch die Form, die Zahnspitzen blieben leer (Loch 7,5 mm², Festfall B3). Darum hängt ein Ring nur an seinem
+         Elternring, wenn jeder Punkt des Elternrings höchstens r61H vom Kindring liegt (6 Reihenabstände, mindestens 2 mm; Zahl in
+         window._vtR61SpiralAn = andere Zahl Reihenabstände), sonst beginnt er eine eigene Kette (Verbindung über den Innenweg).
+         NUR MIT SCHALTER window._vtR61SpiralAn: Kamm und Mehrloch werden klar besser, ein Pfeil schlechter (der falsche Driftstich
+         deckte dort zufällig den Mittelgrat des Schafts, Bericht r61/fuellung). Ohne Schalter wie r60. */
+      var r61H = !window._vtR61SpiralAn ? 0 : Math.max(rowSp * (Number(window._vtR61SpiralAn) > 0 ? Number(window._vtR61SpiralAn) : 6), _mm2px(2));
+      function r61Folgt(A, B, cap) {
+        var c2 = cap * cap;
+        for (var p = 0; p < A.length; p++) {
+          var ok = false;
+          for (var qq = 0; qq < B.length && !ok; qq++) {
+            var b1 = B[qq], b2 = B[(qq + 1) % B.length], ex = b2.x - b1.x, ey = b2.y - b1.y, L2 = ex * ex + ey * ey;
+            var t = L2 > 1e-9 ? ((A[p].x - b1.x) * ex + (A[p].y - b1.y) * ey) / L2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
+            var dx = b1.x + ex * t - A[p].x, dy = b1.y + ey * t - A[p].y; if (dx * dx + dy * dy <= c2) ok = true;
+          }
+          if (!ok) return false;
+        }
+        return true;
+      }
       var parentF = new Array(loops.length), capFF = rowSp * 3, zf;
       for (fi2 = 0; fi2 < loops.length; fi2++) {
         parentF[fi2] = -1;
         if (loops[fi2].lvl === 0) continue;
         var lvmF = byLvlF[loops[fi2].lvl - 1] || [], bpF = -1, bpdF = Infinity;
         for (zf = 0; zf < lvmF.length; zf++) { var dzf = loopMinD(fi2, lvmF[zf]); if (dzf < bpdF) { bpdF = dzf; bpF = lvmF[zf]; } }
-        if (bpF >= 0 && bpdF <= capFF) { parentF[fi2] = bpF; childrenF[bpF].push(fi2); }
+        if (bpF >= 0 && bpdF <= capFF && (r61H <= 0 || r61Folgt(loops[bpF].pts, loops[fi2].pts, r61H))) { parentF[fi2] = bpF; childrenF[bpF].push(fi2); }
       }
       var chainsF = [];
       for (fi2 = 0; fi2 < loops.length; fi2++) {
@@ -45263,7 +45535,7 @@ function _calcSpiralFillStitch(shape, opts) {
         var routerF = _buildInteriorTravelRouter(inside, outline);
         var outF = [], usedF = [], cxF = null, cyF = null, jcF = 0;
         for (var uf = 0; uf < subsF.length; uf++) usedF.push(false);
-        function emitTravF(path) { for (var k = 1; k < path.length; k++) { var a = path[k - 1], b = path[k], dd = Math.hypot(b.x - a.x, b.y - a.y), ns = Math.max(1, Math.ceil(dd / _mm2px(12))); for (var s = 1; s <= ns; s++) outF.push({ x: a.x + (b.x - a.x) * (s / ns), y: a.y + (b.y - a.y) * (s / ns) }); } }
+        function emitTravF(path) { for (var k = 1; k < path.length; k++) { var a = path[k - 1], b = path[k], dd = Math.hypot(b.x - a.x, b.y - a.y), ns = Math.max(1, Math.ceil(dd / r61Weg)); for (var s = 1; s <= ns; s++) outF.push({ x: a.x + (b.x - a.x) * (s / ns), y: a.y + (b.y - a.y) * (s / ns) }); } }
         for (var stp = 0; stp < subsF.length; stp++) {
           var pickF = -1;
           if (cxF === null) { var blF = -1; for (var s1 = 0; s1 < subsF.length; s1++) if (!usedF[s1] && subsF[s1].length > blF) { blF = subsF[s1].length; pickF = s1; } }
@@ -45295,7 +45567,7 @@ function _calcSpiralFillStitch(shape, opts) {
       out.push({ x: ring[0].x, y: ring[0].y });
       for (var k = 1; k < ring.length; k++) { var pa = ring[k - 1], pb = ring[k], dd = Math.hypot(pb.x - pa.x, pb.y - pa.y); if (dd > stLen) { var ns = Math.ceil(dd / stLen); for (var q = 1; q < ns; q++) { var t = q / ns; out.push({ x: pa.x + (pb.x - pa.x) * t, y: pa.y + (pb.y - pa.y) * t }); } } out.push({ x: pb.x, y: pb.y }); }
     }
-    function emitTravel(path) { for (var k = 1; k < path.length; k++) { var a = path[k - 1], b = path[k], dd = Math.hypot(b.x - a.x, b.y - a.y), ns = Math.max(1, Math.ceil(dd / _mm2px(12))); for (var s = 1; s <= ns; s++) out.push({ x: a.x + (b.x - a.x) * (s / ns), y: a.y + (b.y - a.y) * (s / ns) }); } }
+    function emitTravel(path) { for (var k = 1; k < path.length; k++) { var a = path[k - 1], b = path[k], dd = Math.hypot(b.x - a.x, b.y - a.y), ns = Math.max(1, Math.ceil(dd / r61Weg)); for (var s = 1; s <= ns; s++) out.push({ x: a.x + (b.x - a.x) * (s / ns), y: a.y + (b.y - a.y) * (s / ns) }); } }
     function markRing(ring) { if (!router) return; for (var k = 1; k < ring.length; k++) router.markStitched(ring[k - 1].x, ring[k - 1].y, ring[k].x, ring[k].y); }
     function loopNearest(li, px, py) { var pts = loops[li].pts, bn = 0, bd = Infinity; for (var ii = 0; ii < pts.length; ii++) { var dx = pts[ii].x - px, dy = pts[ii].y - py, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; bn = ii; } } return { idx: bn, d: Math.sqrt(bd) }; }
     var startI = 0, bestSc = -1, jcount = 0;
@@ -45532,6 +45804,40 @@ function _vtSatinIslandOrder(shape, pts) {
   var out = [];
   for (var c = 0; c < best.length; c++) for (var m = 0; m < best[c].pts.length; m++) out.push(m === 0 && out.length ? Object.assign({}, best[c].pts[0], { jump: true }) : best[c].pts[m]);
   if (out.length && out[0].jump && pts.length && !pts[0].jump) { out[0] = Object.assign({}, out[0]); delete out[0].jump; }
+  return out;
+}
+/* [r61-mikro] Mikroketten straffen. In Stegen und Zähnen, die schmaler als der Reihenabstand sind (Kamm mit 0,12-mm-Zähnen,
+   Pixelinseln, schmale Keile), kreuzt jede Reihe den Steg mit einem Stich um 0,3 mm, dazwischen liegen Übergänge von 0,01 bis
+   0,3 mm (Rand-Anker, kurze Sprünge). Der Export behält diese Ecken (sie sind keine geraden Zwischenpunkte), so wurden bis
+   56 % der Exportstiche kürzer als die Mindeststichlänge. Ink/Stitch stickt solche Stege längs mit wenigen Stichen.
+   Hier: nur wenn mehr als ein Viertel der Schritte (ohne je fünf am Anfang und Ende, lange Sprünge nicht gezählt) unter der
+   Mindeststichlänge liegt, werden Punkte, die auf beiden Seiten an einem solchen Mikroschritt hängen, ausgelassen (eine
+   Reihenwende von 0,3 mm mit der langen Reihe auf der anderen Seite bleibt, sonst würden kleine Rechtecke zur Diagonale), solange der Ersatzstich
+   ganz im Material liegt (segInside der Materialprüfung), höchstens Stichlänge + 0,1 mm lang ist und kein ausgelassener Punkt
+   weiter als die Mindeststichlänge neben ihm liegt (kein Ausflug in einen Zahn entfällt). Andere Punkte, lange
+   Sprünge, Anfang und Ende bleiben. Darunter bleibt die Folge unverändert (punktgleich). window._vtR61MikroAus: wie r60. */
+function _r61MikroKetten(pts, segInside, maxPx, minPx) {
+  var n = pts ? pts.length : 0; if (n < 12 || !(minPx > 0) || !(maxPx > minPx)) return pts;
+  var J = _mm2px(0.6), d = [0], lang = [false], i, j;
+  for (i = 1; i < n; i++) { d.push(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)); lang.push(!!pts[i].jump && d[i] > J); }
+  var zaehl = 0, kurz = 0; for (i = 6; i < n - 5; i++) { if (lang[i]) continue; zaehl++; if (d[i] < minPx) kurz++; }
+  if (!zaehl || kurz <= 0.25 * zaehl) return pts;
+  function mikro(k) { return k >= 1 && k + 1 < n && !lang[k] && d[k] < minPx && !lang[k + 1] && d[k + 1] < minPx; } /* beide Seiten: eine Reihenwende (eine Seite lang) bleibt */
+  var out = [pts[0]];
+  for (i = 1; i < n;) {
+    if (lang[i] || i === n - 1 || !mikro(i)) { out.push(pts[i]); i++; continue; }
+    var K = out[out.length - 1], best = -1;
+    for (j = i + 1; j < n && j - i <= 40; j++) {
+      if (lang[j] || !mikro(j - 1)) break;
+      if (Math.hypot(pts[j].x - K.x, pts[j].y - K.y) > maxPx) break;
+      var ax = pts[j].x - K.x, ay = pts[j].y - K.y, l2 = ax * ax + ay * ay, nah = true;
+      for (var k = i; k < j && nah; k++) { var t = l2 > 0 ? ((pts[k].x - K.x) * ax + (pts[k].y - K.y) * ay) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        if (Math.hypot(pts[k].x - K.x - ax * t, pts[k].y - K.y - ay * t) > minPx) nah = false; } /* Abdeckung bleibt: kein Ausflug (Zahn, Spitze) entfällt */
+      if (nah && segInside(K.x, K.y, pts[j].x, pts[j].y)) best = j;
+    }
+    if (best < 0) { out.push(pts[i]); i++; continue; }
+    var q = Object.assign({}, pts[best]); delete q.jump; out.push(q); i = best + 1;
+  }
   return out;
 }
 function _fillFinalizeMaterialSegments(shape, pts, opts) {
@@ -45787,6 +46093,10 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
       if(m2Out)m2Out.push(b2);}
     if(m2Out){out=m2Out;changed++;}
   }
+  if(!window._vtR61MikroAus&&shape.type!=='text'){ /* [r61-mikro] auf der fertig geprüften Folge, auch auf den Splittern der Zerlegung oben */
+    var _r61sl=(opts&&isFinite(opts.stitchLength))?Number(opts.stitchLength):((shape.stitch&&shape.stitch.params&&isFinite(shape.stitch.params.stitchLength))?Number(shape.stitch.params.stitchLength):3);
+    var _r61mu=(window._stitchGlobal&&isFinite(window._stitchGlobal.minStitchLenUnits))?window._stitchGlobal.minStitchLenUnits/10:0.3;
+    var _r61b=changed?out:pts,_r61r=_r61MikroKetten(_r61b,segInside,_mm2px(_r61sl+0.1),_mm2px(_r61mu)); if(_r61r!==_r61b){out=_r61r;changed++;} }
   var pull=opts&&Number.isFinite(opts.pullCompensation)?opts.pullCompensation:Number(shape.stitch&&shape.stitch.params&&shape.stitch.params.pullCompensation)||0;
   var info={changedSegments:changed,outsideIntervals:outsideCount,outsideLengthMM:clippedMM,longSegments:longCount,pullLimited:pull>0&&outsideCount>0,curveToleranceMM:0.01};
   if(shape.stitch&&(changed||!shape.stitch._materialGuardInfo))shape.stitch._materialGuardInfo=info;
@@ -47243,7 +47553,8 @@ function _vtFillIslandRuns(pts, islands) {
       }
       if (best < 0) return null;
     }
-    out.push({ k: best, pts: run });
+    var fremd = 0; for (var fv = 0; fv < votes.length; fv++) if (fv !== best) fremd += votes[fv];
+    out.push({ k: best, pts: run, fremd: fremd }); /* [r61-insel] Stimmen fuer andere Inseln (nur _vtS1Teile liest sie) */
   }
   return out;
 }
@@ -47286,6 +47597,11 @@ function _vtS6Winkel(A) {
 }
 function _vtS1Teile(out, islands) {
   var runs = _vtFillIslandRuns(out, islands); if (!runs) return null;
+  /* [r61-insel] Ein Lauf ohne Sprung, der in zwei Inseln liegt (zwei Flaechen, die sich in einer Ecke beruehren: der Weg fuehrt
+     durch die Ecke), ging ganz an die Mehrheitsinsel. Die andere Insel bekam in dieser Variante ein fast leeres Stueck mit
+     Kosten 0, die Auswahl nahm es, die Flaeche blieb fast ungestickt (Fuzz f3-536: Deckung 79 %, Loch 13 mm²). Solche
+     Folgen sind nicht sauber zerlegbar: dann vergleicht S1 die ganze Form. window._vtR61InselAus: wie r60. */
+  if (!window._vtR61InselAus) for (var fr = 0; fr < runs.length; fr++) if (runs[fr].fremd >= 2) return null;
   var res = [], seen = {};
   for (var r = 0; r < runs.length; r++) {
     var last = res[res.length - 1];
@@ -50629,9 +50945,10 @@ function _dstMakeLockStitches(anchorX, anchorY, dirX, dirY, limitToSegment) {
   d=Math.min(d,len); /* All shapes: locks retrace a real segment, not just text. */
   var bx = Math.round(anchorX + ux * d), by = Math.round(anchorY + uy * d);
   if (bx === anchorX && by === anchorY) return [];
+  /* [r61-stichplan] lock = Vernaehstich. Nur Kennzeichen fuer die Befehlsliste, die Schreiber lesen es nicht. */
   return [
-    { x: bx, y: by }, { x: anchorX, y: anchorY },
-    { x: bx, y: by }, { x: anchorX, y: anchorY }
+    { x: bx, y: by, lock: true }, { x: anchorX, y: anchorY, lock: true },
+    { x: bx, y: by, lock: true }, { x: anchorX, y: anchorY, lock: true }
   ];
 }
 
@@ -50677,44 +50994,12 @@ function _stitchConfirmHoop(points) {
     Math.round(check.widthMM) + ' × ' + Math.round(check.heightMM) + ' mm; ' + window.t('Rahmen') + ': ' +
     Math.round(hoop.wMM) + ' × ' + Math.round(hoop.hMM) + ' mm). ' + window.t('Trotzdem exportieren?'));
 }
-function _stitchExportDstBody(skipDownload, exportOptions) {
-  window._lastExportData=null;
-  if(window._vtAssertTextFonts)window._vtAssertTextFonts(window.shapes);
-  /* Reset Jump-Report — wird vom DST-Encoding-Loop befüllt pro Inter-Run/
-     Inter-Shape Jump. Im DST-Viewer-Sidebar als Liste sichtbar. */
-  window._dstLastJumpReport = [];
-  _stitchRecalcAll();
-  _vtAssertCompleteStitchCalculation();
-  _stitchCountAll();
-  /* Generate DST (Tajima) binary format with correct balanced-ternary encoding */
-  var exportShapes = [];
-  /* [stickui-klar v2] hidden-Formen mitnehmen: das Auge blendet nur die FUELLUNG
-     aus, ein andersfarbiger Umriss (eigener Farbblock) bleibt gestickt (Lukas).
-     Im Loop unten wird fuer hidden-Formen nur der Umriss-Block emittiert. */
-  var ss = _stitchOptimizeShapeOrder(_stitchOrderedShapes(true)).filter(function(s) {
-    return _stitchExportEligibility(s).eligible;
-  });
-  /* Diagnostic: log per-shape fill parameters so the user can verify why
-     density vom Standard abweicht (üblicherweise rowSpacing > 0.25 mm). */
-  try {
-    var diag = ss.filter(function(s){ return s.stitch && s.stitch.type === 'fill'; })
-      .map(function(s){
-        var p = s.stitch.params || {};
-        var nps = s.stitch.needlePoints || [];
-        return {
-          id: s.id,
-          color: _stitchShapeColor(s),
-          angle: p.angle,
-          rowSpacing: p.rowSpacing,
-          stitchLength: p.stitchLength,
-          stitches: nps.filter(function(q){ return !q.jump; }).length,
-          jumps: nps.filter(function(q){ return q.jump; }).length
-        };
-      });
-    if (diag.length) console.info('[DST export] fill shapes:', diag);
-  } catch (diagErr) { /* ignore */ }
-  var colorChanges = 0;
-  var rawPts = [];
+/* [r61-stichplan] Stufen der Stichplanung. Jede Stufe ist der unveraenderte Abschnitt aus dem frueheren _stitchExportDstBody. */
+
+/* Formen in Stickreihenfolge als Laeufe: je Form { shape, color, runs }, der andersfarbige Umriss als eigener Eintrag direkt danach.
+   rawPts = alle Punkte in Pixeln (fuer Mitte und Ausdehnung des Motivs). */
+function _vtPlanFormen(ss) {
+  var exportShapes = [], rawPts = [];
   for (var i = 0; i < ss.length; i++) {
     var _hiddenFill = !!(ss[i].stitch && ss[i].stitch.hidden); /* [stickui-klar v2] Auge = nur Fuellung aus */
     var nps = ss[i].stitch.needlePoints;
@@ -50750,27 +51035,11 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
       }
     }
   }
-  if (!rawPts.length) {
-    /* [uxfix v1] B12: DST schwieg bei 0 sichtbaren Stichen, PES/EXP meldeten einen Toast -
-       jetzt gleiche Rückmeldung statt stillem No-Op (nur beim direkten Export, nicht bei
-       internen skipDownload-Läufen). */
-    if (!skipDownload && window._vtToast) window._vtToast(window.t('Kein Stickmuster vorhanden — erst Formen mit Stichtypen anlegen.'));
-    return;
-  }
-  function sameDstCoord(a, b, x, y) {
-    return a === x && b === y;
-  }
+  return { exportShapes: exportShapes, rawPts: rawPts };
+}
 
-  var cMinX = Infinity, cMaxX = -Infinity, cMinY = Infinity, cMaxY = -Infinity;
-  for (var ci = 0; ci < rawPts.length; ci++) {
-    if (rawPts[ci].x < cMinX) cMinX = rawPts[ci].x;
-    if (rawPts[ci].x > cMaxX) cMaxX = rawPts[ci].x;
-    if (rawPts[ci].y < cMinY) cMinY = rawPts[ci].y;
-    if (rawPts[ci].y > cMaxY) cMaxY = rawPts[ci].y;
-  }
-  var centerPxX = (cMinX + cMaxX) / 2;
-  var centerPxY = (cMinY + cMaxY) / 2;
-
+/* Begleitdaten fuer die Stickansicht (Rahmen und Einstiche je Form, Linien des Schlussumrisses), in Plan-Koordinaten. */
+function _vtPlanAnsichtsdaten(ss, centerPxX, centerPxY) {
   /* v44: Shape→BBox-Map in DST-Welt-Koordinaten für DST-Viewer-Highlight.
      Wird beim Param-Target-Wechsel von _dstvHighlightShape gelesen, um ein
      rotes Rechteck um die ausgewählte Shape zu rendern. Verwendet dieselbe
@@ -50804,6 +51073,322 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
       window._dstvShapePoints[bsh.id] = _spts;   /* [fadenbruch-zonen v2] */
     }
   }
+}
+
+/* Deckungsproben fuer Uebergaenge, je mit eigenem Raster, das beim ersten Aufruf aus den Laeufen entsteht:
+   m1c(color, ax, ay, bx, by) = Strecke liegt ueber Stichen derselben Farbe, spaeter(...) = Strecke liegt unter spaeteren Stichen. */
+function _vtPlanDeckung(exportShapes) {
+  /* [M1c] Liegt die Strecke a-b ueber Stichen derselben Farbe? Raster 1 mm, Toleranz 0.5 mm. */
+  var _m1cGrid = null, _m1cCell = _mm2px(1), _m1cTol = _mm2px(0.5);
+  function _m1cCovered(color, ax, ay, bx, by) {
+    if (!_m1cGrid) {
+      _m1cGrid = new Map();
+      for (var ge = 0; ge < exportShapes.length; ge++) { var gs = exportShapes[ge];
+        for (var gr = 0; gr < gs.runs.length; gr++) { var gq = gs.runs[gr];
+          for (var gk = 1; gk < gq.length; gk++) { var p0 = gq[gk - 1], p1 = gq[gk];
+            var x0 = Math.floor((Math.min(p0.x, p1.x) - _m1cTol) / _m1cCell), x1 = Math.floor((Math.max(p0.x, p1.x) + _m1cTol) / _m1cCell);
+            var y0 = Math.floor((Math.min(p0.y, p1.y) - _m1cTol) / _m1cCell), y1 = Math.floor((Math.max(p0.y, p1.y) + _m1cTol) / _m1cCell);
+            if ((x1 - x0) * (y1 - y0) > 400) continue;
+            for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var gkey = gs.color + '|' + gx + ',' + gy, gl = _m1cGrid.get(gkey); if (!gl) _m1cGrid.set(gkey, gl = []); gl.push(p0.x, p0.y, p1.x, p1.y); }
+          } } }
+    }
+    var L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.3))), t2 = _m1cTol * _m1cTol;
+    for (var si = 1; si < n; si++) { var px = ax + (bx - ax) * si / n, py = ay + (by - ay) * si / n;
+      var cl = _m1cGrid.get(color + '|' + Math.floor(px / _m1cCell) + ',' + Math.floor(py / _m1cCell)), hit = false;
+      if (cl) for (var ci = 0; ci < cl.length && !hit; ci += 4) { var sx = cl[ci + 2] - cl[ci], sy = cl[ci + 3] - cl[ci + 1], ll = sx * sx + sy * sy;
+        var tt = ll > 0 ? Math.max(0, Math.min(1, ((px - cl[ci]) * sx + (py - cl[ci + 1]) * sy) / ll)) : 0;
+        var ex = cl[ci] + sx * tt - px, ey = cl[ci + 1] + sy * tt - py; if (ex * ex + ey * ey <= t2) hit = true; }
+      if (!hit) return false; }
+    return true;
+  }
+  /* [r56-offen] Liegt die Sprunglinie a-b zu mindestens 80 % unter späteren Stichen (Form nach esi, oder späterer Lauf derselben
+     Form)? Raster 1 mm, Abstand höchstens 0,2 mm, Proben alle 0,1 mm. */
+  var _r56oGrid = null, _r56oCell = _mm2px(1), _r56oTol = _mm2px(0.2);
+  /* [r58-fotos-3] Helligkeit einer Stickfarbe (0 bis 1), null wenn unbekannt */
+  function _r58Hell(c) { var h = _stitchNormColor(c) || String(c || ''), m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return null; var v = parseInt(m[1], 16);
+    return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255; }
+  function _r56SpaeterGedeckt(ax, ay, bx, by, esiNow, riNow, r58) { /* [r58-fotos-3] r58 = { anteil, farbe, luecke } fuer gedeckte Verbindungen, sonst wie r56 (80 %) */
+    var r58H = r58 ? _r58Hell(r58.farbe) : null, r58Run = 0, r58Max = 0;
+    if (!_r56oGrid) {
+      _r56oGrid = new Map();
+      for (var ge = 0; ge < exportShapes.length; ge++) { var gs = exportShapes[ge];
+        for (var gr = 0; gr < gs.runs.length; gr++) { var gq = gs.runs[gr], ord = ge * 1e6 + gr;
+          for (var gk = 1; gk < gq.length; gk++) { var p0 = gq[gk - 1], p1 = gq[gk];
+            var x0 = Math.floor((Math.min(p0.x, p1.x) - _r56oTol) / _r56oCell), x1 = Math.floor((Math.max(p0.x, p1.x) + _r56oTol) / _r56oCell);
+            var y0 = Math.floor((Math.min(p0.y, p1.y) - _r56oTol) / _r56oCell), y1 = Math.floor((Math.max(p0.y, p1.y) + _r56oTol) / _r56oCell);
+            if ((x1 - x0) * (y1 - y0) > 400) continue;
+            for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var gkey = gx + ',' + gy, gl = _r56oGrid.get(gkey); if (!gl) _r56oGrid.set(gkey, gl = []); gl.push(p0.x, p0.y, p1.x, p1.y, ord); }
+          } } }
+    }
+    var now = esiNow * 1e6 + riNow, L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.1))), t2 = _r56oTol * _r56oTol, hits = 0;
+    for (var si = 0; si <= n; si++) { var px = ax + (bx - ax) * si / n, py = ay + (by - ay) * si / n;
+      var cl = _r56oGrid.get(Math.floor(px / _r56oCell) + ',' + Math.floor(py / _r56oCell)), hit = false;
+      if (cl) for (var ci = 0; ci < cl.length && !hit; ci += 5) { if (cl[ci + 4] < now) continue;
+        if (r58) { var fc = exportShapes[Math.floor(cl[ci + 4] / 1e6)].color; if (fc !== r58.farbe) { var fh = _r58Hell(fc); if (r58H === null || fh === null || fh > r58H + 0.02) continue; } } /* [r58-fotos-3] nur gleiche oder nicht hellere Farbe deckt */
+        var sx = cl[ci + 2] - cl[ci], sy = cl[ci + 3] - cl[ci + 1], ll = sx * sx + sy * sy;
+        var tt = ll > 0 ? Math.max(0, Math.min(1, ((px - cl[ci]) * sx + (py - cl[ci + 1]) * sy) / ll)) : 0;
+        var ex = cl[ci] + sx * tt - px, ey = cl[ci + 1] + sy * tt - py; if (ex * ex + ey * ey <= t2) hit = true; }
+      if (hit) { hits++; r58Run = 0; } else { r58Run++; if (r58Run > r58Max) r58Max = r58Run; } }
+    if (r58) return hits >= r58.anteil * (n + 1) && r58Max * L / n <= r58.luecke; /* [r58-fotos-3] längste ungedeckte Strecke */
+    return hits >= 0.8 * (n + 1);
+  }
+  return { m1c: _m1cCovered, spaeter: _r56SpaeterGedeckt };
+}
+
+/* GLOBAL Pre-Pass: optimale Forward/Reverse-Wahl für ALLE Shapes berechnen
+   bevor Emission. Iteriere paarweise: für jedes Paar (A, B) wähle B's
+   Richtung so dass B's Start-Position nahe bei A's End-Position liegt.
+   ZUSÄTZLICH: prüfe ob A reversed werden soll (FIRST Shape), damit A's
+   End nahe bei B's Start. Standard-Greedy-Heuristik für minimale
+   Color-Change-Jumps. */
+function _vtPlanRichtungen(exportShapes) {
+  /* Schritt 1: Letzte Shape default forward.
+     Schritt 2: BACKWARDS-Pass: für jede Shape (von vorletzter abwärts)
+     entscheide Forward vs Reverse so dass der JUMP zur NÄCHSTEN Shape
+     (deren Richtung schon fix ist) minimal wird. */
+  function endpointOf(shape, dir) {
+    var runs = shape.runs;
+    if (!runs || !runs.length) return null;
+    if (dir === 'forward') {
+      var lr = runs[runs.length - 1];
+      return lr.length ? lr[lr.length - 1] : null;
+    } else {
+      var fr = runs[0];
+      return fr.length ? fr[0] : null;
+    }
+  }
+  function startpointOf(shape, dir) {
+    var runs = shape.runs;
+    if (!runs || !runs.length) return null;
+    if (dir === 'forward') {
+      return runs[0].length ? runs[0][0] : null;
+    } else {
+      var lr = runs[runs.length - 1];
+      return lr.length ? lr[lr.length - 1] : null;
+    }
+  }
+  /* Standard alle forward. */
+  exportShapes.forEach(function(es) { es._dir = 'forward'; });
+  /* Backwards pass — ab vorletzter Shape. Bei Color-Change AUCH optimieren.
+     WICHTIG: Reverse darf NUR für Single-Run-Shapes erfolgen. Bei
+     Multi-Run-Shapes (z.B. Underlay + Main) würde das Reversen der
+     gesamten runs-Array die Run-Reihenfolge umkehren — also Main zuerst,
+     Underlay zuletzt. Visueller Effekt: "dense zuerst, sparse darüber".
+     Das brechen wir nicht. */
+  for (var bi = exportShapes.length - 2; bi >= 0; bi--) {
+    var cur = exportShapes[bi];
+    var next = exportShapes[bi + 1];
+    if (!cur.runs || cur.runs.length !== 1 || !next.runs || !next.runs.length) continue;
+    var nextStart = startpointOf(next, next._dir);
+    if (!nextStart) continue;
+    var endFwd = endpointOf(cur, 'forward');
+    var endRev = endpointOf(cur, 'reverse');
+    if (!endFwd || !endRev) continue;
+    var dFwd = Math.hypot(endFwd.x - nextStart.x, endFwd.y - nextStart.y);
+    var dRev = Math.hypot(endRev.x - nextStart.x, endRev.y - nextStart.y);
+    cur._dir = (dRev < dFwd - 1) ? 'reverse' : 'forward';
+  }
+  /* Wende die Reverse-Entscheidungen an. Da die Loop oben Multi-Run-Shapes
+     übersprungen hat, gilt dies nur noch für Single-Run-Shapes — kein
+     UL→MN-Order-Bruch mehr. */
+  exportShapes.forEach(function(es) {
+    if (es._dir === 'reverse' && es.runs && es.runs.length === 1) {
+      var rOrig = es.runs[0];
+      if (rOrig && rOrig.length) {
+        es.runs = [rOrig.slice().reverse()];
+      }
+      es._dir = 'forward';
+    } else {
+      /* Defensive: falls _dir versehentlich auf 'reverse' steht aber
+         runs.length > 1, zurücksetzen — wir reversen nicht. */
+      es._dir = 'forward';
+    }
+  });
+}
+
+/* Eulerian-Circuit-Rotation: Standard-Optimierung. V8 produziert Eulerian-
+   CIRCUITS (Start = End). Daher kann der Pfad an JEDEM Knoten beginnen/
+   enden — wir rotieren den Stitch-Array so dass das Ende am Punkt liegt
+   der dem Start der NÄCHSTEN Shape am nächsten liegt. Das minimiert
+   den Inter-Shape JUMP. Äquivalent zu einer Graph-Konstruktion mit
+   vorgegebenem starting_point / ending_point. */
+function _vtPlanNahtDrehen(exportShapes) {
+  /* Für jede Shape (ausser der letzten) bestimme target = first stitch
+     der NÄCHSTEN Shape. Rotiere current shape's run so dass das Ende
+     dort am nächsten liegt. */
+  function canRotateContinuousRun(run) {
+    if (!run || run.length < 3) return false;
+    var tail = run[run.length - 1];
+    var head = run[0];
+    if (!tail || !head || tail.jump || head.jump) return false;
+    /* Only a duplicated seam can be rotated. Endpoint proximity is not
+       closure: an intentional 0.2 mm opening must remain open even when
+       another object makes seam rotation attractive. Numerical epsilon is
+       in canvas pixels, many orders below the 0.1 mm file resolution. */
+    return Math.abs(tail.x-head.x) <= 1e-8 && Math.abs(tail.y-head.y) <= 1e-8;
+  }
+
+  /* [polygon-naht-schliessen v1] Rotation eines GESCHLOSSENEN Umriss-Runs
+     (run[last] ~= run[0], Naht-Punkt doppelt). Die alte Rotation behandelte
+     run[last]->run[0] als Schluss-Kante - bei dupliziertem Naht-Punkt ist die
+     aber NULL-lang, daher liess das Rotieren genau EINE echte Kante fallen
+     (= die "Luecke" im Mehrform-Export; Einzelform wurde nie rotiert und blieb
+     darum heil). Fix: Naht-Dup droppen, auf den naechsten Punkt rotieren, Loop
+     sauber wieder schliessen. Fuer Polygone liegt jeder Run-Punkt auf einer
+     ECKE -> Naht sitzt auf einem Eckpunkt ("Eckpunkt als Start"). */
+  function _rotateClosedRunSeamTo(run, tx, ty) {
+    if (!run || run.length < 4) return run;
+    if (!canRotateContinuousRun(run)) return run;
+    var n = run.length - 1; /* eindeutige Punkte (run[n] ~= run[0]) */
+    /* Runs mit internen Spruengen (Loecher/Multi-Subpfad) nicht rotieren -
+       das Slicen wuerde die Subpfad-Struktur zerreissen. */
+    for (var j = 0; j < n; j++) { if (run[j] && run[j].jump) return run; }
+    var bestIdx = -1, bestD = Infinity;
+    for (var i = 0; i < n; i++) {
+      var p = run[i];
+      var px = p.x !== undefined ? p.x : p[0];
+      var py = p.y !== undefined ? p.y : p[1];
+      var d = (px - tx) * (px - tx) + (py - ty) * (py - ty);
+      if (d < bestD) { bestD = d; bestIdx = i; }
+    }
+    if (bestIdx <= 0) return run; /* schon an der Naht / nichts gefunden */
+    var uniq = run.slice(0, n);
+    var rot = uniq.slice(bestIdx).concat(uniq.slice(0, bestIdx));
+    var s = rot[0];
+    rot.push((s && s.x !== undefined) ? { x: s.x, y: s.y } : [s[0], s[1]]); /* Loop schliessen */
+    return rot;
+  }
+  /* Beide Aufrufstellen rotieren denselben geschlossenen Loop so, dass die
+     Naht (Start == Ende) am nachbar-naechsten Punkt sitzt -> minimaler Sprung,
+     voll geschlossen, Start auf Eckpunkt. */
+  function rotateRunToEndAt(run, tx, ty) { return _rotateClosedRunSeamTo(run, tx, ty); }
+  function rotateRunToStartAt(run, tx, ty) { return _rotateClosedRunSeamTo(run, tx, ty); }
+  /* Greedy paar-weise: für jedes Paar (cur, next) finde minimum-Distanz-Paar
+     und rotiere beide. Dies optimiert lokale Inter-Shape-Distanzen. */
+  for (var esi = 0; esi < exportShapes.length - 1; esi++) {
+    var cur = exportShapes[esi];
+    var next = exportShapes[esi + 1];
+    if (!cur.runs || !cur.runs.length || !next.runs || !next.runs.length) continue;
+    var curRunIdx = cur.runs.length - 1;
+    var curRun = cur.runs[curRunIdx];
+    var nextFirstRun = next.runs[0];
+    if (!curRun || curRun.length < 3 || !nextFirstRun || nextFirstRun.length < 3) continue;
+    /* Brute-force: für jedes Paar (cur-pt, next-pt) finde minimale Distanz.
+       Sample nur jeden 5. Punkt um die Suche zu beschleunigen. */
+    var bestCur = -1, bestNext = -1, bestD2 = Infinity;
+    for (var ci = 0; ci < curRun.length; ci += 5) {
+      var cp = curRun[ci]; if (!cp || cp.jump) continue;
+      var cx = cp.x !== undefined ? cp.x : cp[0];
+      var cy = cp.y !== undefined ? cp.y : cp[1];
+      for (var ni = 0; ni < nextFirstRun.length; ni += 5) {
+        var np = nextFirstRun[ni]; if (!np || np.jump) continue;
+        var nx = np.x !== undefined ? np.x : np[0];
+        var ny = np.y !== undefined ? np.y : np[1];
+        var d2 = (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny);
+        if (d2 < bestD2) { bestD2 = d2; bestCur = ci; bestNext = ni; }
+      }
+    }
+    if (bestCur < 0 || bestNext < 0) continue;
+    var bestCurPt = curRun[bestCur];
+    var bestNextPt = nextFirstRun[bestNext];
+    var bcx = bestCurPt.x !== undefined ? bestCurPt.x : bestCurPt[0];
+    var bcy = bestCurPt.y !== undefined ? bestCurPt.y : bestCurPt[1];
+    var bnx = bestNextPt.x !== undefined ? bestNextPt.x : bestNextPt[0];
+    var bny = bestNextPt.y !== undefined ? bestNextPt.y : bestNextPt[1];
+    cur.runs[curRunIdx] = rotateRunToEndAt(curRun, bnx, bny);
+    next.runs[0] = rotateRunToStartAt(nextFirstRun, bcx, bcy);
+  }
+}
+
+/* Vernaehstiche an ihren Ankern in den Plan einsetzen (ein Durchgang, Einfuegestellen aufsteigend). */
+function _vtPlanVernaehenEinfuegen(dstPts, tieOffInsertions) {
+  if (!tieOffInsertions.length) return dstPts;
+  var secured = [], insertionIdx = 0;
+  for (var secureIdx = 0; secureIdx <= dstPts.length; secureIdx++) {
+    while (insertionIdx < tieOffInsertions.length && tieOffInsertions[insertionIdx].index === secureIdx) {
+      var lockPoints = tieOffInsertions[insertionIdx++].points;
+      for (var lockIdx = 0; lockIdx < lockPoints.length; lockIdx++) secured.push(lockPoints[lockIdx]);
+    }
+    if (secureIdx < dstPts.length) secured.push(dstPts[secureIdx]);
+  }
+  return secured;
+}
+
+/* Farbfolge: Farbe der ersten Form und jede Farbe nach einem Farbwechsel, in Stickreihenfolge. */
+function _vtPlanFarbfolge(exportShapes) {
+  var colorSeq = [];
+  if (exportShapes.length) colorSeq.push(exportShapes[0].color);
+  /* Farben in Reihenfolge der Color-Changes sammeln: jeder colorChange-Punkt
+     entspricht dem Farbwechsel zur naechsten andersfarbigen Shape. */
+  var prevC = exportShapes.length ? exportShapes[0].color : null;
+  for (var ei = 1; ei < exportShapes.length; ei++) {
+    if (exportShapes[ei].color !== prevC) { colorSeq.push(exportShapes[ei].color); prevC = exportShapes[ei].color; }
+  }
+  return colorSeq;
+}
+
+/* [r61-stichplan] Stichplanung, eine Stelle fuer alle Formate: Reihenfolge und Richtung der Formen, Naht-Drehung, Runden auf 0,1 mm,
+   Stich oder Sprung, Schnitt, Startstich offener Linien, Vernaehen je Fadenabschnitt, Farbwechsel. Liefert den Plan
+   { dstPts, colors, halfW, halfH, farbwechsel } und legt ihn wie bisher in window._lastExportData ab. Ohne Stiche: undefined.
+   skipDownload unterdrueckt nur die Meldung «Kein Stickmuster» (interne Laeufe). */
+function _vtStichplan(skipDownload) {
+  window._lastExportData=null;
+  if(window._vtAssertTextFonts)window._vtAssertTextFonts(window.shapes);
+  /* Reset Jump-Report — wird vom DST-Encoding-Loop befüllt pro Inter-Run/
+     Inter-Shape Jump. Im DST-Viewer-Sidebar als Liste sichtbar. */
+  window._dstLastJumpReport = [];
+  _stitchRecalcAll();
+  _vtAssertCompleteStitchCalculation();
+  _stitchCountAll();
+  /* [stickui-klar v2] hidden-Formen mitnehmen: das Auge blendet nur die FUELLUNG
+     aus, ein andersfarbiger Umriss (eigener Farbblock) bleibt gestickt (Lukas).
+     Im Loop unten wird fuer hidden-Formen nur der Umriss-Block emittiert. */
+  var ss = _stitchOptimizeShapeOrder(_stitchOrderedShapes(true)).filter(function(s) {
+    return _stitchExportEligibility(s).eligible;
+  });
+  /* Diagnostic: log per-shape fill parameters so the user can verify why
+     density vom Standard abweicht (üblicherweise rowSpacing > 0.25 mm). */
+  try {
+    var diag = ss.filter(function(s){ return s.stitch && s.stitch.type === 'fill'; })
+      .map(function(s){
+        var p = s.stitch.params || {};
+        var nps = s.stitch.needlePoints || [];
+        return {
+          id: s.id,
+          color: _stitchShapeColor(s),
+          angle: p.angle,
+          rowSpacing: p.rowSpacing,
+          stitchLength: p.stitchLength,
+          stitches: nps.filter(function(q){ return !q.jump; }).length,
+          jumps: nps.filter(function(q){ return q.jump; }).length
+        };
+      });
+    if (diag.length) console.info('[DST export] fill shapes:', diag);
+  } catch (diagErr) { /* ignore */ }
+  var colorChanges = 0;
+  var _r61Formen = _vtPlanFormen(ss), exportShapes = _r61Formen.exportShapes, rawPts = _r61Formen.rawPts;
+  if (!rawPts.length) {
+    /* [uxfix v1] B12: DST schwieg bei 0 sichtbaren Stichen, PES/EXP meldeten einen Toast -
+       jetzt gleiche Rückmeldung statt stillem No-Op (nur beim direkten Export, nicht bei
+       internen skipDownload-Läufen). */
+    if (!skipDownload && window._vtToast) window._vtToast(window.t('Kein Stickmuster vorhanden — erst Formen mit Stichtypen anlegen.'));
+    return;
+  }
+  function sameDstCoord(a, b, x, y) {
+    return a === x && b === y;
+  }
+
+  var cMinX = Infinity, cMaxX = -Infinity, cMinY = Infinity, cMaxY = -Infinity;
+  for (var ci = 0; ci < rawPts.length; ci++) {
+    if (rawPts[ci].x < cMinX) cMinX = rawPts[ci].x;
+    if (rawPts[ci].x > cMaxX) cMaxX = rawPts[ci].x;
+    if (rawPts[ci].y < cMinY) cMinY = rawPts[ci].y;
+    if (rawPts[ci].y > cMaxY) cMaxY = rawPts[ci].y;
+  }
+  var centerPxX = (cMinX + cMaxX) / 2;
+  var centerPxY = (cMinY + cMaxY) / 2;
+
+  _vtPlanAnsichtsdaten(ss, centerPxX, centerPxY);
 
   /* Compute extents in DST coordinates (centered) */
   var halfW = _dstPxToUnits((cMaxX - cMinX) / 2);
@@ -50872,223 +51457,9 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
   }
   /* Pixel-Position des letzten Stiches für Coverage-Tests verfolgen */
   var lastStitchPxX = 0, lastStitchPxY = 0;
-  /* [M1c] Liegt die Strecke a-b ueber Stichen derselben Farbe? Raster 1 mm, Toleranz 0.5 mm. */
-  var _m1cGrid = null, _m1cCell = _mm2px(1), _m1cTol = _mm2px(0.5);
-  function _m1cCovered(color, ax, ay, bx, by) {
-    if (!_m1cGrid) {
-      _m1cGrid = new Map();
-      for (var ge = 0; ge < exportShapes.length; ge++) { var gs = exportShapes[ge];
-        for (var gr = 0; gr < gs.runs.length; gr++) { var gq = gs.runs[gr];
-          for (var gk = 1; gk < gq.length; gk++) { var p0 = gq[gk - 1], p1 = gq[gk];
-            var x0 = Math.floor((Math.min(p0.x, p1.x) - _m1cTol) / _m1cCell), x1 = Math.floor((Math.max(p0.x, p1.x) + _m1cTol) / _m1cCell);
-            var y0 = Math.floor((Math.min(p0.y, p1.y) - _m1cTol) / _m1cCell), y1 = Math.floor((Math.max(p0.y, p1.y) + _m1cTol) / _m1cCell);
-            if ((x1 - x0) * (y1 - y0) > 400) continue;
-            for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var gkey = gs.color + '|' + gx + ',' + gy, gl = _m1cGrid.get(gkey); if (!gl) _m1cGrid.set(gkey, gl = []); gl.push(p0.x, p0.y, p1.x, p1.y); }
-          } } }
-    }
-    var L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.3))), t2 = _m1cTol * _m1cTol;
-    for (var si = 1; si < n; si++) { var px = ax + (bx - ax) * si / n, py = ay + (by - ay) * si / n;
-      var cl = _m1cGrid.get(color + '|' + Math.floor(px / _m1cCell) + ',' + Math.floor(py / _m1cCell)), hit = false;
-      if (cl) for (var ci = 0; ci < cl.length && !hit; ci += 4) { var sx = cl[ci + 2] - cl[ci], sy = cl[ci + 3] - cl[ci + 1], ll = sx * sx + sy * sy;
-        var tt = ll > 0 ? Math.max(0, Math.min(1, ((px - cl[ci]) * sx + (py - cl[ci + 1]) * sy) / ll)) : 0;
-        var ex = cl[ci] + sx * tt - px, ey = cl[ci + 1] + sy * tt - py; if (ex * ex + ey * ey <= t2) hit = true; }
-      if (!hit) return false; }
-    return true;
-  }
-  /* [r56-offen] Liegt die Sprunglinie a-b zu mindestens 80 % unter späteren Stichen (Form nach esi, oder späterer Lauf derselben
-     Form)? Raster 1 mm, Abstand höchstens 0,2 mm, Proben alle 0,1 mm. */
-  var _r56oGrid = null, _r56oCell = _mm2px(1), _r56oTol = _mm2px(0.2);
-  /* [r58-fotos-3] Helligkeit einer Stickfarbe (0 bis 1), null wenn unbekannt */
-  function _r58Hell(c) { var h = _stitchNormColor(c) || String(c || ''), m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return null; var v = parseInt(m[1], 16);
-    return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255; }
-  function _r56SpaeterGedeckt(ax, ay, bx, by, esiNow, riNow, r58) { /* [r58-fotos-3] r58 = { anteil, farbe, luecke } fuer gedeckte Verbindungen, sonst wie r56 (80 %) */
-    var r58H = r58 ? _r58Hell(r58.farbe) : null, r58Run = 0, r58Max = 0;
-    if (!_r56oGrid) {
-      _r56oGrid = new Map();
-      for (var ge = 0; ge < exportShapes.length; ge++) { var gs = exportShapes[ge];
-        for (var gr = 0; gr < gs.runs.length; gr++) { var gq = gs.runs[gr], ord = ge * 1e6 + gr;
-          for (var gk = 1; gk < gq.length; gk++) { var p0 = gq[gk - 1], p1 = gq[gk];
-            var x0 = Math.floor((Math.min(p0.x, p1.x) - _r56oTol) / _r56oCell), x1 = Math.floor((Math.max(p0.x, p1.x) + _r56oTol) / _r56oCell);
-            var y0 = Math.floor((Math.min(p0.y, p1.y) - _r56oTol) / _r56oCell), y1 = Math.floor((Math.max(p0.y, p1.y) + _r56oTol) / _r56oCell);
-            if ((x1 - x0) * (y1 - y0) > 400) continue;
-            for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var gkey = gx + ',' + gy, gl = _r56oGrid.get(gkey); if (!gl) _r56oGrid.set(gkey, gl = []); gl.push(p0.x, p0.y, p1.x, p1.y, ord); }
-          } } }
-    }
-    var now = esiNow * 1e6 + riNow, L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.1))), t2 = _r56oTol * _r56oTol, hits = 0;
-    for (var si = 0; si <= n; si++) { var px = ax + (bx - ax) * si / n, py = ay + (by - ay) * si / n;
-      var cl = _r56oGrid.get(Math.floor(px / _r56oCell) + ',' + Math.floor(py / _r56oCell)), hit = false;
-      if (cl) for (var ci = 0; ci < cl.length && !hit; ci += 5) { if (cl[ci + 4] < now) continue;
-        if (r58) { var fc = exportShapes[Math.floor(cl[ci + 4] / 1e6)].color; if (fc !== r58.farbe) { var fh = _r58Hell(fc); if (r58H === null || fh === null || fh > r58H + 0.02) continue; } } /* [r58-fotos-3] nur gleiche oder nicht hellere Farbe deckt */
-        var sx = cl[ci + 2] - cl[ci], sy = cl[ci + 3] - cl[ci + 1], ll = sx * sx + sy * sy;
-        var tt = ll > 0 ? Math.max(0, Math.min(1, ((px - cl[ci]) * sx + (py - cl[ci + 1]) * sy) / ll)) : 0;
-        var ex = cl[ci] + sx * tt - px, ey = cl[ci + 1] + sy * tt - py; if (ex * ex + ey * ey <= t2) hit = true; }
-      if (hit) { hits++; r58Run = 0; } else { r58Run++; if (r58Run > r58Max) r58Max = r58Run; } }
-    if (r58) return hits >= r58.anteil * (n + 1) && r58Max * L / n <= r58.luecke; /* [r58-fotos-3] längste ungedeckte Strecke */
-    return hits >= 0.8 * (n + 1);
-  }
-  /* GLOBAL Pre-Pass: optimale Forward/Reverse-Wahl für ALLE Shapes berechnen
-     bevor Emission. Iteriere paarweise: für jedes Paar (A, B) wähle B's
-     Richtung so dass B's Start-Position nahe bei A's End-Position liegt.
-     ZUSÄTZLICH: prüfe ob A reversed werden soll (FIRST Shape), damit A's
-     End nahe bei B's Start. Standard-Greedy-Heuristik für minimale
-     Color-Change-Jumps. */
-  (function preOptimizeDirections() {
-    /* Schritt 1: Letzte Shape default forward.
-       Schritt 2: BACKWARDS-Pass: für jede Shape (von vorletzter abwärts)
-       entscheide Forward vs Reverse so dass der JUMP zur NÄCHSTEN Shape
-       (deren Richtung schon fix ist) minimal wird. */
-    function endpointOf(shape, dir) {
-      var runs = shape.runs;
-      if (!runs || !runs.length) return null;
-      if (dir === 'forward') {
-        var lr = runs[runs.length - 1];
-        return lr.length ? lr[lr.length - 1] : null;
-      } else {
-        var fr = runs[0];
-        return fr.length ? fr[0] : null;
-      }
-    }
-    function startpointOf(shape, dir) {
-      var runs = shape.runs;
-      if (!runs || !runs.length) return null;
-      if (dir === 'forward') {
-        return runs[0].length ? runs[0][0] : null;
-      } else {
-        var lr = runs[runs.length - 1];
-        return lr.length ? lr[lr.length - 1] : null;
-      }
-    }
-    /* Standard alle forward. */
-    exportShapes.forEach(function(es) { es._dir = 'forward'; });
-    /* Backwards pass — ab vorletzter Shape. Bei Color-Change AUCH optimieren.
-       WICHTIG: Reverse darf NUR für Single-Run-Shapes erfolgen. Bei
-       Multi-Run-Shapes (z.B. Underlay + Main) würde das Reversen der
-       gesamten runs-Array die Run-Reihenfolge umkehren — also Main zuerst,
-       Underlay zuletzt. Visueller Effekt: "dense zuerst, sparse darüber".
-       Das brechen wir nicht. */
-    for (var bi = exportShapes.length - 2; bi >= 0; bi--) {
-      var cur = exportShapes[bi];
-      var next = exportShapes[bi + 1];
-      if (!cur.runs || cur.runs.length !== 1 || !next.runs || !next.runs.length) continue;
-      var nextStart = startpointOf(next, next._dir);
-      if (!nextStart) continue;
-      var endFwd = endpointOf(cur, 'forward');
-      var endRev = endpointOf(cur, 'reverse');
-      if (!endFwd || !endRev) continue;
-      var dFwd = Math.hypot(endFwd.x - nextStart.x, endFwd.y - nextStart.y);
-      var dRev = Math.hypot(endRev.x - nextStart.x, endRev.y - nextStart.y);
-      cur._dir = (dRev < dFwd - 1) ? 'reverse' : 'forward';
-    }
-    /* Wende die Reverse-Entscheidungen an. Da die Loop oben Multi-Run-Shapes
-       übersprungen hat, gilt dies nur noch für Single-Run-Shapes — kein
-       UL→MN-Order-Bruch mehr. */
-    exportShapes.forEach(function(es) {
-      if (es._dir === 'reverse' && es.runs && es.runs.length === 1) {
-        var rOrig = es.runs[0];
-        if (rOrig && rOrig.length) {
-          es.runs = [rOrig.slice().reverse()];
-        }
-        es._dir = 'forward';
-      } else {
-        /* Defensive: falls _dir versehentlich auf 'reverse' steht aber
-           runs.length > 1, zurücksetzen — wir reversen nicht. */
-        es._dir = 'forward';
-      }
-    });
-  })();
-  /* Eulerian-Circuit-Rotation: Standard-Optimierung. V8 produziert Eulerian-
-     CIRCUITS (Start = End). Daher kann der Pfad an JEDEM Knoten beginnen/
-     enden — wir rotieren den Stitch-Array so dass das Ende am Punkt liegt
-     der dem Start der NÄCHSTEN Shape am nächsten liegt. Das minimiert
-     den Inter-Shape JUMP. Äquivalent zu einer Graph-Konstruktion mit
-     vorgegebenem starting_point / ending_point. */
-  (function rotateForOptimalEndPoints() {
-    /* Für jede Shape (ausser der letzten) bestimme target = first stitch
-       der NÄCHSTEN Shape. Rotiere current shape's run so dass das Ende
-       dort am nächsten liegt. */
-    function canRotateContinuousRun(run) {
-      if (!run || run.length < 3) return false;
-      var tail = run[run.length - 1];
-      var head = run[0];
-      if (!tail || !head || tail.jump || head.jump) return false;
-      /* Only a duplicated seam can be rotated. Endpoint proximity is not
-         closure: an intentional 0.2 mm opening must remain open even when
-         another object makes seam rotation attractive. Numerical epsilon is
-         in canvas pixels, many orders below the 0.1 mm file resolution. */
-      return Math.abs(tail.x-head.x) <= 1e-8 && Math.abs(tail.y-head.y) <= 1e-8;
-    }
-
-    /* [polygon-naht-schliessen v1] Rotation eines GESCHLOSSENEN Umriss-Runs
-       (run[last] ~= run[0], Naht-Punkt doppelt). Die alte Rotation behandelte
-       run[last]->run[0] als Schluss-Kante - bei dupliziertem Naht-Punkt ist die
-       aber NULL-lang, daher liess das Rotieren genau EINE echte Kante fallen
-       (= die "Luecke" im Mehrform-Export; Einzelform wurde nie rotiert und blieb
-       darum heil). Fix: Naht-Dup droppen, auf den naechsten Punkt rotieren, Loop
-       sauber wieder schliessen. Fuer Polygone liegt jeder Run-Punkt auf einer
-       ECKE -> Naht sitzt auf einem Eckpunkt ("Eckpunkt als Start"). */
-    function _rotateClosedRunSeamTo(run, tx, ty) {
-      if (!run || run.length < 4) return run;
-      if (!canRotateContinuousRun(run)) return run;
-      var n = run.length - 1; /* eindeutige Punkte (run[n] ~= run[0]) */
-      /* Runs mit internen Spruengen (Loecher/Multi-Subpfad) nicht rotieren -
-         das Slicen wuerde die Subpfad-Struktur zerreissen. */
-      for (var j = 0; j < n; j++) { if (run[j] && run[j].jump) return run; }
-      var bestIdx = -1, bestD = Infinity;
-      for (var i = 0; i < n; i++) {
-        var p = run[i];
-        var px = p.x !== undefined ? p.x : p[0];
-        var py = p.y !== undefined ? p.y : p[1];
-        var d = (px - tx) * (px - tx) + (py - ty) * (py - ty);
-        if (d < bestD) { bestD = d; bestIdx = i; }
-      }
-      if (bestIdx <= 0) return run; /* schon an der Naht / nichts gefunden */
-      var uniq = run.slice(0, n);
-      var rot = uniq.slice(bestIdx).concat(uniq.slice(0, bestIdx));
-      var s = rot[0];
-      rot.push((s && s.x !== undefined) ? { x: s.x, y: s.y } : [s[0], s[1]]); /* Loop schliessen */
-      return rot;
-    }
-    /* Beide Aufrufstellen rotieren denselben geschlossenen Loop so, dass die
-       Naht (Start == Ende) am nachbar-naechsten Punkt sitzt -> minimaler Sprung,
-       voll geschlossen, Start auf Eckpunkt. */
-    function rotateRunToEndAt(run, tx, ty) { return _rotateClosedRunSeamTo(run, tx, ty); }
-    function rotateRunToStartAt(run, tx, ty) { return _rotateClosedRunSeamTo(run, tx, ty); }
-    /* Greedy paar-weise: für jedes Paar (cur, next) finde minimum-Distanz-Paar
-       und rotiere beide. Dies optimiert lokale Inter-Shape-Distanzen. */
-    for (var esi = 0; esi < exportShapes.length - 1; esi++) {
-      var cur = exportShapes[esi];
-      var next = exportShapes[esi + 1];
-      if (!cur.runs || !cur.runs.length || !next.runs || !next.runs.length) continue;
-      var curRunIdx = cur.runs.length - 1;
-      var curRun = cur.runs[curRunIdx];
-      var nextFirstRun = next.runs[0];
-      if (!curRun || curRun.length < 3 || !nextFirstRun || nextFirstRun.length < 3) continue;
-      /* Brute-force: für jedes Paar (cur-pt, next-pt) finde minimale Distanz.
-         Sample nur jeden 5. Punkt um die Suche zu beschleunigen. */
-      var bestCur = -1, bestNext = -1, bestD2 = Infinity;
-      for (var ci = 0; ci < curRun.length; ci += 5) {
-        var cp = curRun[ci]; if (!cp || cp.jump) continue;
-        var cx = cp.x !== undefined ? cp.x : cp[0];
-        var cy = cp.y !== undefined ? cp.y : cp[1];
-        for (var ni = 0; ni < nextFirstRun.length; ni += 5) {
-          var np = nextFirstRun[ni]; if (!np || np.jump) continue;
-          var nx = np.x !== undefined ? np.x : np[0];
-          var ny = np.y !== undefined ? np.y : np[1];
-          var d2 = (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny);
-          if (d2 < bestD2) { bestD2 = d2; bestCur = ci; bestNext = ni; }
-        }
-      }
-      if (bestCur < 0 || bestNext < 0) continue;
-      var bestCurPt = curRun[bestCur];
-      var bestNextPt = nextFirstRun[bestNext];
-      var bcx = bestCurPt.x !== undefined ? bestCurPt.x : bestCurPt[0];
-      var bcy = bestCurPt.y !== undefined ? bestCurPt.y : bestCurPt[1];
-      var bnx = bestNextPt.x !== undefined ? bestNextPt.x : bestNextPt[0];
-      var bny = bestNextPt.y !== undefined ? bestNextPt.y : bestNextPt[1];
-      cur.runs[curRunIdx] = rotateRunToEndAt(curRun, bnx, bny);
-      next.runs[0] = rotateRunToStartAt(nextFirstRun, bcx, bcy);
-    }
-  })();
+  var _r61Deckung = _vtPlanDeckung(exportShapes), _m1cCovered = _r61Deckung.m1c, _r56SpaeterGedeckt = _r61Deckung.spaeter;
+  _vtPlanRichtungen(exportShapes);
+  _vtPlanNahtDrehen(exportShapes);
   /* Pro-Shape Reverse-Optimierung: für jede Shape entscheiden ob die Stiche
      vorwärts oder rückwärts emittiert werden, je nachdem welche Richtung den
      Inter-Shape JUMP von der vorigen Position kürzer macht. Effekt: das
@@ -51295,98 +51666,115 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
     lastColor = es.color;
   }
   finishThreadSection();
-  if (tieOffInsertions.length) {
-    var secured = [], insertionIdx = 0;
-    for (var secureIdx = 0; secureIdx <= dstPts.length; secureIdx++) {
-      while (insertionIdx < tieOffInsertions.length && tieOffInsertions[insertionIdx].index === secureIdx) {
-        var lockPoints = tieOffInsertions[insertionIdx++].points;
-        for (var lockIdx = 0; lockIdx < lockPoints.length; lockIdx++) secured.push(lockPoints[lockIdx]);
-      }
-      if (secureIdx < dstPts.length) secured.push(dstPts[secureIdx]);
-    }
-    dstPts = secured;
-  }
+  dstPts = _vtPlanVernaehenEinfuegen(dstPts, tieOffInsertions);
   if (!dstPts.length) return;
 
-  /* v50: Fertige Befehlsfolge (dstPts in 0.1-mm-Units, Y bereits invertiert,
-     mit jump/colorChange-Flags) + Farbsequenz fuer den PES-Encoder bereit-
-     stellen. So nutzt PES exakt dieselbe optimierte Pipeline wie DST, ohne
-     Duplikat. Farbsequenz: Farbe der ersten Shape + jede Farbe NACH einem
-     colorChange (in Emissions-Reihenfolge). */
-  (function exposeForPes() {
-    var colorSeq = [];
-    if (exportShapes.length) colorSeq.push(exportShapes[0].color);
-    var ccSeen = 0, esPtr = 0;
-    /* Farben in Reihenfolge der Color-Changes sammeln: jeder colorChange-Punkt
-       entspricht dem Farbwechsel zur naechsten andersfarbigen Shape. */
-    var prevC = exportShapes.length ? exportShapes[0].color : null;
-    for (var ei = 1; ei < exportShapes.length; ei++) {
-      if (exportShapes[ei].color !== prevC) { colorSeq.push(exportShapes[ei].color); prevC = exportShapes[ei].color; }
-    }
-    window._lastExportData = {
-      dstPts: dstPts,              /* [{x,y,jump?,colorChange?}] in 0.1mm */
-      colors: colorSeq,            /* ['#rrggbb', ...] in Stick-Reihenfolge */
-      halfW: halfW, halfH: halfH
-    };
-  })();
+  /* v50: Fertiger Plan (dstPts in 0.1-mm-Units, Y bereits invertiert, mit jump/colorChange-Flags) und Farbfolge fuer alle
+     Schreiber, die Vorschau und die Simulation. */
+  window._lastExportData = {
+    dstPts: dstPts,              /* [{x,y,jump?,colorChange?,forceEmit?,lock?}] in 0.1mm */
+    colors: _vtPlanFarbfolge(exportShapes),   /* ['#rrggbb', ...] in Stick-Reihenfolge */
+    halfW: halfW, halfH: halfH
+  };
+  return { dstPts: dstPts, colors: window._lastExportData.colors, halfW: halfW, halfH: halfH, farbwechsel: colorChanges };
+}
 
-  /* Delta-encode all stitches (centered, Y inverted for DST) */
-  var stitchBytes = [];
-  var lastDstX = 0, lastDstY = 0;
-  var stitchCount = 0;
+/* [r61-stichplan] Befehlsliste: der Plan als neutrale Folge von Befehlen, eine fuer alle Formate. Je Befehl { b, x, y } mit
+   b = 'stich' | 'sprung' | 'schnitt' | 'farbe' | 'ende' und dem Zielpunkt in 0,1 mm (Achsen wie im Plan: Y nach oben). start = Stich der
+   Laenge null, der bleiben muss (Startstich offener Linien, [r56-satin-4]). Vernaehstiche stehen als Stiche mit vern = true in der Liste.
+   Der Plan (dstPts) legt den Schnitt weiterhin als drei Spruenge der Laenge null ab, weil Vorschau, Simulation und Tests dstPts lesen.
+   Erkannt wird dieses Muster nur noch hier. */
+function _vtPlanBefehle(dstPts) {
+  var out = [], x = 0, y = 0;
+  for (var i = 0; i < dstPts.length; i++) {
+    var p = dstPts[i];
+    if (p.colorChange) out.push({ b: 'farbe', x: p.x, y: p.y });
+    else if (p.jump) {
+      /* Only the shared plan's three zero-jump trim marker requests a cut.
+         Ordinary pen-up moves must stay jumps, also with global Trim off. */
+      if (p.x === x && p.y === y && i + 2 < dstPts.length && dstPts[i + 1].jump && dstPts[i + 2].jump &&
+          dstPts[i + 1].x === x && dstPts[i + 1].y === y && dstPts[i + 2].x === x && dstPts[i + 2].y === y) { out.push({ b: 'schnitt', x: x, y: y }); i += 2; }
+      else out.push({ b: 'sprung', x: p.x, y: p.y });
+    } else out.push(p.forceEmit ? { b: 'stich', x: p.x, y: p.y, start: true } : p.lock ? { b: 'stich', x: p.x, y: p.y, vern: true } : { b: 'stich', x: p.x, y: p.y });
+    x = p.x; y = p.y;
+  }
+  out.push({ b: 'ende', x: x, y: y });
+  return out;
+}
 
-  for (var si = 0; si < dstPts.length; si++) {
-    var dx = dstPts[si].x - lastDstX;
-    var dy = dstPts[si].y - lastDstY;
-    var isJump = dstPts[si].jump || false;
-    var isCC = dstPts[si].colorChange || false;
-    var forceEmit = dstPts[si].forceEmit || false;
-    if (!isJump && !isCC && !forceEmit && dx === 0 && dy === 0) continue;
+/* [r61-stichplan] Was die Formate unterscheidet, als benannte Werte (Laengen in 0,1 mm):
+   stichMax    laengster Stich, darueber wird geteilt (7 mm, in allen Formaten gleich: Fadenbruchrisiko, [dst-quality v1])
+   sprungMax   groesste Sprungweite je Satz. DST: 121 je Achse (Tripel). PEC: 2047 je Achse (12 Bit). EXP: 127, gemessen als Luftlinie
+   sprungMass  'achse' = groesster Betrag je Achse, 'laenge' = Luftlinie
+   nullstich   welche Stiche der Laenge null geschrieben werden: 'start' = nur Startstiche offener Linien, 'alle', 'keine'
+               (PEC mit window._vtR57PesNullAlt: alle, EXP mit window._vtR58ExpAlt: keine)
+   ySpiegeln   PEC zaehlt Y nach unten, der Plan nach oben
+   runden      PEC und EXP runden die Planpunkte vor dem Rechnen, DST nicht (der Plan ist bereits ganzzahlig) */
+function _vtStichFormat(name) {
+  if (name === 'dst') return { stichMax: 70, sprungMax: 121, sprungMass: 'achse', nullstich: 'start', ySpiegeln: false, runden: false };
+  if (name === 'pec') return { stichMax: 70, sprungMax: 2047, sprungMass: 'achse', nullstich: window._vtR57PesNullAlt ? 'alle' : 'start', ySpiegeln: true, runden: true };
+  return { stichMax: 70, sprungMax: 127, sprungMass: 'laenge', nullstich: window._vtR58ExpAlt ? 'keine' : 'start', ySpiegeln: false, runden: true };
+}
 
-    /* Locks are already present in the shared dstPts plan, respecting global
-       and per-shape switches. Never add format-only stitches after hoop check. */
+/* [r61-stichplan] Teilt eine Bewegung in Stuecke innerhalb der Formatgrenze: teil(dx, dy) fuer jedes Stueck ausser dem letzten,
+   rest(dx, dy) fuer das letzte. Stiche ueber stichMax in gleich lange Teile [r59-e3], mit window._vtR59TeilAlt wie frueher Grenze + Rest
+   (Richtung beibehalten, keine 45-Grad-Treppe, [laufstich-dst-gerade v8]). Spruenge immer Grenze + Rest. */
+function _vtBewegungTeilen(dx, dy, sprung, F, teil, rest) {
+  if (!sprung && !window._vtR59TeilAlt && Math.hypot(dx, dy) > F.stichMax) {
+    var t = _r59Teile(dx, dy, F.stichMax);
+    for (var i = 0; i < t.length - 1; i++) { teil(t[i][0], t[i][1]); dx -= t[i][0]; dy -= t[i][1]; }
+  }
+  var cap = sprung ? F.sprungMax : F.stichMax, achse = sprung && F.sprungMass === 'achse';
+  for (;;) {
+    var len = achse ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
+    if (!(len > cap)) break;
+    var sx = Math.round(dx * cap / len), sy = Math.round(dy * cap / len);
+    if (!sx && !sy) break; /* Schutz gegen Endlosschleife */
+    teil(sx, sy); dx -= sx; dy -= sy;
+  }
+  rest(dx, dy);
+}
 
-    /* Break large movements into multiple pieces. For positioning JUMPs:
-       max ±121 units pro Record (DST-Hardware-Limit). [dst-quality v1] Fuer
-       echte STICHE zusaetzlich: euklidische Laenge max 70 units (7 mm) -
-       laengere Faeden (Travel-/Verbindungsstiche; regulaere Parameter gehen
-       nur bis 5-6 mm) sind Schlaufen-/Fadenbruchrisiko, externe Analyzer
-       warnen ab 7.5 mm. Proportional geteilt wie [laufstich-dst-gerade v8]
-       (Richtung beibehalten, keine 45-Grad-Treppe). */
-    if (!isJump && !window._vtR59TeilAlt && Math.hypot(dx, dy) > 70) { /* [r59-e3] gleich lange Teile statt 7 mm + Rest */
-      var _r59t = _r59Teile(dx, dy, 70);
-      for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) {
-        var _r59enc = _dstEncodeStitch(_r59t[_r59i][0], _r59t[_r59i][1], false, false);
-        stitchBytes.push(_r59enc[0], _r59enc[1], _r59enc[2]);
-        lastDstX += _r59t[_r59i][0]; lastDstY += _r59t[_r59i][1]; dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1];
-        stitchCount++;
-      }
-    }
-    while (isJump ? (Math.abs(dx) > 121 || Math.abs(dy) > 121)
-                  : (Math.hypot(dx, dy) > 70)) {
-      var _cap = isJump ? 121 : 70;
-      var _len = isJump ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
-      var stepDx = Math.round(dx * _cap / _len);
-      var stepDy = Math.round(dy * _cap / _len);
-      if (!stepDx && !stepDy) break; /* Schutz gegen Endlosschleife */
-      var enc = _dstEncodeStitch(stepDx, stepDy, isJump, false);
-      stitchBytes.push(enc[0], enc[1], enc[2]);
-      lastDstX += stepDx; lastDstY += stepDy;
-      dx -= stepDx; dy -= stepDy;
-      stitchCount++;
-    }
+/* [r61-stichplan] Fuehrt die Befehlsliste einem Schreiber zu. S.stich(dx, dy), S.sprung(dx, dy), S.schnitt(), S.farbe(dx, dy), S.ende(),
+   wahlweise S.vorStich(dx, dy) vor jedem Stichbefehl (ungeteilt, auch wenn er danach entfaellt). Die Regeln stehen nur hier:
+   Achse und Rundung des Formats, Stich der Laenge null, Teilen langer Stiche und Spruenge. Die Schreiber kodieren nur. */
+function _vtBefehleSchreiben(befehle, F, S) {
+  var x = 0, y = 0;
+  for (var i = 0; i < befehle.length; i++) {
+    var c = befehle[i], cx = c.x, cy = F.ySpiegeln ? -c.y : c.y;
+    if (F.runden) { cx = Math.round(cx); cy = Math.round(cy); }
+    var dx = cx - x, dy = cy - y; x = cx; y = cy;
+    if (c.b === 'stich') {
+      if (S.vorStich) S.vorStich(dx, dy);
+      if (dx === 0 && dy === 0 && F.nullstich !== 'alle' && !(c.start && F.nullstich === 'start')) continue;
+      _vtBewegungTeilen(dx, dy, false, F, S.stich, S.stich);
+    } else if (c.b === 'sprung') _vtBewegungTeilen(dx, dy, true, F, S.sprung, S.sprung);
+    else if (c.b === 'schnitt') S.schnitt();
+    else if (c.b === 'farbe') S.farbe(dx, dy);
+    else S.ende();
+  }
+}
 
-    var enc2 = _dstEncodeStitch(dx, dy, isJump, isCC);
-    stitchBytes.push(enc2[0], enc2[1], enc2[2]);
+/* [r61-stichplan] DST (Tajima): je Bewegung ein Tripel, davor 512 Byte Kopf. Liefert { datei, saetze } (saetze = Tripel ohne Endmarke).
+   Locks are already present in the shared plan, respecting global and per-shape switches. Never add format-only stitches. */
+function _vtSchreibeDst(befehle, plan) {
+  var F = _vtStichFormat('dst'), stitchBytes = [], saetze = null, lastDstX = 0, lastDstY = 0, stitchCount = 0;
+  function satz(dx, dy, sprung, farbe) {
+    var enc = _dstEncodeStitch(dx, dy, sprung, farbe);
+    stitchBytes.push(enc[0], enc[1], enc[2]);
     lastDstX += dx; lastDstY += dy;
     stitchCount++;
   }
-  /* [dst-quality v1] fertige Stitch-Bytes fuer Diagnose exponieren
-     (Memory-Lehre: bei DST-Fragen immer die .dst dekodieren) */
-  try { if (window._lastExportData) window._lastExportData.dstBytes = stitchBytes.slice(); } catch (eDQ) {}
-
-  /* End-of-file marker */
-  stitchBytes.push(0x00, 0x00, 0xF3);
+  function stich(dx, dy) { satz(dx, dy, false, false); }
+  function sprung(dx, dy) { satz(dx, dy, true, false); }
+  _vtBefehleSchreiben(befehle, F, {
+    stich: stich,
+    sprung: sprung,
+    schnitt: function () { sprung(0, 0); sprung(0, 0); sprung(0, 0); },   /* DST kennt keinen Schnittbefehl: drei Spruenge am Ort */
+    farbe: function (dx, dy) { _vtBewegungTeilen(dx, dy, false, F, stich, function (ex, ey) { satz(ex, ey, false, true); }); },   /* Farbwechsel-Tripel traegt die Bewegung mit */
+    ende: function () { saetze = stitchBytes.slice(); stitchBytes.push(0x00, 0x00, 0xF3); }   /* End-of-file marker */
+  });
+  var halfW = plan.halfW, halfH = plan.halfH, colorChanges = plan.farbwechsel;
 
   /* Build 512-byte DST header per Tajima public spec.
      Each field is fixed-length with a trailing \r. Header ends at byte 511
@@ -51433,7 +51821,17 @@ function _stitchExportDstBody(skipDownload, exportOptions) {
   var data = new Uint8Array(512 + stitchBytes.length);
   data.set(header);
   data.set(new Uint8Array(stitchBytes), 512);
-  /* skipDownload (PES-Pfad): nur _lastExportData zaehlt, kein DST-File. */
+  return { datei: data, saetze: saetze };
+}
+
+function _stitchExportDstBody(skipDownload, exportOptions) {
+  var plan = _vtStichplan(skipDownload);
+  if (!plan) return;
+  var dstPts = plan.dstPts, dst = _vtSchreibeDst(_vtPlanBefehle(dstPts), plan), data = dst.datei;
+  /* [dst-quality v1] fertige Stitch-Bytes fuer Diagnose exponieren
+     (Memory-Lehre: bei DST-Fragen immer die .dst dekodieren) */
+  try { if (window._lastExportData) window._lastExportData.dstBytes = dst.saetze; } catch (eDQ) {}
+  /* skipDownload (interne Laeufe): nur _lastExportData zaehlt, kein DST-File. */
   if (skipDownload) return;
   /* Preview is published by its revision-bound loader and never asks to export. */
   if (!(exportOptions && exportOptions.preview) && !_stitchConfirmHoop(dstPts)) return;
@@ -51499,22 +51897,11 @@ function _hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function _stitchExportPesBody(fmt) {
-  /* [export-pec v1] fmt='pec' liefert die ROHE PEC-Datei (#PEC0001 + identischer
-     PEC-Block) - der Block steckt unveraendert in jeder PES; nur Signatur und
-     Dateiendung unterscheiden sich. Default bleibt 'pes' (byte-identisch zu vorher). */
-  fmt = (fmt === 'pec') ? 'pec' : 'pes';
-  /* 1) Pipeline rechnen lassen (befuellt window._lastExportData), OHNE
-     DST-Download \u2014 nur das gewaehlte Format wird heruntergeladen. */
-  window._lastExportData = null;
-  _stitchExportDstBody(true);
-  var ed = window._lastExportData;
-  if (!ed || !ed.dstPts || !ed.dstPts.length) {
-    window._vtToast(window.t('Kein Stickmuster vorhanden \u2014 erst Formen mit Stichtypen anlegen.'));
-    return;
-  }
-
-  if (!_stitchConfirmHoop(ed.dstPts)) return;
+/* [r61-stichplan] PEC-Block (Brother), fuer .pes mit dem gekuerzten PES-Kopf davor, fuer .pec mit der PEC-Signatur. Liefert die Dateibytes.
+   [export-pec v1] fmt='pec' liefert die ROHE PEC-Datei (#PEC0001 + identischer PEC-Block) - der Block steckt unveraendert in jeder PES;
+   nur Signatur und Dateiendung unterscheiden sich. */
+function _vtSchreibePec(befehle, plan, fmt) {
+  var F = _vtStichFormat('pec');
   var out = [];                 /* Byte-Array */
   function u8(v){ out.push(v & 0xFF); }
   function str(s){ for (var i=0;i<s.length;i++) out.push(s.charCodeAt(i) & 0xFF); }
@@ -51535,21 +51922,21 @@ function _stitchExportPesBody(fmt) {
   function writeJump(dx, dy){ writeValue(dx, true, 0x10); writeValue(dy, true, 0x10); }
   function writeTrimjump(dx, dy){ writeValue(dx, true, 0x20); writeValue(dy, true, 0x20); }
 
-  /* Y RE-INVERTIEREN für PEC/PES: die dstPts liegen in DST-Konvention vor (Y bereits
+  /* Y RE-INVERTIEREN für PEC/PES: der Plan liegt in DST-Konvention vor (Y bereits
      invertiert, +Y oben). PEC/PES hat die UMGEKEHRTE Y-Achse (+Y unten) — ohne dieses
-     Flip kommt das Muster auf dem Kopf heraus. bbox, Start-Jump und Deltas leiten
-     sich alle aus diesem geflippten Array ab, daher genügt das Flip hier. */
-  var pts = ed.dstPts.map(function(p){ var q = Object.assign({}, p); q.y = -p.y; return q; });
-  /* Bounding-Box in 0.1mm (dstPts sind bereits zentriert um 0). */
+     Flip kommt das Muster auf dem Kopf heraus. bbox, Start-Jump und Deltas rechnen
+     alle mit gespiegeltem Y (F.ySpiegeln). */
+  /* Bounding-Box in 0.1mm (der Plan ist bereits zentriert um 0). */
   var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-  for (var i=0;i<pts.length;i++){
-    if(pts[i].x<minX)minX=pts[i].x; if(pts[i].x>maxX)maxX=pts[i].x;
-    if(pts[i].y<minY)minY=pts[i].y; if(pts[i].y>maxY)maxY=pts[i].y;
+  for (var i=0;i<befehle.length;i++){
+    var bx = befehle[i].x, by = -befehle[i].y;
+    if(bx<minX)minX=bx; if(bx>maxX)maxX=bx;
+    if(by<minY)minY=by; if(by>maxY)maxY=by;
   }
   var width = Math.round(maxX - minX), height = Math.round(maxY - minY);
 
   /* Farb-Indizes (Brother-Palette) aus der Farbsequenz. */
-  var colorIdx = (ed.colors && ed.colors.length ? ed.colors : ['#000000']).map(function(c){
+  var colorIdx = (plan.colors && plan.colors.length ? plan.colors : ['#000000']).map(function(c){
     var rgb = _hexToRgb(c); return _pecNearestColorIndex(rgb[0], rgb[1], rgb[2]);
   });
 
@@ -51600,55 +51987,25 @@ function _stitchExportPesBody(fmt) {
      (write_jump VOR pec_encode, xx=yy=0; Format nach pyembroidery). */
   writeJump(-Math.round(minX), -Math.round(minY));
 
-  /* Stiche kodieren \u2014 State-Maschine analog pyembroidery pec_encode. xx/yy starten
-     bei 0; jeder dstPt liefert seine ABSOLUTEN 0.1-mm-Koordinaten, das Delta
-     wird gegen die laufende xx/yy-Position gerechnet. */
-  var xx = 0, yy = 0;
+  /* Stiche kodieren \u2014 State-Maschine analog pyembroidery pec_encode: Position startet bei 0,
+     die Deltas kommen aus der gemeinsamen Stufe. Stiche ueber 7 mm teilt sie wie in DST und EXP
+     (format capacity is not a safe sewn length), Spruenge erst an der 12-Bit-Grenze. */
   var jumping = true, colorTwo = true;
-  function splitMove(dx, dy, emitFn){
-    /* Format capacity is not a safe sewn length. Preserve the same 7-mm
-       needle limit as DST/EXP; jumps retain PEC's signed 12-bit capacity. */
-    var sewn = emitFn === writeStitch, cap = sewn ? 70 : 2047;
-    if (sewn && !window._vtR59TeilAlt && Math.hypot(dx, dy) > cap) { var _r59t = _r59Teile(dx, dy, cap); for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) { emitFn(_r59t[_r59i][0], _r59t[_r59i][1]); dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1]; } } /* [r59-e3] */
-    while (sewn ? Math.hypot(dx,dy) > cap : Math.max(Math.abs(dx),Math.abs(dy)) > cap) {
-      var len = sewn ? Math.hypot(dx,dy) : Math.max(Math.abs(dx),Math.abs(dy));
-      var sx = Math.round(dx * cap / len), sy = Math.round(dy * cap / len);
-      if (!sx && !sy) break;
-      emitFn(sx, sy); dx -= sx; dy -= sy;
-    }
-    emitFn(dx, dy);
-  }
-  for (var pi=0; pi<pts.length; pi++){
-    var p = pts[pi];
-    var tx = Math.round(p.x), ty = Math.round(p.y);
-    var dx = tx - xx, dy = ty - yy; xx = tx; yy = ty;
-    if (p.colorChange) {
+  _vtBefehleSchreiben(befehle, F, {
+    /* [r57-pes] B13: pyembroidery setzt nach jedem Sprung mit schraegem Folgestich einen Nullstich, DST nicht. Damit hatte
+       PES 1 bis 7 Nullstiche mehr. Jetzt wie DST: kein eigener Nullstich, Stiche der Laenge null nur als Startstich
+       offener Linien [r56-satin-4] (F.nullstich). Ink/Stitch setzt den Nullstich nach jedem Sprung in DST und PES (gemessen).
+       window._vtR57PesNullAlt = true: bisheriges Muster. */
+    vorStich: function (dx, dy) { if (window._vtR57PesNullAlt && jumping && dx !== 0 && dy !== 0) writeStitch(0,0); jumping = false; },
+    stich: writeStitch,
+    sprung: function (dx, dy) { jumping = true; writeJump(dx, dy); },
+    schnitt: function () { jumping = true; writeTrimjump(0,0); },
+    farbe: function () {
       if (jumping) { writeStitch(0,0); jumping=false; }
       u8(0xFE); u8(0xB0); u8(colorTwo ? 0x02 : 0x01); colorTwo = !colorTwo;
-      continue;
-    }
-    if (p.jump) {
-      jumping = true;
-      /* Only the shared plan's three zero-jump trim marker requests a cut.
-         Ordinary pen-up moves must stay jumps, also with global Trim off. */
-      if (dx===0 && dy===0 && pi+2<pts.length && pts[pi+1].jump && pts[pi+2].jump
-          && Math.round(pts[pi+1].x)===tx && Math.round(pts[pi+1].y)===ty
-          && Math.round(pts[pi+2].x)===tx && Math.round(pts[pi+2].y)===ty) {
-        writeTrimjump(0,0); pi+=2;
-      } else splitMove(dx, dy, writeJump);
-      continue;
-    }
-    /* normaler Stich */
-    /* [r57-pes] B13: pyembroidery setzt nach jedem Sprung mit schraegem Folgestich einen Nullstich, DST nicht. Damit hatte
-       PES 1 bis 7 Nullstiche mehr. Jetzt wie DST: kein eigener Nullstich, Stiche der Laenge null nur mit forceEmit
-       (Startstich offener Linien [r56-satin-4]). Ink/Stitch setzt den Nullstich nach jedem Sprung in DST und PES (gemessen).
-       window._vtR57PesNullAlt = true: bisheriges Muster. */
-    if (window._vtR57PesNullAlt && jumping && dx !== 0 && dy !== 0) { writeStitch(0,0); jumping=false; }
-    jumping = false;
-    if (!window._vtR57PesNullAlt && dx === 0 && dy === 0 && !p.forceEmit) continue;
-    splitMove(dx, dy, writeStitch);
-  }
-  u8(0xFF);   /* END */
+    },
+    ende: function () { u8(0xFF); }   /* END */
+  });
 
   /* Blocklaenge nachtragen (24-bit LE bei lenPos). */
   var blockLen = out.length - blockStart;
@@ -51661,14 +52018,31 @@ function _stitchExportPesBody(fmt) {
   var bitmaps = 1 + colorIdx.length;
   for (var bm=0; bm<bitmaps; bm++) for (var bb=0; bb<228; bb++) u8(0x00);
 
-  var bytes = new Uint8Array(out);
+  return new Uint8Array(out);
+}
+
+/* [r61-stichplan] Download einer fertigen Stickdatei (PES, PEC, EXP). */
+function _vtStickdateiLaden(bytes, endung) {
   var blob = new Blob([bytes], { type: 'application/octet-stream' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = ((docName || 'vektortool-stickerei').replace(/[^a-zA-Z0-9_\-äöüÄÖÜ ]/g,'') || 'vektortool-stickerei') + '.' + fmt; /* [r51-stick] sticken#10: Name wie DST */
+  a.download = ((docName || 'vektortool-stickerei').replace(/[^a-zA-Z0-9_\-äöüÄÖÜ ]/g,'') || 'vektortool-stickerei') + '.' + endung; /* [r51-stick] sticken#10: Name wie DST */
   var downloadURL = a.href;
   try { a.click(); }
   finally { setTimeout(function(){ URL.revokeObjectURL(downloadURL); }, 3000); }
+}
+
+function _stitchExportPesBody(fmt) {
+  /* Default bleibt 'pes'. */
+  fmt = (fmt === 'pec') ? 'pec' : 'pes';
+  /* Derselbe Plan wie fuer DST, nur das gewaehlte Format wird geschrieben und heruntergeladen. */
+  var plan = _vtStichplan(true);
+  if (!plan || !plan.dstPts.length) {
+    window._vtToast(window.t('Kein Stickmuster vorhanden \u2014 erst Formen mit Stichtypen anlegen.'));
+    return;
+  }
+  if (!_stitchConfirmHoop(plan.dstPts)) return;
+  _vtStickdateiLaden(_vtSchreibePec(_vtPlanBefehle(plan.dstPts), plan, fmt), fmt);
 }
 window._stitchExportPesBody = _stitchExportPesBody;
 
@@ -51679,61 +52053,27 @@ window._stitchExportPesBody = _stitchExportPesBody;
    Qualitaets-Regeln wie der DST-Encoder: Tie-In am Design-Anfang, echte Stiche
    ueber 7 mm proportional gesplittet (Fadenbruchrisiko), die DST-Trim-Konvention
    (3 Null-Spruenge am Ort) wird in einen echten EXP-Trim-Code uebersetzt. */
+function _vtSchreibeExp(befehle) {
+  var F = _vtStichFormat('exp'), out = [];
+  function sb(v){ out.push(v < 0 ? (v + 256) & 0xFF : v & 0xFF); }
+  _vtBefehleSchreiben(befehle, F, {
+    stich: function (dx, dy) { sb(dx); sb(dy); },
+    sprung: function (dx, dy) { out.push(0x80,0x04); sb(dx); sb(dy); },
+    schnitt: function () { out.push(0x80,0x80,0x07,0x00); },   /* Trim payload is not a movement. */
+    farbe: function () { out.push(0x80,0x01,0x00,0x00); },
+    ende: function () {}   /* EXP hat keine Endmarke */
+  });
+  return new Uint8Array(out);
+}
 function _stitchExportExpBody() {
-  window._lastExportData = null;
-  _stitchExportDstBody(true);
-  var ed = window._lastExportData;
-  if (!ed || !ed.dstPts || !ed.dstPts.length) {
+  var plan = _vtStichplan(true);
+  if (!plan || !plan.dstPts.length) {
     window._vtToast(window.t('Kein Stickmuster vorhanden — erst Formen mit Stichtypen anlegen.'));
     return;
   }
-  if (!_stitchConfirmHoop(ed.dstPts)) return;
-  var out = [];
-  function sb(v){ out.push(v < 0 ? (v + 256) & 0xFF : v & 0xFF); }
-  function stitch(dx,dy){ sb(dx); sb(dy); }
-  function jump(dx,dy){ out.push(0x80,0x04); sb(dx); sb(dy); }
-  function emitSplit(dx,dy,isJump){
-    var cap = isJump ? 127 : 70;
-    if (!isJump && !window._vtR59TeilAlt && Math.hypot(dx,dy) > cap) { var _r59t = _r59Teile(dx, dy, cap); for (var _r59i = 0; _r59i < _r59t.length - 1; _r59i++) { stitch(_r59t[_r59i][0], _r59t[_r59i][1]); dx -= _r59t[_r59i][0]; dy -= _r59t[_r59i][1]; } } /* [r59-e3] */
-    while (Math.hypot(dx,dy) > cap) {
-      var len = Math.hypot(dx,dy);
-      var sx = Math.round(dx*cap/len), sy = Math.round(dy*cap/len);
-      if (!sx && !sy) break;
-      if (isJump) jump(sx,sy); else stitch(sx,sy);
-      dx -= sx; dy -= sy;
-    }
-    if (isJump) jump(dx,dy); else stitch(dx,dy);
-  }
-  var pts = ed.dstPts;
-  var lastX = 0, lastY = 0;
-  for (var i=0; i<pts.length; i++){
-    var p = pts[i];
-    var px = Math.round(p.x), py = Math.round(p.y);
-    var dx = px - lastX, dy = py - lastY;
-    if (p.colorChange) { out.push(0x80,0x01,0x00,0x00); lastX=px; lastY=py; continue; }
-    if (p.jump) {
-      if (dx===0 && dy===0 && i+2<pts.length && pts[i+1].jump && pts[i+2].jump
-          && Math.round(pts[i+1].x)===lastX && Math.round(pts[i+1].y)===lastY
-          && Math.round(pts[i+2].x)===lastX && Math.round(pts[i+2].y)===lastY) {
-        out.push(0x80,0x80,0x07,0x00);   /* Trim payload is not a movement. */
-        i += 2; continue;
-      }
-      emitSplit(dx,dy,true);
-      lastX=px; lastY=py; continue;
-    }
-    if (dx===0 && dy===0 && (!p.forceEmit || window._vtR58ExpAlt)) continue; /* [r58-exp] Startstich (forceEmit) wie DST und PES behalten */
-    /* Shared plan already contains requested locks; no EXP-only tie-in. */
-    emitSplit(dx,dy,false);
-    lastX=px; lastY=py;
-  }
-  var bytes = new Uint8Array(out);
-  var blob = new Blob([bytes], { type: 'application/octet-stream' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = ((docName || 'vektortool-stickerei').replace(/[^a-zA-Z0-9_\-äöüÄÖÜ ]/g,'') || 'vektortool-stickerei') + '.exp'; /* [r51-stick] sticken#10: Name wie DST */
-  var downloadURL = a.href;
-  try { a.click(); }
-  finally { setTimeout(function(){ URL.revokeObjectURL(downloadURL); }, 3000); }
+  if (!_stitchConfirmHoop(plan.dstPts)) return;
+  /* Shared plan already contains requested locks; no EXP-only tie-in. */
+  _vtStickdateiLaden(_vtSchreibeExp(_vtPlanBefehle(plan.dstPts)), 'exp');
 }
 window._stitchExportExpBody = _stitchExportExpBody;
 
@@ -53145,7 +53485,7 @@ window.__LINEA_DEBUG__ = {
       <span id="dstvHoopWarn" style="display:none" role="status" aria-live="polite" title=""><span aria-hidden="true">&#x26A0;</span> <span id="dstvHoopWarnTxt"></span></span>
     </div>
     <button id="dstvPlayBtn" title="Play/Pause (Space)">▶</button>
-    <label for="dstvSpeed" style="color:var(--dstv-muted);font-size:var(--fs-sm);">Speed</label><!-- [r54.2-layout-4] for= -->
+    <label for="dstvSpeed" style="color:var(--dstv-muted2);font-size:var(--fs-sm);">Speed</label><!-- [r54.2-layout-4] for= -->
     <select id="dstvSpeed" class="dstv-speed">
       <option value="100">100×</option>
       <option value="500" selected>500×</option>
@@ -53814,7 +54154,7 @@ window.__LINEA_DEBUG__ = {
         if (_dstvState.showDots !== false && prevTS && tr.type !== 'jump' && prevTR && prevTR.type !== 'jump') {
           var tdx = tpt.x - prevTS.x, tdy = tpt.y - prevTS.y;
           var tlen = Math.hypot(tdx, tdy);
-          if (tlen > 0.5) {
+          if (tlen > 6) { /* [r61.1-design V5] war 0.5: bei kleiner Ansicht (Stich unter 6 px) überlappen die Ticks benachbarter Reihen und decken alle Garnfarben schwarz zu. Nur Darstellung. */
             /* Senkrechter Tick zur Stich-Richtung */
             var nx = -tdy / tlen * tickLen * 0.5;
             var ny =  tdx / tlen * tickLen * 0.5;
@@ -55181,7 +55521,7 @@ window.__LINEA_DEBUG__ = {
          Gilt nur, solange seit dem eigenen Schritt kein anderer pu/Undo kam (oberster Stapeleintrag gleich). */
       window._vtDgpKeyGroup = null;
       window._vtDgpGrouped = function (c) { var g = window._vtDgpKeyGroup, us = window.undoStack;
-        return !!(c && !window._dgpSliderActive && g && g.c === c && Date.now() - g.t < 1000 && us && us.length && us[us.length - 1] === g.top); };
+        return !!(c && !window._dgpSliderActive && g && g.c === c && Date.now() - g.t < 1000 && us && us.length && (window._vtR61Gleich ? window._vtR61Gleich(us[us.length - 1], g.top) : us[us.length - 1] === g.top)); }; /* [r61-speicher] */
       window._vtDgpMark = function (c) { var us = window.undoStack;
         window._vtDgpKeyGroup = (c && !window._dgpSliderActive && us && us.length) ? { c: c, t: Date.now(), top: us[us.length - 1] } : null; };
       function _dgpApplyTextParam(prop,value,control) {
@@ -55245,15 +55585,15 @@ window.__LINEA_DEBUG__ = {
           barHtml = '<div class="dgp-bar"><div class="dgp-fill" style="width:25%;background:var(--usp);"></div></div>';
         } else if (phase === 'computing') {
           label = '⚙ Berechne Stiche…';
-          color = '#c87b1c';
+          color = '#9a6410'; /* [r61.1-design V6] Textfarben >= 4,5:1, Balken unverändert */
           barHtml = '<div class="dgp-bar"><div class="dgp-indet" style="background:linear-gradient(90deg,transparent,#c87b1c,transparent);"></div></div>';
         } else if (phase === 'done') {
           label = '✓ Vorschau aktualisiert';
-          color = '#2f8f4f';
+          color = '#256b3d';
           barHtml = '<div class="dgp-bar"><div class="dgp-fill" style="width:100%;background:#2f8f4f;"></div></div>';
         } else {
           label=message||'Vorschau nicht aktualisiert';
-          color=phase==='error'?'#b83d1a':'#c87b1c';barHtml='';
+          color=phase==='error'?'#b83d1a':'#9a6410';barHtml='';
         }
         if(message)label=message;
         label=String(label||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -55261,7 +55601,7 @@ window.__LINEA_DEBUG__ = {
         dgpStatus.style.fontStyle = 'normal';
         dgpStatus.innerHTML =
           '<div style="display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-xs);margin-bottom:3px;">'
-            + '<span>' + label + '</span>'
+            + '<span>' + (phase==='error'?'<span aria-hidden="true">✕ </span>':phase==='stale'?'<span aria-hidden="true">⚠ </span>':'') + label + '</span>' /* [r61.1-design V6c] Zeichen als eigener Knoten vor dem Text (nur Fehler und veraltet), der Text bleibt für den Übersetzer unverändert; nicht vorgelesen */
             + (typeof pct === 'number' ? '<span style="font-family:\'SF Mono\',Menlo,monospace;">' + Math.round(pct) + ' %</span>' : '')
           + '</div>' + barHtml;
       }
@@ -60474,7 +60814,7 @@ _boxBtnEl.addEventListener('click', function() {
          tracerModal NICHT separat (liegt in tracerOverlay); shortcutsPopup/
          infoPopup bewusst NICHT (Popover, kein Blocker, Escape schliesst). */
       (function () {
-        var MODALS = ['dstvModal', 'tracerOverlay', 'importChoiceOverlay'];
+        var MODALS = ['dstvModal', 'tracerOverlay', 'importChoiceOverlay', 'laserCutOverlay']; /* [r61.1-design V2] Laser-Dialog: Tab blieb nicht im Dialog */
         var SEL = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
         var lastFocus = null, active = null;
         function visible(el) {
@@ -60512,6 +60852,7 @@ _boxBtnEl.addEventListener('click', function() {
         function open(m) {
           if (active === m) return;
           active = m; lastFocus = document.activeElement;
+          if (m.id === 'laserCutOverlay') lastFocus = document.getElementById('exportMenuBtn') || lastFocus; /* [r61.1-design V2b] Auslöser liegt im zugeklappten Menü */
           if (!m.getAttribute('role')) m.setAttribute('role', 'dialog');
           m.setAttribute('aria-modal', 'true');
           var f = foc(m), tgt = f[0] || m;
@@ -63581,9 +63922,10 @@ window._vtToast = function(msg, type){ type = type || 'info';
   /* Gleiche Meldung ersetzen statt stapeln, hoechstens 3 Toasts gleichzeitig */
   Array.prototype.slice.call(w.children).forEach(function(o){ if (o.textContent === txt) w.removeChild(o); });
   while (w.children.length >= 3) w.removeChild(w.firstChild);
-  var c = {info:'#3f7191', success:'#6a994e', warn:'#c87b1c', error:'#c44a3c'};
+  var c = {info:'#3f7191', success:'#4e7539', warn:'#9a6410', error:'#c44a3c'}; /* [r61.1-design V6] weisse Schrift: success/warn waren 3,3:1 */
   var el = document.createElement('div'); el.textContent = txt;
   el.style.cssText = 'pointer-events:none;max-width:80vw;padding:10px 16px;border-radius:8px;color:#fff;font-size:13px;line-height:1.35;box-shadow:0 4px 16px rgba(0,0,0,0.18);background:' + (c[type]||c.info) + ';opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;';
+  el.setAttribute('data-vt-typ', type); /* [r61.1-design V6b] Zeichen per CSS, textContent bleibt gleich */
   w.appendChild(el);
   requestAnimationFrame(function(){ el.style.opacity='1'; el.style.transform='none'; });
   /* Anzeigedauer nach Textlaenge: mind. 3 s, ca. 60 ms pro Zeichen, hoechstens 15 s */
@@ -64233,6 +64575,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-23', t:'VT-20261223-local-r61.1', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r60', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r59', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r58.1', c:null},

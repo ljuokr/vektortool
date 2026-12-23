@@ -10,12 +10,16 @@ entirely in your browser - a single HTML file, no server.
 
 ## Release status
 
-The 8 December 2026 release uses the tested `VT-20261208-local-r60` build
+The 23 December 2026 release uses the tested `VT-20261223-local-r61.1` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `42926cbd9b4790facae23f7635a41d188150ba88a1160e5ed462f6996c097943`).
-r60 changes only the groundwork: undo now skips empty steps after number fields, the embroidery cache recalculates for every setting
-that changes stitches, and project files carry a format number with a notice for projects from newer versions. Embroidery files are
-byte-identical to r59. Embroidery has not yet been tested on a physical machine.
+to the tested file; SHA-256 `0d5dc98b02262daf71d02207c1bbe0538b5071579e07ed19031d3c741555209a`).
+r61.1 repairs fill stitch faults found by random testing (chains of very short stitches in narrow teeth, an overlong stitch and
+stacked needle points in spiral fills, an almost empty area where two areas touch at a corner), makes the undo history use far less
+memory, and fixes six small interface faults (label of the active Pattern/Embroidery button, keyboard focus in the laser dialog,
+Save on an iPad in portrait, embroidery preview at small sizes, contrast of small texts, signs for errors and warnings).
+Embroidery has not yet been tested on a physical machine.
+r60 changed only the groundwork: undo skips empty steps after number fields, the embroidery cache recalculates for every setting
+that changes stitches, and project files carry a format number with a notice for projects from newer versions.
 r59 split satin lettering into strokes where this is safe (fewer trims, less stacked thread), tied in and off every thread section
 of traced line drawings and photos, split long stitches into equal parts, left out specks below 1 mm in traced line drawings
 while keeping dotted lines, and added running stitch for small lettering.
