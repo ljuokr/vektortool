@@ -12,14 +12,15 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 23 December 2026 release uses the tested `VT-20261223-local-r61.1` build
+The 24 December 2026 release uses the tested `VT-20261223-local-r62` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `0d5dc98b02262daf71d02207c1bbe0538b5071579e07ed19031d3c741555209a`).
-r61.1 repairs fill stitch faults found by random testing (chains of very short stitches in narrow teeth, an overlong stitch and
-stacked needle points in spiral fills, an almost empty area where two areas touch at a corner), makes the undo history use far less
-memory, and fixes six small interface faults (label of the active Pattern/Embroidery button, keyboard focus in the laser dialog,
-Save on an iPad in portrait, embroidery preview at small sizes, contrast of small texts, signs for errors and warnings).
+to the tested file; SHA-256 `5d104fabae522f68cd9a539a1a65a251cf3fa4fd4e375c334b9023ef64c72f2d`).
+r62 splits satin lettering from 10 mm into satin columns with a new core (far fewer trims and short stitches), adds mitres at sharp
+satin corners, stitches the outer ring of spiral fills completely, shows the numbers of the exported file in the embroidery view,
+makes all controls at least 44 px on touch devices and keeps Save visible in right-to-left languages on narrow windows.
 Embroidery has not yet been tested on a physical machine.
+r61.1 repaired fill stitch faults found by random testing, made the undo history use far less memory and fixed six small interface
+faults.
 r60 changed only the groundwork: undo skips empty steps after number fields, the embroidery cache recalculates for every setting
 that changes stitches, and project files carry a format number with a notice for projects from newer versions.
 r59 split satin lettering into strokes where this is safe (fewer trims, less stacked thread), tied in and off every thread section

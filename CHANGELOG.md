@@ -1,5 +1,53 @@
 # Changelog
 
+## 24 December 2026 — r62
+
+Release build `VT-20261223-local-r62`, byte-identical to the tested local file
+(SHA-256 `5d104fabae522f68cd9a539a1a65a251cf3fa4fd4e375c334b9023ef64c72f2d`).
+r62 follows r61.1. It changes how satin lettering, sharp satin corners and spiral fills are stitched, makes the embroidery view show
+the numbers of the exported file, and makes the interface usable by touch. The stitch cache version changes from 285 to 286, so
+all designs are recalculated once.
+
+New and changed:
+- Satin lettering from 10 mm font size is split into satin columns by a new core: hairlines and serifs are stitched as columns at
+  least 0.8 mm wide. Measured on 169 lettering cases: trims 1803 → 410, stitches below 0.5 mm 15,095 → 1,148, no case stacks more
+  than 8 needle points unless it already did. Below 10 mm lettering is stitched as in r61.1, because the new core looked
+  rougher at 6 mm. In Firefox this lettering now calculates about twice as fast.
+- Satin bands and satin outlines get a mitre at sharp corners. Closed shapes start in the middle of their longest edge, so every
+  sharp corner can get one. Wide bands keep their full width up to the tip.
+- Spiral fills: the outermost ring is now stitched completely (it used to drift inwards during the first turn), rings of
+  different shape are no longer chained, and narrow ridges get their own cover. Free area at the edge of the changed random fills
+  drops to about an eighth.
+- The embroidery view takes its numbers from the same stitch plan as the export: "Jumps" now counts real jumps instead of jump
+  records, and there is a new line "Trims". The check formerly called jump/stitch ratio is now "Jump commands per stitch".
+- Touch devices: every control in the main view, the panels and the dialogs is at least 44 px, no text is below 11 px, and the
+  colour palette always fits the window. With a mouse nothing changes. On an iPad the drawing area is 41 px lower in return.
+- Arabic, Hebrew and Persian: Save, Import and Delete stay visible in windows 600 to 1023 px wide.
+
+Fixed (faults in r61.1 and earlier):
+- When an old, unreadable saved state was repaired on loading, the first automatic save replaced it without keeping a copy. The
+  original is now kept once as a saved state.
+- Very large pixel-like spiral fills could stop with "calculation limit reached"; they now finish.
+- The autosave kept a second copy of the project in memory.
+
+Some individual shapes are slightly worse, all within the limits used for testing: 14 of 363 words have one trim more, a few
+fills have one or two trims more or slightly more short stitches, and some satin tips have 0.06 to 0.12 mm more distance between
+stitches. Satin lettering below 10 mm can still sit up to 1.3 mm beside the drawn text in multi-word lines (since r59).
+
+The new texts are machine-translated and not yet checked by native speakers.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 23 and 24 December 2026). The
+computer slept during the run; the two runs this disturbed were repeated singly and pass. Compared with r61.1, 724 of 842
+embroidery files (DST and PES) are byte-identical and 118 differ, all in the expected places: satin lettering from 10 mm, spiral
+fills, and one satin outline with mitres. Photo motifs, material tests and non-satin lettering are byte-identical. In the stitch
+matrix the uncovered area drops from 53.3 to 39.6 mm² at the same number of trims; one case has one trim more. Ten designs give
+byte-identical files when calculated twice and with a four times throttled CPU. Random-shape tests (9,000 shapes, 1,200 fills)
+find no new serious fault. A timing test of ten satin letters is not slower in Chrome and about twice as fast in Firefox. 211
+embroidery files of this run were read with an independent reader (pyembroidery, Ink/Stitch command line): all read without
+messages and give the same needle points. Each branch was reviewed independently before merging. Known deviations are unchanged:
+one SVG text layout case per browser (T03) and the travel length of one small tatami text in Firefox (T23). Embroidery has not
+been checked on a physical machine, the touch layout not on a physical iPad.
+
 ## 23 December 2026 — r61.1
 
 Release build `VT-20261223-local-r61.1`, byte-identical to the tested local file

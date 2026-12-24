@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261223-local-r61.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261223-local-r62 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -1813,10 +1813,16 @@ body.layer-panel-open #rsidebar #rsActions { display:none !important; }
 #topbarScrollHint{position:fixed;top:0;right:0;width:34px;height:var(--topbar-h);z-index:101;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:var(--fs-2xl);color:var(--ac);background:linear-gradient(90deg,rgba(255,255,255,0),var(--panel) 70%);pointer-events:none;transition:opacity .2s;opacity:0;border:0;margin:0;font-family:inherit;line-height:1;cursor:pointer;}
 /* [ansicht-zoom-touch] Pfeil ist ein Knopf, klickbar nur solange sichtbar */
 #topbarScrollHint.vt-on{pointer-events:auto;}
+/* [r62-design V4-RTL] In RTL läuft die Leiste nach links weiter: Pfeil gespiegelt (das Zeichen › spiegelt sich in RTL selbst), Verlauf zur Gruppe hin.
+   Die Lage setzt 30-designfixes2026.js: bei fixierter Gruppe in deren rechten Innenabstand, sonst an den linken Rand. */
+html[dir="rtl"] #topbarScrollHint{right:auto;left:0;justify-content:flex-start;padding-right:0;padding-left:6px;background:linear-gradient(270deg,rgba(255,255,255,0),var(--panel) 70%);}
 #topbar::-webkit-scrollbar{height:6px;}
 /* [r61.1-design V4] Schmale Fenster (iPad hochkant): Gruppe Pfade/Datei klebt am Leistenende, damit Speichern, Import und Löschen sichtbar bleiben.
-   Rechts 34px Platz für den Scroll-Pfeil. Nicht bei RTL: WebKit setzt sticky in RTL-Scrollbereichen falsch (Gruppe mitten in der Leiste, verdeckt Spiegeln/Nachzeichnen). */
-@media (min-width:600px) and (max-width:1023px){html:not([dir="rtl"]) #topbar .tb-right{position:sticky;inset-inline-end:calc(-1 * var(--space-5));z-index:2;align-self:stretch;display:flex;align-items:center;background:var(--panel);margin-inline-end:calc(-1 * var(--space-5));padding-right:34px;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25);}html:not([dir="rtl"]) #topbar{scroll-padding-inline-end:300px;}}
+   Rechts 34px Platz für den Scroll-Pfeil. Nicht bei RTL: WebKit setzt sticky in RTL-Scrollbereichen falsch (Gruppe mitten in der Leiste, verdeckt Spiegeln/Nachzeichnen).
+   [r62-design V4-RTL] RTL darum mit position:fixed am linken Rand (Leiste ist selbst fixed oben, ohne transform): rechnet in allen drei Engines gleich.
+   Innenabstand links (285px, Gruppe hat rechts 34px für den Pfeil) hält den Platz frei, damit die letzten Werkzeuge unter der Gruppe hervorscrollen. Nicht ::after: Firefox zählt den
+   Platzhalter in RTL nicht zur Scrollbreite. 244px reicht für ar/he/fa (Gruppe 219-231px breit) und erzeugt bei 1000px noch keinen Scrollbereich. */
+@media (min-width:600px) and (max-width:1023px){html:not([dir="rtl"]) #topbar .tb-right{position:sticky;inset-inline-end:calc(-1 * var(--space-5));z-index:2;align-self:stretch;display:flex;align-items:center;background:var(--panel);margin-inline-end:calc(-1 * var(--space-5));padding-right:34px;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25);}html:not([dir="rtl"]) #topbar{scroll-padding-inline-end:300px;}html[dir="rtl"] #topbar .tb-right{position:fixed;top:0;left:0;height:var(--topbar-h);z-index:2;align-items:center;background:var(--panel);padding-inline:34px var(--space-5);box-shadow:8px 0 8px -8px rgba(0,0,0,.25);}html[dir="rtl"] #topbar{padding-left:285px;scroll-padding-inline-end:300px;}}
 /* [r61.1-design V4b] Per Tab fokussierte Knöpfe nicht unter der klebenden Gruppe stehen lassen (LTR; bei RTL verdeckte die Variante in WebKit den Sprachknopf) */
 /* C: Label-Lesbarkeit */
 .tb-stack .tb-label{font-size:var(--fs-sm);}
@@ -12445,17 +12451,19 @@ function _vtStoreSave(raw) {
             else saveDraft(null);
           }
           else if(current&&_vtNoMirFlags(_vtAutoSavePayload(current))===_vtNoMirFlags(_vtAutoSavePayload(raw))){set({raw:current});} /* [r52-fixreview] Spiegel-Ein/Aus allein ist keine Änderung */
-          else {store.put(raw,'main');set({raw:raw,changed:true});}
+          else {var roh=!!s.rohRaw&&current===s.rohRaw;if(roh)store.put(current,'recovery:auto:previous'); /* [r62-rohsicherung] fester Platz: eine weitere Reparatur oder Umrechnung ersetzt ihn, es kommt höchstens eine Kopie dazu */
+            store.put(raw,'main');set({raw:raw,changed:true,roh:roh});}
         } catch(_){try{store.transaction.abort();}catch(alreadyFinished){/* Do not turn an already-aborted transaction into an uncaught UI error. */}}
       };
     }).then(function(result){
       if(s.resetPaused)return false;
       if(result.adopt&&s.editRevision!==revision){s.pending=true;window._autoSaveOk=false;return;} /* [r53-fix2] seit Speicherbeginn geändert: nicht übernehmen, nächstes Speichern erkennt den Konflikt und legt den Entwurf an */
-      s.expected=result.raw;s.conflict=!!result.conflict;s.saveFailed=false;
+      s.expected=result.raw;s.conflict=!!result.conflict;s.saveFailed=false;if(result.roh)s.rohRaw=null; /* [r62-rohsicherung] */
       if(result.adopt){try{_vtStoreRestore(result.raw);}catch(_){s.conflict=true;}} /* [r53-ux] E2 */
       if(result.conflict){s.draftKey=result.draftKey;s.draftExpected=result.draftRaw;s.hasDrafts=true;_vtStoreDraftPointer(result.draftKey);}
       else {if(!s.resumeDraft)_vtStoreDraftPointer(null);s.draftKey=null;s.draftExpected=null;}
       s.pending=s.latest!==raw||s.editRevision!==revision;window._autoSaveOk=!s.pending&&!s.conflict;
+      if(!s.pending&&!window._vtR62LatestAus)s.latest=null; /* [r62-speicher] gesichert, nichts mehr ausstehend: die zweite Projektkopie freigeben (Download ruft _autoSave() und setzt sie neu) */
       if(result.changed||result.conflict)_vtStoreSignal();_vtAutoSaveNotice();
     },function(error){_vtStoreFailure();return {error:error};});
   });
@@ -12547,6 +12555,9 @@ function _vtStoreBoot() {
     }
     if(raw)try{_vtStoreRestore(raw);}catch(_){s.restoreFailed=true;s.conflict=true;s.backups=[{raw:raw,writer:'main',stamp:'main'}];}
     s.mode='idb';s.expected=loaded.main;s.saveFailed=false;s.pending=true;window._autoSaveOk=false;
+    /* [r62-rohsicherung] Hat das Laden den Stand repariert oder umgerechnet (Inhalt jetzt anders als gespeichert), überschreibt das erste
+       Speichern main. Den Rohstand dort vorher unverändert als gesicherten Stand ablegen (wie «Wiederherstellen»), nur dieses eine Mal. */
+    if(raw&&raw===loaded.main&&!s.restoreFailed&&!window._vtR62RohsicherungAus)try{if(_vtNoView(_vtAutoSavePayload(JSON.stringify(_vtProjectSnapshot())))!==_vtNoView(_vtAutoSavePayload(raw)))s.rohRaw=raw;}catch(_){}
     if(!raw)s.emptyBootBaseline=_vtAutoSavePayload(JSON.stringify(_vtProjectSnapshot()));
     if(window.BroadcastChannel)try{s.channel=new window.BroadcastChannel('vt-offline-20260909-projects');s.channel.onmessage=_vtStoreCheck;}catch(_){}
     _vtStoreGate(false);_vtAutoSaveNotice();
@@ -37686,7 +37697,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 285; /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 286; /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -38429,7 +38440,7 @@ window._stitchRecalcAllChunkedAsync = async function(progressCb, shouldCancel) {
    Jeder Teil bleibt bei Standardwerten leer, damit gewöhnliche Formen ihren Schlüssel behalten. */
 function _r60KeyAnhang(shape, st, params) {
   var a = '';
-  if (window._vtR61Fuge && st.type !== 'running' && st.type !== 'bean') a += '|fg' + (Number(window._vtR61FugeSpitze) || '') + ':' + (Number(window._vtR61FugeMinWinkel) || ''); /* [r61-fuge] Fuge an spitzen Ecken (Satinband, Satin-Umriss) */
+  if (!window._vtR62FugeAus && window._vtR61Fuge !== false && st.type !== 'running' && st.type !== 'bean') a += '|fg2' + (Number(window._vtR61FugeSpitze) || '') + ':' + (Number(window._vtR61FugeMinWinkel) || '') + (window._vtR62FugeStartAlt ? ':sa' : ''); /* [r61-fuge] [r62-fuge] Fuge an spitzen Ecken, ab r62 Standard. Ausgeschaltet bleibt der Schluessel wie r61.1 */
   if (st.type === 'fill') {
     if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
     if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
@@ -38439,9 +38450,15 @@ function _r60KeyAnhang(shape, st, params) {
     if (tr && (tr.enabled === false || tr.thresholdMM !== DST_TRIM_DEFAULT_MM)) a += '|trim:' + (tr.enabled === false ? 'aus' : tr.thresholdMM);
     if (window._stitchGlobal && window._stitchGlobal.deComb === false) a += '|dc0';
     if (window._vtR61MikroAus) a += '|r61m0'; /* [r61-mikro] Testschalter */
+    if (window._vtR62MikroAlt || Number(window._vtR62MikroTol) > 0) a += '|r62m:' + (window._vtR62MikroAlt ? 'alt' : Number(window._vtR62MikroTol)); /* [r62-mikro] Testschalter */
     if (window._vtR61WegAus) a += '|r61w0'; /* [r61-spirale-weg] Testschalter */
     if (window._vtR61DeckelAus) a += '|r61d0'; /* [r61-deckel] Testschalter */
     if (window._vtR61InselAus) a += '|r61i0'; /* [r61-insel] Testschalter */
+    if (window._vtR62GratAus) a += '|r62g0'; /* [r62-grat] Testschalter */
+    if (Number(window._vtR62GratMin) > 0) a += '|r62gm:' + Number(window._vtR62GratMin); /* [r62-grat] Testschalter */
+    if (window._vtR62Ring0Alt) a += '|r62r0'; /* [r62-ring0] Schalter */
+    if (window._vtR62SpiralAlt) a += '|r62s0'; /* [r62-spirale] Schalter */
+    if (window._vtR62KetteMin !== undefined && window._vtR62KetteMin !== null) a += '|r62k:' + (Number(window._vtR62KetteMin) || 0); /* [r62-spirale] kurze Kindringe ohne Trennung */
     if (window._vtR61SpiralAn) a += '|r61s:' + (Number(window._vtR61SpiralAn) > 0 ? Number(window._vtR61SpiralAn) : 6); /* [r61-spirale] Schalter */
   } else if (st.type === 'satincol' || st.type === 'satin') {
     if (!st._strokeBand) a += '|nb';
@@ -38480,7 +38497,7 @@ function _stitchCacheKey(shape, st) {
       /* [VT-TEXT-SATIN v1] Text-Stichart (Satin/Tatami/Laengs) in den Cache-Key,
          sonst greift ein Wechsel nicht (gleicher Key -> _stitchRecalc returnt frueh). */
       (shape.type === 'text' ? ('text-stitches-v6-word-gaps|ts:' + (shape.textStitch || 'tatami')) : '') +
-      ((shape.type === 'text' && (shape.textStitch || 'tatami') === 'satin' && !window._vtR59ZerlegungAus && !(shape.onPath && shape.pathId)) ? '|z59' : '') /* [r59-zerlegung-4] */ +
+      ((shape.type === 'text' && (shape.textStitch || 'tatami') === 'satin' && !window._vtR59ZerlegungAus && !(shape.onPath && shape.pathId)) ? ('|z59' + (_r62ZerlegungAn(shape) ? '|z62' : '')) : '') /* [r59-zerlegung-4] [r61-zerlegung] [r62-zerlegung-standard] [r62-zerlegung-grenze] unter der Grössengrenze derselbe Schlüssel wie mit Schalter aus, die Stiche sind dann dieselben */ +
         (shape.type === 'text' && shape.textStitch === 'lauf' ? '|r58:' + (Number(params.laufLength) || 1.3) + ':' + (params.runStyle === 'bean' ? 'b' : 'l') + ':' + (Number(window._vtR58LaufLen) || 0) + (window._vtR59LaufGuardAn ? ':g' : '') + (_r59LaufText(shape) ? '' : ':tatami') : '') /* [r58-schrift-klein] [r59] */
     ].join('|');
   } else if (st.type === 'running') {
@@ -38740,6 +38757,26 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
   var _r58R = (_r57Arm && _r57Arm.rails) || null; /* [r58-saeule] zwei Schienen (gleich viele Punkte), P = Mittellinie */
   if (_r57Arm) { P = _r57Arm.P.slice(); closed = false; n = P.length; }
   else if (window._vtR57SpitzeAn && !window._vtR57SpitzeOff && window._vtR57Spitze !== 'faecher') { /* [r57-fix1-aus] Fuge nur mit _vtR57SpitzeAn */ var _r57sp = _r57SatinSpitzen(shape, pitchMM, widthMM, P, closed, half); if (_r57sp) return _r57sp; }
+  /* [r62-fuge] Geschlossenes Band mit Fuge: liegt an Punkt 0 oder am letzten Punkt eine Fugen-Ecke, beginnt das Band auf der Mitte der
+     laengsten Kante. So treffen Anfang und Ende auf einer Geraden zusammen, und jede Ecke kann eine Fuge bekommen (bisher nicht die
+     beiden Ecken an der Schlusskante). Schalter _vtR62FugeStartAlt = bisheriger Bandbeginn. */
+  var _r62mitte = false;
+  if (closed && !_r57Arm && !_r58R && n >= 3 && _r62FugeAn(shape) && !window._vtR62FugeStartAlt) {
+    var _r62e = _r61FugeEcken(P, true, half), _r62k = -1, _r62l = 0;
+    var _r62hat = function (k) { return _r62e.liste.some(function (E) { return E.i === k; }); };
+    var _r62spitz = function (k) { var a0 = P[(k - 1 + n) % n], v0 = P[k], b0 = P[(k + 1) % n], ux = v0.x - a0.x, uy = v0.y - a0.y, wx = b0.x - v0.x, wy = b0.y - v0.y;
+      return (ux * wx + uy * wy) < 0.05 * Math.hypot(ux, uy) * Math.hypot(wx, wy); };
+    /* nur, wenn jede spitze Ecke der Form eine Fuge bekommt: der neue Bandbeginn verschiebt die Lage aller Sprossen, eine Ecke ohne Fuge
+       (Faecher, Kehle zweier Boegen) stickte dann anders als bisher, an Punkt 0 wanderte sie zudem von der Naht in den Lauf */
+    var _r62alle = !!_r62e; for (var _r62j = 0; _r62alle && _r62j < n; _r62j++) if (_r62spitz(_r62j) && !_r62hat(_r62j)) _r62alle = false;
+    if (_r62alle && (_r62hat(0) || _r62hat(n - 1))) {
+      for (var _r62q = 0; _r62q < n; _r62q++) { var _r62b = P[(_r62q + 1) % n], _r62d = Math.hypot(_r62b.x - P[_r62q].x, _r62b.y - P[_r62q].y); if (_r62d > _r62l + 1e-9) { _r62l = _r62d; _r62k = _r62q; } }
+      if (_r62k >= 0) {
+        var _r62c = P[(_r62k + 1) % n], _r62M = { x: (P[_r62k].x + _r62c.x) / 2, y: (P[_r62k].y + _r62c.y) / 2 };
+        P = [_r62M].concat(P.slice(_r62k + 1), P.slice(0, _r62k + 1)); n = P.length; _r62mitte = true;
+      }
+    }
+  }
   /* [end-clean v1] UEBER-DICHTE Eingangs-Samples gleichmaessig nachsamplen.
      Ursache des "unruhigen Endes": ein Bezier-Handle am offenen Ende erzeugt am
      Kurvenstart winzige Segmente (~0,1mm) -> die Stiche dort werden winzig und
@@ -38791,6 +38828,10 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
       }
       out2.push({ x: bx, y: by });
     }
+    if (_r62mitte) { /* [r62-fuge] Schlusskante (zweite Haelfte der Startkante) ebenso unterteilen, die Naht liegt auf einer Geraden */
+      var zx = P[0].x - P[n - 1].x, zy = P[0].y - P[n - 1].y, zl = Math.hypot(zx, zy);
+      if (zl > target * 1.5) { var zk = Math.ceil(zl / target); for (var zm = 1; zm < zk; zm++) out2.push({ x: P[n - 1].x + zx * zm / zk, y: P[n - 1].y + zy * zm / zk }); }
+    }
     if (out2.length > n) { P = out2; n = P.length; }
   })();
   var EC = closed ? n : (n - 1); /* Anzahl Kanten */
@@ -38809,7 +38850,7 @@ function _stitchMiterBandPoints(shape, pitchMM, widthMM, _r57Arm) { /* [r57-umri
      = Sonnenstrahl-Faecher). Auf geraden/sanften Stellen bleibt die Breite konstant. */
   /* [r61-fuge] Fuge an spitzen Ecken als oertlicher Ersatz der Sprossen in der Eckzone (siehe _r61FugeEcken). Kanten, Breite und Lauf
      der Sprossen bleiben wie ohne Fuge: Verjuengung und gegenseitige Verschmaelerung der Schenkel wirken nur innerhalb der Eckzone. */
-  var _r61fz = (window._vtR61Fuge && !_r57Arm && !_r58R && shape.type !== 'text') ? _r61FugeEcken(P, closed, half) : null;
+  var _r61fz = (_r62FugeAn(shape) && !_r57Arm && !_r58R) ? _r61FugeEcken(P, closed, half) : null;
   var hw = new Array(n);
   for (var i = 0; i < n; i++) hw[i] = half;
   (function () {
@@ -39140,6 +39181,8 @@ function _r57ClipRungs(rungs, clips, minLen) {
    - frei: kein anderes Pfadstueck naeher an der Ecke als Zonenradius + Bandbreite;
    - die Zonen benachbarter Ecken ueberlappen nicht (sonst beide ohne Fuge).
    Rueckgabe { liste, cum, tot } oder null (keine Ecke mit Fuge). */
+/* [r62-fuge] Fuge an spitzen Ecken ab r62 Standard (nicht fuer Schrift). Abschalten: window._vtR62FugeAus = true (Stiche wie r61.1). */
+function _r62FugeAn(shape) { return !window._vtR62FugeAus && window._vtR61Fuge !== false && !(shape && shape.type === 'text'); }
 function _r61FugeEcken(P, closed, half) {
   var n = P.length, mm = _mm2px(1), i, j, c, cum = [0];
   if (n < 3 || !(half >= 0.7 * mm)) return null; /* Band unter 1,4 mm: die Spitzensprossen waeren kuerzer als ein Stich von 0,5 mm */
@@ -45199,7 +45242,7 @@ function _buildInteriorTravelRouter(pInside, outline) {
    ungestickte ungerade Schleife (später verdeckt), die auswärts-Connectoren
    nur je ~1 Reihenbreite über Gesticktes (kleine Naht-Linie, wie Kontur-Fill).
    Idee: Connected Fermat Spirals (Zhao u.a.), eigene Implementierung. */
-function _fermatChainPath(chain, stLen) {
+function _fermatChainPath(chain, stLen, halt0) {
   var nf = chain.length; if (nf < 2) return null;
   /* [kontur-kreis v1] Ringe an der Naht EXAKT aufschneiden (interpolierter Punkt auf dem
      naechstgelegenen Segment) statt am naechsten VORHANDENEN Punkt: der Stich-Versatz
@@ -45267,9 +45310,14 @@ function _fermatChainPath(chain, stLen) {
   }
   function walkSpiral(kFrom, kTo) {   /* ein Umlauf entlang Ring kFrom, dabei zu kTo driften; kTo<0 = voller Ring */
     var lp = cut[kFrom], m = lp.length;
+    /* [r62-ring0] Der Aussenring driftete über den ganzen Umlauf zu Ring 2, der Rand war nur am Anfang gedeckt (heller Rand
+       0,1 bis 0,2 mm, Buchstabe P f2-354). Jetzt bleibt der Faden auf Ring 0 und wechselt erst auf den letzten vier Stichlängen
+       zu Ring 2. Nur für Ketten, die am Formrand beginnen (halt0, Ebene 0), innere Ketten driften wie bisher. window._vtR62Ring0Alt: alter Drift. */
+    var w0 = 1;
+    if (halt0 && kFrom === 0 && kTo >= 0 && !window._vtR62Ring0Alt) { var per0 = 0; for (var u0 = 0; u0 < m; u0++) per0 += Math.hypot(lp[(u0 + 1) % m].x - lp[u0].x, lp[(u0 + 1) % m].y - lp[u0].y); w0 = per0 > 1e-6 ? Math.min(1, 4 * stLen / per0) : 1; }
     for (var i = 0; i <= m; i++) {
-      var t = i / m, p = lp[i % m];
-      if (kTo >= 0) { var q2 = ringAt(cut[kTo], t); pushPt({ x: p.x + (q2.x - p.x) * t, y: p.y + (q2.y - p.y) * t }); }
+      var t = i / m, p = lp[i % m], td = w0 < 1 ? Math.max(0, (t - (1 - w0)) / w0) : t;
+      if (kTo >= 0) { var q2 = ringAt(cut[kTo], t); pushPt({ x: p.x + (q2.x - p.x) * td, y: p.y + (q2.y - p.y) * td }); }
       else pushPt(p);
     }
   }
@@ -45287,6 +45335,16 @@ function _fermatChainPath(chain, stLen) {
    ~Reihenabstand), kein Faden quer über die Fläche. Distanzfeld + Marching-
    Squares statt Polygon-Offset (Vektortool hat kein Offset). Idee: Contour/Spiral-
    Fill aus dem Coverage-Path-Planning; IP-clean, eigene Implementierung. */
+/* [r62-grat] Deckungsraster: Zellen im Umkreis rad (Zellen) einer Stichstrecke. Eigene Funktion, damit V8 die Schleifen optimiert
+   (in der grossen Spiralfunktion kostete derselbe Code bis 750 ms je Form). */
+function _r62Stempel(pts, W, H, cell, ox, oy, rad) {
+  var cov = new Uint8Array(W * H), r2 = rad * rad, rk = Math.ceil(rad);
+  for (var s = 1; s < pts.length; s++) { var A = pts[s - 1], B = pts[s]; if (B.jump) continue;
+    var ax = (A.x - ox) / cell - 0.5, ay = (A.y - oy) / cell - 0.5, bx = (B.x - ox) / cell - 0.5, by = (B.y - oy) / cell - 0.5, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
+    var y0 = Math.max(0, Math.floor(Math.min(ay, by) - rk)), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by) + rk)), x0 = Math.max(0, Math.floor(Math.min(ax, bx) - rk)), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx) + rk));
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var t = L2 > 0 ? ((x - ax) * ex + (y - ay) * ey) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; var dx = ax + ex * t - x, dy = ay + ey * t - y; if (dx * dx + dy * dy <= r2) cov[y * W + x] = 1; } }
+  return cov;
+}
 function _calcSpiralFillStitch(shape, opts) {
   try {
     var geo = _stitchResolveFillGeometry(shape);
@@ -45489,11 +45547,13 @@ function _calcSpiralFillStitch(shape, opts) {
       /* [r61-spirale] Eine Kette zieht den Faden je Umlauf nach Umlaufanteil vom Ring zum übernächsten. Das geht nur, wenn die Ringe
          dieselbe Form haben. Verliert der innere Ring ganze Teile (Kamm: Zähne fallen weg, nur der Sockel bleibt), lief der Faden in
          Spiessen quer durch die Form, die Zahnspitzen blieben leer (Loch 7,5 mm², Festfall B3). Darum hängt ein Ring nur an seinem
-         Elternring, wenn jeder Punkt des Elternrings höchstens r61H vom Kindring liegt (6 Reihenabstände, mindestens 2 mm; Zahl in
+         Elternring, wenn jeder Punkt des Elternrings höchstens r61H vom Kindring liegt (1 Reihenabstand, mindestens 2 mm; Zahl in
          window._vtR61SpiralAn = andere Zahl Reihenabstände), sonst beginnt er eine eigene Kette (Verbindung über den Innenweg).
          NUR MIT SCHALTER window._vtR61SpiralAn: Kamm und Mehrloch werden klar besser, ein Pfeil schlechter (der falsche Driftstich
          deckte dort zufällig den Mittelgrat des Schafts, Bericht r61/fuellung). Ohne Schalter wie r60. */
-      var r61H = !window._vtR61SpiralAn ? 0 : Math.max(rowSp * (Number(window._vtR61SpiralAn) > 0 ? Number(window._vtR61SpiralAn) : 6), _mm2px(2));
+      /* [r62-spirale] Seit r62 Standard (mit Mittelgrat-Deckel): Spiralflächen der drei Fuzz-Startwerte gegen r61.1 ohne neue
+         Grenzverletzung, Deckung und Löcher klar besser, Einzelverschlechterungen im Bericht r62/fuellung. window._vtR62SpiralAlt: wie r61.1. */
+      var r61H = (window._vtR62SpiralAlt && !window._vtR61SpiralAn) ? 0 : Math.max(rowSp * (Number(window._vtR61SpiralAn) > 0 ? Number(window._vtR61SpiralAn) : 1), _mm2px(2)); /* gemessen: 2 mm, mindestens 1 Reihenabstand */
       function r61Folgt(A, B, cap) {
         var c2 = cap * cap;
         for (var p = 0; p < A.length; p++) {
@@ -45507,13 +45567,23 @@ function _calcSpiralFillStitch(shape, opts) {
         }
         return true;
       }
+      /* [r62-spirale] Kleine Formen: ist der Elternring kleiner als 4 mm (grösste Ausdehnung), bleibt die Kette ganz. Getrennte
+         Ketten machen dort nur Sprünge und Kurzstiche (Kamm f1-444, 3,5 mm: Kurzstiche 26 % statt 0 %). Gemessen an 234 Spiralflächen
+         (node): 25 geändert, keine neue Verletzung, Kurzstiche meist tiefer. window._vtR62KetteMin = andere Zahl mm, 0 = aus. */
+      var r62KMin = _mm2px(window._vtR62KetteMin === undefined || window._vtR62KetteMin === null ? 4 : (Number(window._vtR62KetteMin) || 0));
+      function r62KleinRing(B) {
+        if (!(r62KMin > 0)) return false;
+        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (var q = 0; q < B.length; q++) { if (B[q].x < x0) x0 = B[q].x; if (B[q].x > x1) x1 = B[q].x; if (B[q].y < y0) y0 = B[q].y; if (B[q].y > y1) y1 = B[q].y; }
+        return Math.max(x1 - x0, y1 - y0) < r62KMin;
+      }
       var parentF = new Array(loops.length), capFF = rowSp * 3, zf;
       for (fi2 = 0; fi2 < loops.length; fi2++) {
         parentF[fi2] = -1;
         if (loops[fi2].lvl === 0) continue;
         var lvmF = byLvlF[loops[fi2].lvl - 1] || [], bpF = -1, bpdF = Infinity;
         for (zf = 0; zf < lvmF.length; zf++) { var dzf = loopMinD(fi2, lvmF[zf]); if (dzf < bpdF) { bpdF = dzf; bpF = lvmF[zf]; } }
-        if (bpF >= 0 && bpdF <= capFF && (r61H <= 0 || r61Folgt(loops[bpF].pts, loops[fi2].pts, r61H))) { parentF[fi2] = bpF; childrenF[bpF].push(fi2); }
+        if (bpF >= 0 && bpdF <= capFF && (r61H <= 0 || r62KleinRing(loops[bpF].pts) || r61Folgt(loops[bpF].pts, loops[fi2].pts, r61H))) { parentF[fi2] = bpF; childrenF[bpF].push(fi2); }
       }
       var chainsF = [];
       for (fi2 = 0; fi2 < loops.length; fi2++) {
@@ -45527,7 +45597,7 @@ function _calcSpiralFillStitch(shape, opts) {
       for (var ciF = 0; ciF < chainsF.length; ciF++) {
         var clpF = []; for (var cj = 0; cj < chainsF[ciF].length; cj++) clpF.push(loops[chainsF[ciF][cj]].pts);
         var spF;
-        if (clpF.length >= 2) spF = _fermatChainPath(clpF, stLen);
+        if (clpF.length >= 2) spF = _fermatChainPath(clpF, stLen, loops[chainsF[ciF][0]].lvl === 0);
         else { spF = []; var lp0 = clpF[0]; for (var w0 = 0; w0 <= lp0.length; w0++) spF.push(lp0[w0 % lp0.length]); }
         if (spF && spF.length >= 2) subsF.push(spF);
       }
@@ -45552,6 +45622,50 @@ function _calcSpiralFillStitch(shape, opts) {
         }
         var gmnx = 1e9, gmny = 1e9, gmxx = -1e9, gmxy = -1e9, gb;
         for (gb = 0; gb < outF.length; gb++) { var gp = outF[gb]; if (gp.x < gmnx) gmnx = gp.x; if (gp.x > gmxx) gmxx = gp.x; if (gp.y < gmny) gmny = gp.y; if (gp.y > gmxy) gmxy = gp.y; }
+        /* [r62-grat] Mittelgrat-Deckel (nur mit _vtR61SpiralAn, Schalter aus: window._vtR62GratAus). Fehlt in einem schmalen Teil der
+           innerste Ring (Konturstreifen am Mittelgrat zu dünn), bleibt dort ein Streifen frei, bisher zufällig vom Driftstich gedeckt
+           (Pfeilschaft f3-275). Deckung auf dem Distanzraster: frei ist eine Zelle weiter als 0,75 Reihenabstände von jedem Stich und
+           mindestens einen halben Reihenabstand vom Rand. Jedes freie Stück ab zwei Reihenabstand² bekommt einen Lauf entlang seiner
+           Hauptachse (Mittel je Abschnitt), angefahren über den Innenweg, sonst entfällt er. Jede Teilstrecke muss innen liegen. */
+        if (r61H > 0 && !window._vtR62GratAus && outF.length >= 8) {
+          var gIn = function (x, y) { var cx = Math.floor((x - ox) / cell), cy = Math.floor((y - oy) / cell); if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false; var ci = cy * W + cx; return !!mask[ci] && dist[ci] >= 1; }; /* Raster statt exaktem Innentest (Rechenzeit), die Materialprüfung prüft danach exakt */
+          var gCov = _r62Stempel(outF, W, H, cell, ox, oy, rowSp * 0.75 / cell);
+          var gGrate = [], gMin = rowSp * 0.5 / cell, gSeen = new Uint8Array(W * H), gMinN = Math.max(4, Math.round((Number(window._vtR62GratMin) > 0 ? _mm2px(1) * _mm2px(1) * Number(window._vtR62GratMin) : 2 * rowSp * rowSp) / (cell * cell)));
+          for (var gi = 0; gi < W * H; gi++) {
+            if (gSeen[gi] || !mask[gi] || gCov[gi] || dist[gi] < gMin) continue;
+            var gComp = [], gSt = [gi]; gSeen[gi] = 1;
+            while (gSt.length) { var gj = gSt.pop(), gjx = gj % W, gjy = (gj / W) | 0; gComp.push(gj);
+              var gNb = [gjx > 0 ? gj - 1 : -1, gjx < W - 1 ? gj + 1 : -1, gjy > 0 ? gj - W : -1, gjy < H - 1 ? gj + W : -1];
+              for (var gk = 0; gk < 4; gk++) { var gq = gNb[gk]; if (gq >= 0 && !gSeen[gq] && mask[gq] && !gCov[gq] && dist[gq] >= gMin) { gSeen[gq] = 1; gSt.push(gq); } } }
+            if (gComp.length < gMinN) continue;
+            var gmx = 0, gmy = 0; for (gk = 0; gk < gComp.length; gk++) { gmx += gComp[gk] % W; gmy += (gComp[gk] / W) | 0; } gmx /= gComp.length; gmy /= gComp.length;
+            var gsxx = 0, gsyy = 0, gsxy = 0; for (gk = 0; gk < gComp.length; gk++) { var gdx2 = gComp[gk] % W - gmx, gdy2 = ((gComp[gk] / W) | 0) - gmy; gsxx += gdx2 * gdx2; gsyy += gdy2 * gdy2; gsxy += gdx2 * gdy2; }
+            var gAng = 0.5 * Math.atan2(2 * gsxy, gsxx - gsyy), gux = Math.cos(gAng), guy = Math.sin(gAng), gBins = {}, gBw = Math.max(1, (stLen * 0.5) / cell);
+            for (gk = 0; gk < gComp.length; gk++) { var gcx = gComp[gk] % W, gcy = (gComp[gk] / W) | 0, gb = Math.floor(((gcx - gmx) * gux + (gcy - gmy) * guy) / gBw); var gB = gBins[gb] || (gBins[gb] = [0, 0, 0]); gB[0] += gcx; gB[1] += gcy; gB[2]++; }
+            var gKeys = Object.keys(gBins).map(Number).sort(function (u, v) { return u - v; }), gPath = [];
+            for (gk = 0; gk < gKeys.length; gk++) { var gB2 = gBins[gKeys[gk]]; var gpx = ox + (gB2[0] / gB2[2] + 0.5) * cell, gpy = oy + (gB2[1] / gB2[2] + 0.5) * cell; if (gIn(gpx, gpy)) gPath.push({ x: gpx, y: gpy }); }
+            if (gPath.length < 2) gPath = gPath.length ? [gPath[0], { x: gPath[0].x, y: gPath[0].y }] : [];
+            if (!gPath.length) continue;
+            var gOk = true; for (gk = 1; gk < gPath.length && gOk; gk++) { var gn = Math.max(2, Math.ceil(Math.hypot(gPath[gk].x - gPath[gk - 1].x, gPath[gk].y - gPath[gk - 1].y) / _mm2px(0.2))); for (var gm = 1; gm < gn; gm++) if (!gIn(gPath[gk - 1].x + (gPath[gk].x - gPath[gk - 1].x) * gm / gn, gPath[gk - 1].y + (gPath[gk].y - gPath[gk - 1].y) * gm / gn)) { gOk = false; break; } }
+            if (gOk) gGrate.push(gPath);
+          }
+          /* nächster Grat zuerst. Angefahren nur über den Innenweg (höchstens 25 mm und 4-fache Luftlinie) oder direkt bis 0,6 mm:
+             ein Sprung für einen Grat kostet mehr als die kleine Lücke */
+          while (gGrate.length) {
+            var gLast = outF[outF.length - 1], gBest = -1, gBd = Infinity, gRev = false;
+            for (gk = 0; gk < gGrate.length; gk++) { var gP = gGrate[gk], gd0 = Math.hypot(gP[0].x - gLast.x, gP[0].y - gLast.y), gd1 = Math.hypot(gP[gP.length - 1].x - gLast.x, gP[gP.length - 1].y - gLast.y);
+              if (gd0 < gBd) { gBd = gd0; gBest = gk; gRev = false; } if (gd1 < gBd) { gBd = gd1; gBest = gk; gRev = true; } }
+            var gPath = gGrate.splice(gBest, 1)[0]; if (gRev) gPath = gPath.slice().reverse();
+            if (gBd > _mm2px(0.6)) {
+              var gRt = gBd <= _mm2px(25) ? routerF.routeTravel(gLast.x, gLast.y, gPath[0].x, gPath[0].y, Math.min(_mm2px(25), gBd * 4)) : null;
+              if (!(gRt && gRt.length >= 2)) continue;
+              var gRl = 0; for (gk = 1; gk < gRt.length; gk++) gRl += Math.hypot(gRt[gk].x - gRt[gk - 1].x, gRt[gk].y - gRt[gk - 1].y); if (gRl > Math.max(gBd * 4, _mm2px(2))) continue;
+              emitTravF(gRt);
+            } else outF.push({ x: gPath[0].x, y: gPath[0].y });
+            for (gk = 1; gk < gPath.length; gk++) { var gpp = outF[outF.length - 1], gdd = Math.hypot(gPath[gk].x - gpp.x, gPath[gk].y - gpp.y), gns = Math.max(1, Math.ceil(gdd / stLen)); for (gm = 1; gm <= gns; gm++) outF.push({ x: gpp.x + (gPath[gk].x - gpp.x) * gm / gns, y: gpp.y + (gPath[gk].y - gpp.y) * gm / gns }); }
+            for (gk = 1; gk < gPath.length; gk++) routerF.markStitched(gPath[gk - 1].x, gPath[gk - 1].y, gPath[gk].x, gPath[gk].y);
+          }
+        }
         if (outF.length >= 8 && (gmxx - gmnx) >= (maxx - minx) * 0.6 && (gmxy - gmny) >= (maxy - miny) * 0.6) { try { var _cl = chainsF.map(function (c) { return c.length; }); var _single = _cl.filter(function (l) { return l <= 2; }).length; window.__spiralDbg = { loops: loops.length, jumps: jcF, chains: chainsF.length, singleChains: _single, maxChain: Math.max.apply(null, _cl), levels: lv, fermat: true }; } catch(e){console.warn('[vt:swallowed]',e)} return outF; }
       }
     }
@@ -45823,17 +45937,22 @@ function _r61MikroKetten(pts, segInside, maxPx, minPx) {
   var zaehl = 0, kurz = 0; for (i = 6; i < n - 5; i++) { if (lang[i]) continue; zaehl++; if (d[i] < minPx) kurz++; }
   if (!zaehl || kurz <= 0.25 * zaehl) return pts;
   function mikro(k) { return k >= 1 && k + 1 < n && !lang[k] && d[k] < minPx && !lang[k + 1] && d[k + 1] < minPx; } /* beide Seiten: eine Reihenwende (eine Seite lang) bleibt */
+  /* [r62-mikro] tol: ausgelassene Punkte höchstens so weit neben dem Ersatzstich (Mindeststichlänge). Damit werden Spiral-Deckel
+     (Radius um 0,2 mm) zu einem Strich (Durchsicht 2a K3-c, höchstens 0,12 mm² weniger Deckung). Gemessen r62: Toleranz 0,1 oder
+     0,2 mm bringt Kurzstich-Verletzungen zurück (f2-66 und f3-434 schwer bei 0,1, f3-434 33 % bei 0,2), darum bleibt sie.
+     Testschalter _vtR62MikroTol (mm). budget: höchstens 60 Materialprüfungen je Punkt (K3-b). */
+  var tol = Number(window._vtR62MikroTol) > 0 ? _mm2px(Number(window._vtR62MikroTol)) : minPx, budget = window._vtR62MikroAlt ? Infinity : 60 * n;
   var out = [pts[0]];
   for (i = 1; i < n;) {
-    if (lang[i] || i === n - 1 || !mikro(i)) { out.push(pts[i]); i++; continue; }
+    if (lang[i] || i === n - 1 || !mikro(i) || budget <= 0) { out.push(pts[i]); i++; continue; }
     var K = out[out.length - 1], best = -1;
     for (j = i + 1; j < n && j - i <= 40; j++) {
       if (lang[j] || !mikro(j - 1)) break;
       if (Math.hypot(pts[j].x - K.x, pts[j].y - K.y) > maxPx) break;
       var ax = pts[j].x - K.x, ay = pts[j].y - K.y, l2 = ax * ax + ay * ay, nah = true;
       for (var k = i; k < j && nah; k++) { var t = l2 > 0 ? ((pts[k].x - K.x) * ax + (pts[k].y - K.y) * ay) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        if (Math.hypot(pts[k].x - K.x - ax * t, pts[k].y - K.y - ay * t) > minPx) nah = false; } /* Abdeckung bleibt: kein Ausflug (Zahn, Spitze) entfällt */
-      if (nah && segInside(K.x, K.y, pts[j].x, pts[j].y)) best = j;
+        if (Math.hypot(pts[k].x - K.x - ax * t, pts[k].y - K.y - ay * t) > tol) nah = false; } /* Abdeckung bleibt: kein Ausflug (Zahn, Spitze) entfällt */
+      if (nah) { budget--; if (segInside(K.x, K.y, pts[j].x, pts[j].y)) best = j; }
     }
     if (best < 0) { out.push(pts[i]); i++; continue; }
     var q = Object.assign({}, pts[best]); delete q.jump; out.push(q); i = best + 1;
@@ -46093,10 +46212,14 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
       if(m2Out)m2Out.push(b2);}
     if(m2Out){out=m2Out;changed++;}
   }
-  if(!window._vtR61MikroAus&&shape.type!=='text'){ /* [r61-mikro] auf der fertig geprüften Folge, auch auf den Splittern der Zerlegung oben */
+  if(!window._vtR61MikroAus&&shape.type!=='text'&&(window._vtR62MikroAlt||(shape.stitch&&shape.stitch.type==='fill'))){ /* [r61-mikro] auf der fertig geprüften Folge, auch auf den Splittern der Zerlegung oben. [r62-mikro] nur Stichart Füllung (Durchsicht 2a K3-a) */
     var _r61sl=(opts&&isFinite(opts.stitchLength))?Number(opts.stitchLength):((shape.stitch&&shape.stitch.params&&isFinite(shape.stitch.params.stitchLength))?Number(shape.stitch.params.stitchLength):3);
     var _r61mu=(window._stitchGlobal&&isFinite(window._stitchGlobal.minStitchLenUnits))?window._stitchGlobal.minStitchLenUnits/10:0.3;
-    var _r61b=changed?out:pts,_r61r=_r61MikroKetten(_r61b,segInside,_mm2px(_r61sl+0.1),_mm2px(_r61mu)); if(_r61r!==_r61b){out=_r61r;changed++;} }
+    /* [r62-mikro] Die Prüfungen der Mikroketten zählen nicht in die feste Arbeitsgrenze (Durchsicht 2a K3-b: eine 41×41-Pixelspirale
+       erreichte sonst die Grenze). Eigene Obergrenze in _r61MikroKetten (höchstens 60 Prüfungen je Punkt der Folge). */
+    var _r62u=_gw?_gw.units:0,_r62c=checks;
+    var _r61b=changed?out:pts,_r61r=_r61MikroKetten(_r61b,segInside,_mm2px(_r61sl+0.1),_mm2px(_r61mu)); if(_r61r!==_r61b){out=_r61r;changed++;}
+    if(!window._vtR62MikroAlt){if(_gw)_gw.units=_r62u;checks=_r62c;} }
   var pull=opts&&Number.isFinite(opts.pullCompensation)?opts.pullCompensation:Number(shape.stitch&&shape.stitch.params&&shape.stitch.params.pullCompensation)||0;
   var info={changedSegments:changed,outsideIntervals:outsideCount,outsideLengthMM:clippedMM,longSegments:longCount,pullLimited:pull>0&&outsideCount>0,curveToleranceMM:0.01};
   if(shape.stitch&&(changed||!shape.stitch._materialGuardInfo))shape.stitch._materialGuardInfo=info;
@@ -46173,6 +46296,11 @@ function _calcTextSatinStitch(shape, opts, bowlFill) {
   });
   return window._vtRotateTextStitches(pts||[],shape);
 }
+function _r62ZerlegungAn(shape){ /* [r62-zerlegung-grenze] Neuer Kern erst ab 10 mm Schriftgrösse, gemessen wie die Anzeige im Einstellfeld (fontSize in mm, auf 0,1 gerundet). Darunter wirkt die Mindestbreite von 0,8 mm unruhig und verklumpt (Durchsicht r62, Bilder bei 6 mm), dort bleibt der Weg von r61.1. window._vtR62ZerlegungMin setzt die Grenze in mm (0 = jede Grösse). Der Stichcache-Schlüssel fragt dieselbe Funktion. */
+  if(window._vtR61Zerlegung!==undefined&&!window._vtR61Zerlegung) return false;
+  var min=Number(window._vtR62ZerlegungMin); if(!(min>=0)) min=10;
+  return Math.round(_px2mm(Number(shape.fontSize)||24)*10)/10>=min;
+}
 async function _calcTextSatinStitchAsync(shape, shouldCancel) {
   var directionError=_vtTextSatinDirectionError(shape);if(directionError)throw directionError;
   window._vtAssertTextFonts([shape]);
@@ -46180,6 +46308,7 @@ async function _calcTextSatinStitchAsync(shape, shouldCancel) {
   var pitch=shape.stitch&&shape.stitch.params&&isFinite(shape.stitch.params.rowSpacing)?shape.stitch.params.rowSpacing:0.30;
   var base={fontFamily:family,fontSizePx:size,bold:!!shape.bold,italic:!!shape.italic,pitchMM:pitch,densityMM:pitch,bowlFill:mode};
   if(!window._vtR59ZerlegungAus&&!(shape.onPath&&shape.pathId)) base.r59Zerlegung=true; /* [r59-zerlegung-2] Pfadtext bleibt auf dem alten Weg */
+  if(base.r59Zerlegung&&_r62ZerlegungAn(shape)) base.r61Zerlegung=true; /* [r61-zerlegung] [r62-zerlegung-standard] neuer Kern (Haarstriche und Serifen als Satinsäulen): Standard an ab der Grössengrenze, window._vtR61Zerlegung = 0 schaltet auf den Kern von r61.1 */
   var requests=[],placements=null;
   if(shape.onPath&&shape.pathId){
     placements=(window._vtTextOnPathLayout(shape)||[]).filter(function(c){return c&&c.ch&&String(c.ch).trim();});
@@ -50550,6 +50679,14 @@ function _dstEncodeStitch(dx, dy, jump, colorChange) {
 
 /* ── Tab 5: Export ── */
 function _stitchCountAll() {
+  /* [r62-stichplan] Liegt ein Plan vor, zeigt das Panel dieselben Zahlen wie die Stickansicht und die Datei (Stiche samt Vernaehen und
+     Umriss, Faden = genaehter Weg mal 1,2, Farben = Farbwechsel + 1). Ohne Plan bleibt die Schaetzung aus den Nadelpunkten.
+     window._vtR62AnzeigeAlt = true: immer die Schaetzung wie r61.1. */
+  var _r62z = !window._vtR62AnzeigeAlt && window._lastExportData && window._lastExportData.kennzahlen;
+  if (_r62z) {
+    document.getElementById('stitchStats').textContent = 'Stiche: '+_r62z.stitches+' | Faden: ~'+Math.round(_r62z.threadUnits * 1.2 / 100)+' cm | Farben: '+_r62z.colors;
+    return;
+  }
   var total = 0, colorChanges = 0, lastColor = null;
   /* [VT-STITCH-F10 v1] War _stitchOptimizeShapeOrder(_stitchOrderedShapes()):
      _stitchOrderedShapes() wendet die Optimierung im Default-Pfad bereits an;
@@ -51329,7 +51466,7 @@ function _vtPlanFarbfolge(exportShapes) {
 
 /* [r61-stichplan] Stichplanung, eine Stelle fuer alle Formate: Reihenfolge und Richtung der Formen, Naht-Drehung, Runden auf 0,1 mm,
    Stich oder Sprung, Schnitt, Startstich offener Linien, Vernaehen je Fadenabschnitt, Farbwechsel. Liefert den Plan
-   { dstPts, colors, halfW, halfH, farbwechsel } und legt ihn wie bisher in window._lastExportData ab. Ohne Stiche: undefined.
+   { dstPts, colors, halfW, halfH, farbwechsel, befehle } und legt ihn wie bisher in window._lastExportData ab (dort seit r62 auch befehle und kennzahlen). Ohne Stiche: undefined.
    skipDownload unterdrueckt nur die Meldung «Kein Stickmuster» (interne Laeufe). */
 function _vtStichplan(skipDownload) {
   window._lastExportData=null;
@@ -51527,6 +51664,12 @@ function _vtStichplan(skipDownload) {
         var jumpDistMM = jumpDistUnits / 10;
         var sameColor = (lastColor !== null && es.color === lastColor);
         var _r59L = !!(es.shape && _r59LaufText(es.shape)); /* [r59-schrift-klein] */
+        /* [r62-b6] Die M1-Bedingung liest window._trimAnyStitch, bevor es weiter unten fuer diesen Uebergang nachgefuehrt wird. Beim zweiten
+           Uebergang eines Exports steht es darum noch auf «nichts genaeht»: die erste kurze Luecke wird immer ein Sprung, jede spaetere ein
+           Stich. window._vtR62M1Erst = true fuehrt den Stand vorher nach, dann gilt M1 auch fuer die erste Luecke. Standard: wie r61.1. */
+        if (window._vtR62M1Erst && !window._trimAnyStitch) {
+          for (var _r62i = 0; _r62i < dstPts.length; _r62i++) { if (!dstPts[_r62i].jump && !dstPts[_r62i].colorChange) { window._trimAnyStitch = true; break; } }
+        }
         var m1Stich = !window._vtM1Off && !(_r59L && window._vtR59LaufSprung) && havePos && window._trimAnyStitch === true && (ri > 0 || sameColor) && jumpDistMM < (window._vtM1bOff ? 1 : 3) /* [M1, M1b] */
           && (_r59L ? _r59VerbindungFrei(es.shape, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y) : (jumpDistMM < 1 || window._vtM1cOff || _m1cCovered(es.color, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y))); /* [M1c] [r59-schrift-klein] Laufstich-Text: Stich nur ohne Kreuzung */
         /* IMMER in window._dstLastJumpReport sammeln (unabhängig vom Flag).
@@ -51676,7 +51819,12 @@ function _vtStichplan(skipDownload) {
     colors: _vtPlanFarbfolge(exportShapes),   /* ['#rrggbb', ...] in Stick-Reihenfolge */
     halfW: halfW, halfH: halfH
   };
-  return { dstPts: dstPts, colors: window._lastExportData.colors, halfW: halfW, halfH: halfH, farbwechsel: colorChanges };
+  /* [r62-stichplan] Befehlsliste einmal je Plan (alle Schreiber nehmen sie von hier), Kennzahlen daraus fuer Panel und Stickansicht */
+  var _r62Befehle = _vtPlanBefehle(dstPts);
+  window._lastExportData.befehle = _r62Befehle; /* fuer die Stickansicht, damit sie die Liste nicht ein zweites Mal baut (niemand aendert sie) */
+  window._lastExportData.kennzahlen = _vtPlanAnzeige(_r62Befehle, true).stats;
+  _stitchCountAll();
+  return { dstPts: dstPts, colors: window._lastExportData.colors, halfW: halfW, halfH: halfH, farbwechsel: colorChanges, befehle: _r62Befehle };
 }
 
 /* [r61-stichplan] Befehlsliste: der Plan als neutrale Folge von Befehlen, eine fuer alle Formate. Je Befehl { b, x, y } mit
@@ -51711,6 +51859,8 @@ function _vtPlanBefehle(dstPts) {
    ySpiegeln   PEC zaehlt Y nach unten, der Plan nach oben
    runden      PEC und EXP runden die Planpunkte vor dem Rechnen, DST nicht (der Plan ist bereits ganzzahlig) */
 function _vtStichFormat(name) {
+  /* [r62-stichplan] 'anzeige': wie die Datei (Teilung ueber 7 mm, Nullstich-Regel), aber Spruenge ungeteilt: ein Sprung ist ein Sprung */
+  if (name === 'anzeige') return { stichMax: 70, sprungMax: Infinity, sprungMass: 'achse', nullstich: 'start', ySpiegeln: false, runden: false };
   if (name === 'dst') return { stichMax: 70, sprungMax: 121, sprungMass: 'achse', nullstich: 'start', ySpiegeln: false, runden: false };
   if (name === 'pec') return { stichMax: 70, sprungMax: 2047, sprungMass: 'achse', nullstich: window._vtR57PesNullAlt ? 'alle' : 'start', ySpiegeln: true, runden: true };
   return { stichMax: 70, sprungMax: 127, sprungMass: 'laenge', nullstich: window._vtR58ExpAlt ? 'keine' : 'start', ySpiegeln: false, runden: true };
@@ -51754,6 +51904,38 @@ function _vtBefehleSchreiben(befehle, F, S) {
     else S.ende();
   }
 }
+
+/* [r62-stichplan] Anzeige und Kennzahlen aus dem Plan, ueber dieselbe Regelstufe wie die Schreiber. Liefert { records, stats } in der Form,
+   die die Stickansicht bisher aus der zurueckgelesenen DST-Datei gewann: je Satz { x, y, type: 'stitch' | 'jump' | 'color_change' | 'end',
+   colorIndex }, der Schnitt als Sprung der Laenge null mit trim: true (die Ansicht zeichnet ihn wie bisher). stats: stitches (wie in der
+   Datei: geteilte Stiche einzeln, Nullstiche ohne Startstich weg), jumps (ein Sprung je Uebergang, ungeteilt), trims, colorChanges, colors,
+   lockStitches, threadUnits (genaehter Weg in 0,1 mm), bbox. ohneSaetze: nur zaehlen. */
+function _vtPlanAnzeige(befehle, ohneSaetze) {
+  var F = _vtStichFormat('anzeige'), records = ohneSaetze ? null : [], x = 0, y = 0, ci = 0;
+  var z = { stitches: 0, jumps: 0, trims: 0, colorChanges: 0, colors: 1, lockStitches: 0, threadUnits: 0 };
+  var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  function satz(type, trim) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (records) records.push(trim ? { x: x, y: y, type: type, colorIndex: ci, trim: true } : { x: x, y: y, type: type, colorIndex: ci });
+  }
+  _vtBefehleSchreiben(befehle, F, {
+    stich: function (dx, dy) { x += dx; y += dy; z.stitches++; z.threadUnits += Math.hypot(dx, dy); satz('stitch'); },
+    sprung: function (dx, dy) { x += dx; y += dy; z.jumps++; satz('jump'); },
+    schnitt: function () { z.trims++; satz('jump', true); },
+    farbe: function (dx, dy) { x += dx; y += dy; ci++; satz('color_change'); },
+    ende: function () { if (records) records.push({ x: x, y: y, type: 'end' }); }
+  });
+  for (var i = 0; i < befehle.length; i++) if (befehle[i].vern) z.lockStitches++;
+  if (!isFinite(minX)) { minX = minY = maxX = maxY = 0; }
+  z.colorChanges = ci; z.colors = ci + 1;
+  z.bbox = { minX: minX, minY: minY, maxX: maxX, maxY: maxY, w: maxX - minX, h: maxY - minY };
+  return { records: records, stats: z };
+}
+/* Fuer die Stickansicht (anderer Skriptblock): Anzeige des zuletzt gerechneten Plans, null ohne Plan oder mit window._vtR62AnzeigeAlt. */
+window._vtPlanAnzeige = function () {
+  var d = window._lastExportData;
+  return (d && d.dstPts && !window._vtR62AnzeigeAlt) ? _vtPlanAnzeige(d.befehle || _vtPlanBefehle(d.dstPts)) : null;
+};
 
 /* [r61-stichplan] DST (Tajima): je Bewegung ein Tripel, davor 512 Byte Kopf. Liefert { datei, saetze } (saetze = Tripel ohne Endmarke).
    Locks are already present in the shared plan, respecting global and per-shape switches. Never add format-only stitches. */
@@ -51827,7 +52009,7 @@ function _vtSchreibeDst(befehle, plan) {
 function _stitchExportDstBody(skipDownload, exportOptions) {
   var plan = _vtStichplan(skipDownload);
   if (!plan) return;
-  var dstPts = plan.dstPts, dst = _vtSchreibeDst(_vtPlanBefehle(dstPts), plan), data = dst.datei;
+  var dstPts = plan.dstPts, dst = _vtSchreibeDst(plan.befehle, plan), data = dst.datei;
   /* [dst-quality v1] fertige Stitch-Bytes fuer Diagnose exponieren
      (Memory-Lehre: bei DST-Fragen immer die .dst dekodieren) */
   try { if (window._lastExportData) window._lastExportData.dstBytes = dst.saetze; } catch (eDQ) {}
@@ -52042,7 +52224,7 @@ function _stitchExportPesBody(fmt) {
     return;
   }
   if (!_stitchConfirmHoop(plan.dstPts)) return;
-  _vtStickdateiLaden(_vtSchreibePec(_vtPlanBefehle(plan.dstPts), plan, fmt), fmt);
+  _vtStickdateiLaden(_vtSchreibePec(plan.befehle, plan, fmt), fmt);
 }
 window._stitchExportPesBody = _stitchExportPesBody;
 
@@ -52073,7 +52255,7 @@ function _stitchExportExpBody() {
   }
   if (!_stitchConfirmHoop(plan.dstPts)) return;
   /* Shared plan already contains requested locks; no EXP-only tie-in. */
-  _vtStickdateiLaden(_vtSchreibeExp(_vtPlanBefehle(plan.dstPts)), 'exp');
+  _vtStickdateiLaden(_vtSchreibeExp(plan.befehle), 'exp');
 }
 window._stitchExportExpBody = _stitchExportExpBody;
 
@@ -53504,9 +53686,7 @@ window.__LINEA_DEBUG__ = {
    =================================================================== */
 (function() {
   /* ── Tajima balanced-ternary decoder (inverse of Vektortool's _dstEncodeStitch) ── */
-  function _dstvParse(buf) {
-    var u = new Uint8Array(buf);
-    if (u.length < 512 + 3) throw new Error('DST-Datei zu kurz');
+  function _dstvParseKopf(u) {
     var headerText = '';
     for (var i = 0; i < 512; i++) {
       var c = u[i];
@@ -53518,6 +53698,12 @@ window.__LINEA_DEBUG__ = {
       var m = line.match(/^([A-Z]{2,3}):\s*(.*)$/);
       if (m) header[m[1]] = m[2].trim();
     });
+    return header;
+  }
+  function _dstvParse(buf) {
+    var u = new Uint8Array(buf);
+    if (u.length < 512 + 3) throw new Error('DST-Datei zu kurz');
+    var header = _dstvParseKopf(u);
 
     var records = [];
     var x = 0, y = 0, colorIndex = 0;
@@ -53758,8 +53944,12 @@ window.__LINEA_DEBUG__ = {
     var area = (bb.w/10) * (bb.h/10);
     var dens = area > 0 ? parsed.stats.stitches / area : 0;
     items.push({ label: 'Dichte', level: dens>25?'err':dens>15?'warn':'ok', value: dens.toFixed(2) + ' St/mm²' });
-    var ratio = parsed.stats.stitches > 0 ? (parsed.stats.jumps / parsed.stats.stitches * 100) : 0;
-    items.push({ label: 'Jump/Stich-Verhältnis', level: ratio>20?'err':ratio>10?'warn':'ok', value: ratio.toFixed(1) + ' %' });
+    /* [r62-stichplan] Beim eigenen Entwurf zaehlt stats.jumps jetzt Spruenge je Uebergang. Das Verhaeltnis rechnet weiter mit den Sprungsaetzen
+       der DST-Datei (Schnitt = drei Saetze, lange Spruenge je 12,1 mm), damit die Schwellen 10 % und 20 % ihre Bedeutung behalten.
+       Darum heisst die Zeile «Sprungbefehle je Stich»: Neben der Kennzahl «Spruenge» las sich «Jump/Stich-Verhaeltnis» wie deren Anteil. */
+    var ratioJumps = parsed.stats.saetze != null ? parsed.stats.saetze - parsed.stats.stitches : parsed.stats.jumps;
+    var ratio = parsed.stats.stitches > 0 ? (ratioJumps / parsed.stats.stitches * 100) : 0;
+    items.push({ label: 'Sprungbefehle je Stich', level: ratio>20?'err':ratio>10?'warn':'ok', value: ratio.toFixed(1) + ' %' });
     function runHasLockAtStart(run) {
       for (var i = 1; i < Math.min(run.length, 4); i++) {
         var d = Math.hypot(run[i].x - run[i - 1].x, run[i].y - run[i - 1].y);
@@ -54490,7 +54680,7 @@ window.__LINEA_DEBUG__ = {
       '<dt>DST +X/-X</dt><dd>' + _dstvEsc(p.header['+X'] || '—') + ' / ' + _dstvEsc(p.header['-X'] || '—') + '</dd>' +
       '<dt>DST +Y/-Y</dt><dd>' + _dstvEsc(p.header['+Y'] || '—') + ' / ' + _dstvEsc(p.header['-Y'] || '—') + '</dd>' +
       '<dt>Header ST</dt><dd>' + _dstvEsc(p.header.ST || '—') + '</dd>';
-    var totalOps = p.stats.stitches + p.stats.jumps;
+    var totalOps = p.stats.saetze != null ? p.stats.saetze : p.stats.stitches + p.stats.jumps; /* [r62-stichplan] aus dem Plan: Satzzahl der DST-Datei */
     var runMin = totalOps / 800;
     var runStr = runMin < 1 ? Math.round(runMin*60) + ' s'
       : Math.floor(runMin) + ' min ' + Math.round((runMin%1)*60) + ' s';
@@ -54499,6 +54689,7 @@ window.__LINEA_DEBUG__ = {
       '<dt>Grösse</dt><dd>' + _dstvMm(bb.w) + ' × ' + _dstvMm(bb.h) + '</dd>' +
       '<dt>Stiche</dt><dd>' + _dstvFmt(p.stats.stitches) + '</dd>' +
       '<dt>Jumps</dt><dd>'  + _dstvFmt(p.stats.jumps) + '</dd>' +
+      (p.stats.trims != null ? '<dt>Schnitte</dt><dd>' + _dstvFmt(p.stats.trims) + '</dd>' : '') + /* [r62-stichplan] nur beim eigenen Entwurf bekannt */
       '<dt>Farben</dt><dd>' + _dstvFmt(p.stats.colors) + '</dd>' +
       '<dt>Laufzeit</dt><dd>' + runStr + '</dd>';
     /* v44: Live Stich-Counter neben dem Stichlängen-Slider — gibt sofortiges
@@ -54525,7 +54716,7 @@ window.__LINEA_DEBUG__ = {
         cols.push({ idx: curIdx, stitches: curS, jumps: curJ });
         curIdx++; curS = 0; curJ = 0;
       } else if (rec.type === 'stitch') curS++;
-      else if (rec.type === 'jump') curJ++;
+      else if (rec.type === 'jump' && !rec.trim) curJ++; /* [r62-stichplan] Schnitt ist kein Sprung */
     }
     cols.push({ idx: curIdx, stitches: curS, jumps: curJ });
     cEl.innerHTML = cols.map(function(c) {
@@ -54553,8 +54744,18 @@ window.__LINEA_DEBUG__ = {
   }
   function _dstvLoadBuf(buf, filename, loadOptions) {
     var parsed;
-    try { parsed = _dstvParseAny(buf, filename); }   /* [stick-import-formats v1] DST/PES/EXP/PEC */
-    catch (e) { alert(window.t('DST-Fehler:')+' '+window.t(e.message)); return false; }
+    /* [r62-stichplan] Der eigene Entwurf kommt aus dem Stichplan (dieselbe Befehlsliste und Regelstufe wie die Schreiber) statt aus der
+       zurueckgelesenen DST-Datei. So zaehlt ein Sprung einmal (nicht je 12,1-mm-Tripel) und ein Schnitt als Schnitt (nicht als drei Spruenge).
+       Aus der Datei kommt nur noch der Kopf. Fremde Dateien werden wie bisher gelesen. window._vtR62AnzeigeAlt = true: wie r61.1. */
+    var planAnzeige = (loadOptions && loadOptions.internalSource === true) ? (loadOptions.plan || (typeof window._vtPlanAnzeige === 'function' ? window._vtPlanAnzeige() : null)) : null;
+    try {
+      if (planAnzeige) {
+        var planKopf = _dstvParseKopf(new Uint8Array(buf)), planSaetze = parseInt(planKopf.ST, 10);
+        /* DST-Saetze ohne Endmarke und Farbwechsel: Grundlage der Laufzeit wie bisher (ein Satz je Maschinentakt) */
+        if (planSaetze > 0) planAnzeige.stats.saetze = planSaetze - 1 - planAnzeige.stats.colorChanges;
+        parsed = { header: planKopf, records: planAnzeige.records, stats: planAnzeige.stats };
+      } else parsed = _dstvParseAny(buf, filename);   /* [stick-import-formats v1] DST/PES/EXP/PEC */
+    } catch (e) { alert(window.t('DST-Fehler:')+' '+window.t(e.message)); return false; }
     _dstvState.parsed = parsed;
     _dstvState.filename = filename;
     /* Canvas-Farben nur bei Vektortool-eigenem Load (Dateiname enthält „linea"):
@@ -55051,6 +55252,8 @@ window.__LINEA_DEBUG__ = {
       } finally {
         HTMLAnchorElement.prototype.click = origClick;
       }
+      /* [r62-stichplan] Anzeige des eben gerechneten Plans festhalten (bis zum Laden liegen Wartepunkte dazwischen) */
+      var planAnzeige = (capturedBlob && typeof window._vtPlanAnzeige === 'function') ? window._vtPlanAnzeige() : null;
       if (!_dstvPreviewCurrent(revision)) return {status:'superseded',revision:revision};
       _setProgress(82, 'DST fertig · lade Viewer …');
       await _yieldPaint();
@@ -55065,7 +55268,7 @@ window.__LINEA_DEBUG__ = {
 
       var modalEl = document.getElementById('dstvModal');
       if (modalEl && modalEl.classList.contains('open')) {
-        if(_dstvLoadBuf(buf,'',{internalSource:true})!==true)throw new Error('Erzeugte Stickdatei konnte nicht als Vorschau geladen werden.');
+        if(_dstvLoadBuf(buf,'',{internalSource:true,plan:planAnzeige})!==true)throw new Error('Erzeugte Stickdatei konnte nicht als Vorschau geladen werden.');
       } else return {status:'superseded',revision:revision};
       _setProgress(100, '✓ ' + (recalcResult.stitches || 0).toLocaleString('de-CH') + ' Stiche · '
                        + (recalcResult.total || 0) + ' Shape' + ((recalcResult.total || 0) !== 1 ? 's' : ''));
@@ -61004,7 +61207,9 @@ installBriefToolPreview();
   if(tb){
     /* [ansicht-zoom-touch] Pfeil als Knopf (scrollt weiter), vertikales Mausrad scrollt Topbar und Tab-Leiste waagrecht */
     var h=document.createElement('button');h.type='button';h.id='topbarScrollHint';h.tabIndex=-1;h.setAttribute('aria-hidden','true');h.textContent='\u203A';
-    h.addEventListener('click',function(){tb.scrollBy({left:Math.max(120,tb.clientWidth*0.6),behavior:'smooth'});});
+    /* [r62-design V4-RTL] RTL: scrollLeft läuft von 0 ins Negative, Pfeil sitzt links neben bzw. in der fixierten Gruppe */
+    function rtl(){return getComputedStyle(tb).direction==='rtl';}
+    h.addEventListener('click',function(){var d=Math.max(120,tb.clientWidth*0.6);tb.scrollBy({left:rtl()?-d:d,behavior:'smooth'});});
     document.body.appendChild(h);
     [tb,document.getElementById('tabbar')].forEach(function(bar){
       if(bar)bar.addEventListener('wheel',function(e){
@@ -61012,8 +61217,11 @@ installBriefToolPreview();
         bar.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);e.preventDefault();
       },{passive:false});
     });
-    function upd(){var max=tb.scrollWidth-tb.clientWidth,on=max>4&&tb.scrollLeft<max-4;h.style.opacity=on?'1':'0';h.classList.toggle('vt-on',on);}
+    function upd(){var r=rtl(),max=tb.scrollWidth-tb.clientWidth,pos=r?-tb.scrollLeft:tb.scrollLeft,on=max>4&&pos<max-4;
+      if(r){var g=tb.querySelector('.tb-right'),gr=g&&getComputedStyle(g).position==='fixed'?g.getBoundingClientRect().right:0;h.style.left=Math.max(0,Math.round(gr-h.offsetWidth))+'px';}else h.style.left='';
+      h.style.opacity=on?'1':'0';h.classList.toggle('vt-on',on);}
     tb.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);setTimeout(upd,300);upd();
+    new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['dir','lang']});
   }
 })();
 </script>
@@ -62651,7 +62859,7 @@ installBriefToolPreview();
 ["Gleich",0,null,"Uniform","Égal","Uniforme","Igual","Uniform","Jævn","Jevn","Ίσο","Eşit","Uniforme","Uniforme","Sama","Egyenlő","שווה","برابر","समान","เท่ากัน","Sama","متساوٍ","동일","Đều","Gelijk","Lika","Równy","Stejný","Равный","Рівний","Rovnaké","Равно","等宽","均等"],
 ["Huf",0,null,"Hoof","Sabot","Zoccolo","Casc","Copită","Hov","Hov","Οπλή","Toynak","Pezuña","Casco","Kavio","Pata","פרסה","سُم","खुर","กีบ","Jejak kuku","حافر","발굽","Móng guốc","Hoef","Hov","Kopyto","Kopyto","Копыто","Копито","Kopyto","Копито","蹄形","ひづめ"],
 ["JetBrains Mono",0,null,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-["Jump/Stich-Verhältnis",0,null,"Jump/stitch ratio","Rapport saut/point","Rapporto salto/punto","Relació salt/puntada","Raport salt/cusătură","Spring/sting-forhold","Hopp/sting-forhold","Λόγος αλμάτων/βελονιάς","Atlama/dikiş oranı","Relación salto/puntada","Relação salto/ponto","Hyppy/pisto-suhde","Ugrás/öltés arány","יחס קפיצה/תפר","نسبت پرش/کوک","छलांग/टाँका अनुपात","อัตราส่วนกระโดด/ฝีเข็ม","Rasio lompatan/tusukan","نسبة القفزة/الغرزة","점프/스티치 비율","Tỷ lệ bước nhảy/mũi","Sprong/steek-verhouding","Hopp/stygn-förhållande","Stosunek skok/ścieg","Poměr skok/steh","Соотношение переход/стежок","Співвідношення перехід/стібок","Pomer skok/steh","Съотношение прескок/бод","跳针/针迹比","渡り糸/ステッチ比"],
+["Sprungbefehle je Stich",0,null,"Jump commands per stitch","Commandes de saut par point","Comandi di salto per punto","Ordres de salt per puntada","Comenzi de salt per cusătură","Springkommandoer pr. sting","Hoppkommandoer per sting","Εντολές άλματος ανά βελονιά","Dikiş başına atlama komutu","Comandos de salto por puntada","Comandos de salto por ponto","Hyppykomennot pistoa kohti","Ugrásparancsok öltésenként","פקודות קפיצה לכל תפר","فرمان‌های پرش به ازای هر کوک","प्रति टाँका छलांग कमांड","คำสั่งกระโดดต่อฝีเข็ม","Perintah lompatan per tusukan","أوامر القفز لكل غرزة","스티치당 점프 명령","Lệnh nhảy trên mỗi mũi","Sprongopdrachten per steek","Hoppkommandon per stygn","Polecenia skoku na ścieg","Příkazy skoku na steh","Команды перехода на стежок","Команди переходу на стібок","Príkazy skoku na steh","Команди за прескок на бод","每针跳针指令数","ステッチあたりの渡り糸コマンド"],
 ["Kalligrafie",0,null,"Calligraphy","Calligraphie","Calligrafia","Cal·ligrafia","Caligrafie","Kalligrafi","Kalligrafi","Καλλιγραφία","Kaligrafi","Caligrafía","Caligrafia","Kalligrafia","Kalligráfia","קליגרפיה","خوش‌نویسی","सुलेख","อักษรวิจิตร","Kaligrafi","خط فني","캘리그래피","Thư pháp",0,"Kalligrafi","Kaligrafia","Kaligrafie","Каллиграфия","Каліграфія","Kaligrafia","Калиграфия","书法","カリグラフィ"],
 ["Kein Stich",0,null,"No stitch","Aucun point","Nessun punto","Cap puntada","Nicio cusătură","Intet sting","Ingen sting","Καμία βελονιά","Dikiş yok","Sin puntada","Sem ponto","Ei pistoa","Nincs öltés","ללא תפר","بدون کوک","कोई टाँका नहीं","ไม่มีฝีเข็ม","Tanpa tusukan","بلا غرزة","스티치 없음","Không mũi","Geen steek","Inget stygn","Brak ściegu","Žádný steh","Без стежка","Без стібка","Žiadny steh","Без бод","无针法","ステッチなし"],
 ["Keine",0,null,"None","Aucun","Nessuno","Cap","Niciuna","Ingen","Ingen","Καμία","Yok","Ninguno","Nenhum","Ei mitään","Nincs","ללא","هیچ","कोई नहीं","ไม่มี","Tidak ada","لا شيء","없음","Không","Geen","Ingen","Brak","Žádné","Нет","Немає","Žiadne","Без","无","なし"],
@@ -62856,6 +63064,7 @@ installBriefToolPreview();
 ["Spiel",0,null,"Clearance","Jeu","Gioco","Joc","Joc","Slør","Klaring","Ανοχή","Boşluk","Holgura","Folga","Välys","Hézag","מרווח","لقی","गुंजाइश","ระยะคลอน","Kelonggaran","الخلوص","유격","Khe hở","Speling","Spelrum","Luz","Vůle","Зазор","Зазор","Vôľa","Хлабина","间隙","遊び"],
 ["Sprache / Language",0,null,"Language","Langue","Lingua","Idioma","Limbă","Sprog","Språk","Γλώσσα","Dil","Idioma","Idioma","Kieli","Nyelv","שפה","زبان","भाषा","ภาษา","Bahasa","اللغة","언어","Ngôn ngữ","Taal","Språk","Język","Jazyk","Язык","Мова","Jazyk","Език","语言","言語"],
 ["Sprünge",0,null,"Jumps","Sauts","Salti","Salts","Salturi","Spring","Hopp","Άλματα","Atlamalar","Saltos","Saltos","Hypyt","Ugrások","קפיצות","پرش‌ها","छलांग","การกระโดด","Lompatan","القفزات","점프","Bước nhảy","Sprongen","Hopp","Skoki","Skoky","Переходы","Переходи","Skoky","Прескоци","跳针","渡り糸"],
+["Schnitte",0,null,"Trims","Coupes de fil","Tagli del filo","Talls de fil","Tăieri de fir","Trådklip","Trådklipp","Κοπές κλωστής","İplik kesimleri","Cortes de hilo","Cortes de fio","Langankatkaisut","Szálvágások","חיתוכי חוט","برش‌های نخ","धागा कटाई","การตัดด้าย","Potongan benang","قصّات الخيط","실 자르기 횟수","Số lần cắt chỉ","Draadafsnijdingen","Trådklipp","Obcięcia nici","Odstřihy nitě","Обрезки нити","Обрізання нитки","Odstrihy nite","Подрязвания на конеца","剪线次数","糸切り回数"],
 ["Stich-Punkte anzeigen",0,null,"Show stitch points","Afficher les points de piqûre","Mostra punti di penetrazione","Mostrar punts de puntada","Afișează punctele de cusătură","Vis stingpunkter","Vis stingpunkter","Εμφάνιση σημείων βελονιάς","Dikiş noktalarını göster","Mostrar puntos de penetración","Mostrar pontos de penetração","Näytä pistokohdat","Öltéspontok megjelenítése","הצגת נקודות תפר","نمایش نقاط کوک","टाँका बिंदु दिखाएँ","แสดงจุดฝีเข็ม","Tampilkan titik tusukan","إظهار نقاط الغرز","스티치 점 표시","Hiện điểm mũi thêu","Steekpunten tonen","Visa stygnpunkter","Pokaż punkty ściegów","Zobrazit body stehů","Показать точки стежков","Показати точки стібків","Zobraziť body stehov","Показвай точките на бодовете","显示针迹点","ステッチ点を表示"],
 ["Stich-Test-Karte erzeugen (Dichte/Länge-Matrix, wie eine Laser-Speed/Power-Matrix)",0,null,"Generate a stitch test card (density/length matrix, like a laser speed/power matrix)","Générer une carte de test de points (matrice densité/longueur, comme une matrice vitesse/puissance laser)","Genera scheda di test punto (matrice densità/lunghezza, come una matrice laser velocità/potenza)","Generar targeta de prova de puntada (matriu densitat/longitud, com una matriu làser de velocitat/potència)","Generează cartelă de test cusături (matrice densitate/lungime, ca o matrice laser viteză/putere)","Opret stingtestkort (tæthed/længde-matrix, ligesom en laser-speed/power-matrix)","Lag stingtestkort (tetthet/lengde-matrise, som en laser-speed/power-matrise)","Δημιουργία κάρτας δοκιμής βελονιάς (μήτρα πυκνότητας/μήκους, σαν μήτρα ταχύτητας/ισχύος λέιζερ)","Dikiş test kartı oluştur (yoğunluk/uzunluk matrisi, lazer hız/güç matrisi gibi)","Generar tarjeta de prueba de puntada (matriz densidad/longitud, como una matriz de velocidad/potencia láser)","Criar cartão de teste de ponto (matriz densidade/comprimento, como uma matriz laser velocidade/potência)","Luo pistotestikortti (tiheys/pituus-matriisi, kuten laserin nopeus/teho-matriisi)","Öltés-tesztkártya létrehozása (sűrűség/hossz mátrix, mint egy lézer sebesség/teljesítmény mátrix)","יצירת כרטיס בדיקת תפר (מטריצת צפיפות/אורך, כמו מטריצת מהירות/עוצמה של לייזר)","ساخت کارت آزمایش کوک (ماتریس تراکم/طول، مانند ماتریس سرعت/توان لیزر)","टाँका परीक्षण कार्ड बनाएँ (घनत्व/लंबाई मैट्रिक्स, लेज़र-गति/पावर-मैट्रिक्स की तरह)","สร้างการ์ดทดสอบฝีเข็ม (เมทริกซ์ความหนาแน่น/ความยาว เหมือนเมทริกซ์ความเร็ว/กำลังของเลเซอร์)","Buat kartu uji tusukan (matriks kepadatan/panjang, seperti matriks kecepatan/daya laser)","إنشاء بطاقة اختبار غرز (مصفوفة الكثافة/الطول، مثل مصفوفة السرعة/الطاقة لليزر)","스티치 테스트 카드 생성 (밀도/길이 매트릭스, 레이저 속도/출력 매트릭스와 유사)","Tạo thẻ thử mũi thêu (ma trận mật độ/chiều dài, giống ma trận tốc độ/công suất laser)","Steektestkaart maken (dichtheid/lengte-matrix, zoals een laser-snelheid/vermogen-matrix)","Skapa stygntestkort (täthet/längd-matris, som en laser-speed/power-matris)","Wygeneruj kartę testową ściegów (macierz gęstość/długość, jak macierz prędkość/moc lasera)","Vytvořit testovací kartu stehů (matice hustota/délka, jako matice rychlost/výkon u laseru)","Создать тестовую карту стежков (матрица плотность/длина, как матрица скорость/мощность лазера)","Створити тестову картку стібків (матриця щільності/довжини, як матриця швидкість/потужність лазера)","Vytvoriť testovaciu kartu stehov (matica hustota/dĺžka, ako matica laser rýchlosť/výkon)","Създай тестова карта на бодовете (матрица плътност/дължина, като матрица скорост/мощност на лазер)","生成针迹测试卡（密度/长度矩阵，类似激光速度/功率矩阵）","ステッチテストカードを生成（密度/長さマトリクス、レーザーの速度/出力マトリクスのように）"],
 ["Stich-Versatz: zufällige Variation gegen Linien-Muster",0,null,"Stitch jitter: random variation to avoid line patterns","Décalage de point : variation aléatoire contre les motifs de lignes","Sfasamento punto: variazione casuale contro i motivi a righe","Desplaçament de puntada: variació aleatòria contra el patró de línies","Decalaj cusătură: variație aleatorie împotriva modelului de linii","Stingforskydning: tilfældig variation mod linjemønster","Stingforskyvning: tilfeldig variasjon mot linjemønster","Μετατόπιση βελονιάς: τυχαία διακύμανση κατά των γραμμικών μοτίβων","Dikiş kaydırma: çizgi desenine karşı rastgele varyasyon","Desplazamiento de puntada: variación aleatoria para evitar patrones de líneas","Deslocamento do ponto: variação aleatória contra o padrão de linhas","Pistosiirtymä: satunnainen vaihtelu viivakuvioita vastaan","Öltéseltolás: véletlenszerű variáció a vonalmintázat ellen","היסט תפר: וריאציה אקראית נגד תבנית קווים","جابه‌جایی کوک: تغییر تصادفی برای جلوگیری از الگوی خطی","टाँका ऑफ़सेट: रेखा पैटर्न के विरुद्ध यादृच्छिक भिन्नता","การเลื่อนฝีเข็ม: ความผันแปรแบบสุ่มเพื่อลดลายเส้น","Offset tusukan: variasi acak untuk mencegah pola garis","إزاحة الغرز: تباين عشوائي لكسر النمط الخطّي","스티치 오프셋: 선 패턴 방지를 위한 무작위 변동","Lệch mũi thêu: biến thiên ngẫu nhiên để chống họa tiết kẻ sọc","Steekverschuiving: willekeurige variatie tegen lijnpatronen","Stygnförskjutning: slumpmässig variation mot linjemönster","Rozrzut ściegów: losowa zmienność przeciw wzorom linii","Posun stehů: náhodná variace proti vzorování linií","Смещение стежков: случайная вариация против полосатого узора","Зсув стібків: випадкова варіація проти лінійного візерунка","Posun stehu: náhodná variácia proti čiarovému vzoru","Отместване на бода: случайна вариация срещу линейна шарка","针迹偏移：随机变化以避免线状纹路","ステッチオフセット：線パターン防止のためのランダムな変動"],
@@ -64575,6 +64784,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-23', t:'VT-20261223-local-r62', c:null},
     {d:'2026-12-23', t:'VT-20261223-local-r61.1', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r60', c:null},
     {d:'2026-12-08', t:'VT-20261208-local-r59', c:null},
@@ -66304,12 +66514,12 @@ function fontStr(fontSizePx, S, bold, italic, family){ return (italic?'italic ':
 
 /* The worker receives these exact main-thread Canvas pixels, not a second
    font renderer. All geometry/routing below is the same engine in both paths. */
-function rasterize(text, family, fontSizePx, bold, italic, outlineOnly){
+function rasterize(text, family, fontSizePx, bold, italic, outlineOnly, kern){ /* [r62] kern: Kerning wie der App-Umriss (fontKerning normal). Ohne das liegt die Zeile bei Schriften wie Playfair Display bis 0,9 mm neben dem Umriss, gegen den die Materialprüfung misst */
   if(!text)return null;
   var S=Math.max(2,Math.min(8,Math.ceil(150/fontSizePx)));   /* Mask-Aufloesung (Boden 2; Kontur-Treppe wird per _astSmooth(rail,2) nach dem Raycast geglaettet) */
   var pad=Math.ceil(fontSizePx*0.4);
   var meas=document.createElement('canvas'); meas.width=1; meas.height=1;
-  var mctx=meas.getContext('2d'); mctx.font=fontStr(fontSizePx,S,bold,italic,family);
+  var mctx=meas.getContext('2d'); mctx.font=fontStr(fontSizePx,S,bold,italic,family); if(kern) mctx.fontKerning='normal';
   var tw=Math.ceil(mctx.measureText(text).width)+2*pad*S;
   var th=Math.ceil(fontSizePx*S*1.4)+2*pad*S;
   while(tw*th>5e6&&S>1){ S--; mctx.font=fontStr(fontSizePx,S,bold,italic,family); tw=Math.ceil(mctx.measureText(text).width)+2*pad*S; th=Math.ceil(fontSizePx*S*1.4)+2*pad*S; }
@@ -66318,7 +66528,7 @@ function rasterize(text, family, fontSizePx, bold, italic, outlineOnly){
   var canvas=document.createElement('canvas'); canvas.width=tw; canvas.height=th;
   var ctx=canvas.getContext('2d',{willReadFrequently:true}); /* [r53-determ] immer Software-Raster: gleiche Maske unabhaengig von GPU-Heuristik und Last */
   ctx.fillStyle='#fff'; ctx.fillRect(0,0,tw,th);
-  ctx.fillStyle='#000'; ctx.font=fontStr(fontSizePx,S,bold,italic,family); ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#000'; ctx.font=fontStr(fontSizePx,S,bold,italic,family); if(kern) ctx.fontKerning='normal'; ctx.textBaseline='alphabetic';
   var baseY=fontSizePx*S*1.05+pad*S;
   ctx.fillText(text, pad*S, baseY);
   return {img:ctx.getImageData(0,0,tw,th).data,W:tw,H:th,S:S,pad:pad,baseY:baseY};
@@ -67286,7 +67496,7 @@ function _vtStrokesCAT(contour, inInk, opts) {
 if (typeof module !== 'undefined' && module.exports) module.exports = _vtStrokesCAT;
 function extractSegments(text, family, fontSizePx, bold, italic, outlineOnly){
   var out = { segs:[], fineDetailAxes:[], W:0, H:0, S:1, pad:0, baseLocalY:0, mask:null, contour:[] };
-  var r=environment?environment.raster(text,family,fontSizePx,bold,italic,outlineOnly):rasterize(text,family,fontSizePx,bold,italic,outlineOnly);
+  var r=environment?environment.raster(text,family,fontSizePx,bold,italic,outlineOnly):rasterize(text,family,fontSizePx,bold,italic,outlineOnly,!!(outlineOnly&&state.r61Zerlegung));
   if(!r)return out;
   var img=r.img,W=r.W,H=r.H,S=r.S,pad=r.pad,baseY=r.baseY,mask=new Uint8Array(W*H),ip,ix;
   for(ip=0,ix=0;ip<img.length;ip+=4,ix++){ var lum=(img[ip]+img[ip+1]+img[ip+2])/3; mask[ix]=lum<128?1:0; }
@@ -68906,7 +69116,7 @@ function _r53Fueller(P){
    parameter (wahlweise) überschreibt die Werte in opt, z. B. { rueckfallNull: 0, lock: 1, trim: 5, debug: 1 } für den Node-Prototyp. */
 function _r58ZerlegeWort(wort, parameter) {
   'use strict';
-  const opt = Object.assign({ pitch: 0.3, h: 0.04, trim: 0, run: 2.0, overlap: 0.4, minRung: 0.6, ds: 0.1, spurK: 0.6, contractK: 1.0, pairMax: 55, crowd: 3, trust: 2.2, thin: 1.2, einPaar: 1, lock: 0, corner: 1, eckGrad: 65, grat: 0.6, endCut: 0, deckMin: 0.93, breitMax: 7, rund: 0, gabel: 0, debug: 0 }, { rueckfallNull: 1, zeitMs: 0, pixMax: 1.2e7, einzug: 0.05, reihe: 1, kleinMin: 0.05, duennLauf: 1.0, unterlage2: 1, /* [r59] Haarstrich-Regel (zusammenhaengend unter minRung laenger als duennLauf mm: Rueckfall), Achs-Unterlage mindestens hin und zurueck */ werfen: 0 } /* [r59] keine Uhrzeit-Grenze: Arbeit wird ueber die Rasterpixel begrenzt (gleiche Entscheidung auf jedem Geraet), Einzug der Satin-Einstiche */, parameter || {});
+  const opt = Object.assign({ pitch: 0.3, h: 0.04, trim: 0, run: 2.0, overlap: 0.4, minRung: 0.6, ds: 0.1, spurK: 0.6, contractK: 1.0, pairMax: 55, crowd: 3, trust: 2.2, thin: 1.2, einPaar: 1, lock: 0, corner: 1, eckGrad: 65, grat: 0.6, endCut: 0, deckMin: 0.93, breitMax: 7, rund: 0, gabel: 0, debug: 0 }, { rueckfallNull: 1, zeitMs: 0, pixMax: 1.2e7, einzug: 0.05, reihe: 1, kleinMin: 0.05, duennLauf: 1.0, unterlage2: 1, r61: 0, haarMin: 0.8, ueber: 0.15, unterMin: 1.0, dicht: 6, faecher: 2, faecherBreite: 1.2, sprungNah: 4.5, zwickel: 1, fanKurz: 0.5, lockGew: 3, haeufRadius: 0.36, /* [r61] r61 = 0 (Vorgabe seit r62): Kern wie r60, r61 = 1: neuer Kern. haarMin: Mindestbreite der Satinsaeule (Haarstriche), ueber: hoechstens so weit neben die Schiene, unterMin: zweite und dritte Achs-Unterlage erst ab dieser mittleren Breite */ /* [r59] Haarstrich-Regel (zusammenhaengend unter minRung laenger als duennLauf mm: Rueckfall), Achs-Unterlage mindestens hin und zurueck */ werfen: 0 } /* [r59] keine Uhrzeit-Grenze: Arbeit wird ueber die Rasterpixel begrenzt (gleiche Entscheidung auf jedem Geraet), Einzug der Satin-Einstiche */, parameter || {});
   const hat = k => !!(parameter && parameter[k] !== undefined);
   if (wort && isFinite(wort.dichteMM) && wort.dichteMM > 0 && !hat('pitch')) opt.pitch = wort.dichteMM;
   if (wort && isFinite(wort.groesseMM) && wort.groesseMM > 0) { if (!hat('h')) opt.h = Math.min(0.04, Math.max(0.012, wort.groesseMM / 500)); if (!hat('run') && wort.groesseMM <= 6) opt.run = 1.2; }
@@ -69148,27 +69358,65 @@ function trimAtNodes(cols, nodes, at) {
 const ST = []; /* {t:'S'|'J'|'T', x, y, k:Art} */
 let cur = null; const HASH = new Map(); const hk = (x, y) => Math.floor(x / 0.35) + ',' + Math.floor(y / 0.35);
 function near(x, y) { let c = 0; const gx = Math.floor(x / 0.35), gy = Math.floor(y / 0.35); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = HASH.get((gx + a) + ',' + (gy + b)); if (l) for (const p of l) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 <= 0.33 * 0.33) c++; } return c; }
-function put(x, y, k) { if (cur && k !== 'satin' && k !== 'lock' && k !== 'start' && Math.hypot(cur[0] - x, cur[1] - y) < 0.5) return; ST.push({ t: 'S', x, y, k }); cur = [x, y]; const key = hk(x, y); let l = HASH.get(key); if (!l) HASH.set(key, l = []); l.push([x, y]); }
+/* [r61] Häufung: jeder Einstich führt die Zahl der Einstiche in 0,33 mm Umkreis mit (p[2], sich selbst eingeschlossen). enge = grösste Zahl, die an dieser
+   Stelle oder bei einem Nachbarn entstünde, käme hier ein Einstich dazu. gleich = schon ein Einstich im selben Loch (0,12 mm). */
+function nachbarn(x, y, f) { const gx = Math.floor(x / 0.35), gy = Math.floor(y / 0.35), r2 = opt.haeufRadius * opt.haeufRadius; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const l = HASH.get((gx + a) + ',' + (gy + b)); if (l) for (const p of l) { const d2 = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d2 <= r2) f(p, d2); } } } /* [r62] Umkreis etwas grösser als die Messung (0,3 mm): die Stickdatei rundet auf 0,1 mm, die Materialprüfung zieht Einstiche bis 0,05 mm nach */
+function enge(x, y) { let c = 1, m = 0; nachbarn(x, y, p => { c += p[3]; if (p[2] > m) m = p[2]; }); return Math.max(c, m + 1); }
+/* [r62] Fadenanfang und Fadenende nach einem Schnitt: dort setzt der Export Vernähstiche. Der Einstich zählt darum mehrfach (lockGew), damit daneben nicht noch Satin-Einstiche gehäuft werden. */
+function beschwere(x, y, g) { const l = HASH.get(hk(x, y)); const q = l && l.find(p => p[0] === x && p[1] === y); if (!q || !(g > 0)) return; q[3] += g; nachbarn(x, y, p => { p[2] += g; }); }
+function gleich(x, y) { let g = 0; nachbarn(x, y, (p, d2) => { if (d2 <= 0.12 * 0.12) g++; }); return g; }
+function merke(x, y) { const q = [x, y, 1, 1]; nachbarn(x, y, p => { p[2]++; q[2] += p[3]; }); const key = hk(x, y); let l = HASH.get(key); if (!l) HASH.set(key, l = []); l.push(q); }
+function vergiss(x, y) { const l = HASH.get(hk(x, y)); if (!l) return; const i = l.findIndex(q => q[0] === x && q[1] === y); if (i < 0) return; const g = l[i][3]; l.splice(i, 1); nachbarn(x, y, p => { p[2] -= g; }); return g; }
+function put(x, y, k) { if (cur && k !== 'satin' && k !== 'lock' && k !== 'start' && Math.hypot(cur[0] - x, cur[1] - y) < 0.5) return;
+  if (opt.r61) { /* Lauf- und Verbindungsstiche nicht mehrfach ins selbe Loch (Knoten, Umkehrpunkte): daneben setzen, wo der Strich breit genug ist */
+    if ((k === 'lauf' || k === 'verb') && gleich(x, y) > 0) { let best = null; for (let q = 0; q < 8; q++) { const w = q * Math.PI / 4 + 0.4, qx = x + 0.36 * Math.cos(w), qy = y + 0.36 * Math.sin(w); if (rAt(qx, qy) < 0.15 || gleich(qx, qy) > 0 || (cur && Math.hypot(cur[0] - qx, cur[1] - qy) < 0.5)) continue; const e = enge(qx, qy); if (!best || e < best.e) best = { e, x: qx, y: qy }; } if (best) { x = best.x; y = best.y; } }
+    ST.push({ t: 'S', x, y, k }); cur = [x, y]; merke(x, y); return; }
+  ST.push({ t: 'S', x, y, k }); cur = [x, y]; const key = hk(x, y); let l = HASH.get(key); if (!l) HASH.set(key, l = []); l.push([x, y]); }
 function runTo(p, k, force) { if (!cur) { put(p[0], p[1], k); return; } const d = dist(cur, p); if (d < 0.45 && !force) return; const n = Math.max(1, Math.round(d / opt.run)); const a = cur.slice(); for (let i = 1; i <= n; i++) put(a[0] + (p[0] - a[0]) * i / n, a[1] + (p[1] - a[1]) * i / n, k); }
-function runPath(pts, k) { /* Laufstich entlang einer Punktfolge, gleichmässig geteilt */
-  if (pts.length < 2) return; const len = plen(pts); if (len < 0.45) return; const n = Math.max(1, Math.round(len / opt.run)); const step = len / n; let acc = 0, next = step, cnt = 0;
+function runPath(pts, k, versatz) { /* Laufstich entlang einer Punktfolge, gleichmässig geteilt. [r61] versatz (0 bis 1): erster Einstich nach diesem Teil der Stichlänge, damit mehrere Durchgänge auf derselben Achse nicht in dieselben Löcher stechen */
+  if (pts.length < 2) return; const len = plen(pts); if (len < 0.45) return; const n = Math.max(1, Math.round(len / opt.run)); const step = len / n; let acc = 0, next = versatz > 0 && versatz < 1 && step * versatz >= 0.5 && step * (1 - versatz) >= 0.5 ? step * versatz : step, cnt = next < step ? -1 : 0;
   for (let i = 1; i < pts.length; i++) { const l = dist(pts[i - 1], pts[i]); while (acc + l >= next - 1e-9 && cnt < n) { const t = l > 0 ? (next - acc) / l : 0; put(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t, k); cnt++; next += step; } acc += l; }
   if (cnt < n) put(pts[pts.length - 1][0], pts[pts.length - 1][1], k);
 }
+function versetze(p) { /* [r61] letzten Lauf- oder Startstich auf p setzen (Säulenanfang), wenn der Stich davor dann nicht unter 0,5 mm fällt */
+  const n = ST.length, s = ST[n - 1]; if (!s || s.t !== 'S' || !(s.k === 'lauf' || s.k === 'verb' || s.k === 'start')) return false;
+  const v = ST[n - 2]; if (v && v.t === 'S') { if (Math.hypot(v.x - p[0], v.y - p[1]) < 0.5) return false; } else if (v && v.t === 'J') { v.x = p[0]; v.y = p[1]; }
+  const g = vergiss(s.x, s.y); s.x = p[0]; s.y = p[1]; cur = [p[0], p[1]]; merke(p[0], p[1]); if (g > 1) beschwere(p[0], p[1], g - 1); return true; }
 function satin(c, iFrom, iTo) {
   if (iFrom === iTo) return; const dir = iTo > iFrom ? 1 : -1; const step = opt.pitch / 2;
   const lerp = (A, u) => { const i = Math.max(0, Math.min(c.n - 2, Math.floor(u))), f = u - i; return [A[i][0] + (A[i + 1][0] - A[i][0]) * f, A[i][1] + (A[i + 1][1] - A[i][1]) * f]; };
-  let side = cur && dist(cur, c.R[iFrom]) < dist(cur, c.L[iFrom]) ? 1 : 0; let lastPen = null;
-  const pen = u => { let a = lerp(side === 0 ? c.L : c.R, u); const b = lerp(side === 0 ? c.R : c.L, u); const w = dist(a, b); if (opt.einzug > 0 && w > 4 * opt.einzug) a = [a[0] + (b[0] - a[0]) * opt.einzug / w, a[1] + (b[1] - a[1]) * opt.einzug / w]; /* [r59] Einstich von der Schiene (Rasterrand) nach innen, damit die Materialpruefung nichts biegt */ if (w < opt.minRung) { const m = lerp(c.P, u); if (!cur || dist(cur, m) >= opt.thin) put(m[0], m[1], 'duenn'); return; }
+  let side = cur && dist(cur, c.R[iFrom]) < dist(cur, c.L[iFrom]) ? 1 : 0; let lastPen = null, erst = true, fanSeite = -1, fanZ = 0;
+  /* [r61] eine Regel für alle Breiten: Einstiche symmetrisch um die Mitte, halbe Breite = Schiene minus Einzug, mindestens haarMin / 2,
+     aber höchstens ueber neben der Schiene (die Materialprüfung der App lässt 0,15 mm zu). Der erste Einstich einer Säule sitzt am
+     Säulenende: liegt die Nadel näher als 0,5 mm (Ankunft auf der Achse), wird der letzte Laufstich dorthin versetzt statt der Einstich weggelassen. */
+  const pen61 = u => { const A = lerp(side === 0 ? c.L : c.R, u), B = lerp(side === 0 ? c.R : c.L, u), w = dist(A, B); let d;
+    if (w > 1e-6) d = [(A[0] - B[0]) / w, (A[1] - B[1]) / w]; else { const nn = lerp(c.N, u); d = side === 0 ? nn : [-nn[0], -nn[1]]; }
+    const hw = Math.max(w / 2 - opt.einzug, Math.min(opt.haarMin / 2, w / 2 + opt.ueber)), mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+    let p = [mx + d[0] * hw, my + d[1] * hw];
+    if (fanSeite === side && !erst && (fanZ++ & 1) && hw >= 1.0) p = [mx + d[0] * hw * (1 - 2 * opt.fanKurz), my + d[1] * hw * (1 - 2 * opt.fanKurz)]; /* [r62] kurzer Stich im Fächer: halbiert die Fadenmenge an der Innenseite */
+    /* Ausweichen: liegt der Einstich an einer dichten Stelle, wird der Stich gekürzt (Einstich weiter innen auf der Sprosse). [r62] Auch wenn die Häufungsgrenze
+       erreicht wäre, und bei breiten Säulen bis drei Viertel der Breite: so bleibt im Fächer die Aussenseite dicht, statt dass Einstiche ausfallen. */
+    const last = q => (enge(q[0], q[1]) > opt.dicht ? 1000 : 0) + near(q[0], q[1]); let nah = last(p);
+    if (nah >= opt.crowd) { const a = p; for (const f of [0.15, 0.3, 0.45, 0.6, 0.75]) { if (2 * hw * (1 - f) < (f > 0.5 ? 1.0 : 0.5)) break; const q = [a[0] - d[0] * 2 * hw * f, a[1] - d[1] * 2 * hw * f]; const cnt = last(q); if (cnt < nah) { nah = cnt; p = q; } if (cnt < opt.crowd) break; } }
+    if (!erst && enge(p[0], p[1]) > opt.dicht) return; /* Innenseite enger Bögen, Fugen: lieber einen Einstich auslassen als die Nadel immer wieder an dieselbe Stelle setzen */
+    if (cur && dist(cur, p) < 0.5) { if (!(erst && versetze(p))) return; } else put(p[0], p[1], 'satin');
+    erst = false; lastPen = p; side = 1 - side; };
+  const pen = u => { if (opt.r61) return pen61(u); let a = lerp(side === 0 ? c.L : c.R, u); const b = lerp(side === 0 ? c.R : c.L, u); const w = dist(a, b); if (opt.einzug > 0 && w > 4 * opt.einzug) a = [a[0] + (b[0] - a[0]) * opt.einzug / w, a[1] + (b[1] - a[1]) * opt.einzug / w]; /* [r59] Einstich von der Schiene (Rasterrand) nach innen, damit die Materialpruefung nichts biegt */ if (w < opt.minRung) { const m = lerp(c.P, u); if (!cur || dist(cur, m) >= opt.thin) put(m[0], m[1], 'duenn'); return; }
     let p = a;
     if (near(a[0], a[1]) >= opt.crowd) { let bestC = 1e9; for (const f of [0.15, 0.3, 0.45, 0.6]) { if (w * (1 - f) < (f > 0.5 ? 1.0 : 0.5)) break; const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; const cnt = near(q[0], q[1]); if (cnt < bestC) { bestC = cnt; p = q; } if (cnt < opt.crowd) break; } }
     if (cur && dist(cur, p) < 0.5) return;
     put(p[0], p[1], 'satin'); lastPen = p; side = 1 - side; };
+  /* [r61] Fächer: wo die Innenseite eines Bogens viel kürzer ist als die Aussenseite (unter 0,4), wird der Schritt bis aufs Doppelte gestreckt,
+     gleichmässig über den Bogen. So bleibt die Innenseite stickbar, statt dass dort alle Einstiche an einer Stelle landen. */
+  const ep = (i, sd) => { const A = sd === 0 ? c.L[i] : c.R[i], B = sd === 0 ? c.R[i] : c.L[i], w = dist(A, B), hw = Math.max(w / 2 - opt.einzug, Math.min(opt.haarMin / 2, w / 2 + opt.ueber)); const d = w > 1e-6 ? [(A[0] - B[0]) / w, (A[1] - B[1]) / w] : (sd === 0 ? c.N[i] : [-c.N[i][0], -c.N[i][1]]); return [(A[0] + B[0]) / 2 + d[0] * hw, (A[1] + B[1]) / 2 + d[1] * hw]; };
+  const schritt = (a, b) => { const l0 = dist(ep(a, 0), ep(b, 0)), l1 = dist(ep(a, 1), ep(b, 1)), o = Math.max(l0, l1), i = Math.min(l0, l1), schmal = dist(ep(a, 0), ep(a, 1)) < opt.faecherBreite;
+    fanSeite = (!schmal && opt.fanKurz > 0 && i < 0.4 * o) ? (l0 < l1 ? 0 : 1) : -1; /* [r62] breiter Fächer: Innenseite merken, dort endet jeder zweite Stich auf halber Breite */ /* breite Säulen kürzen stattdessen jeden zweiten Stich (near/crowd) */
+    return Math.max(1e-6, Math.min(o, 2 * dist(c.P[a], c.P[b]) + 1e-6) / (schmal ? Math.min(opt.faecher, Math.max(1, 0.4 * o / Math.max(i, 1e-9))) : 1)); };
   pen(iFrom); let acc = 0;
-  for (let j = iFrom; j !== iTo; j += dir) { const a = j, b = j + dir; const m = Math.max(1e-6, Math.min(Math.max(dist(c.L[a], c.L[b]), dist(c.R[a], c.R[b])), 2 * dist(c.P[a], c.P[b]) + 1e-6)); let rem = m, t0 = 0;
+  for (let j = iFrom; j !== iTo; j += dir) { const a = j, b = j + dir; const m = opt.r61 ? schritt(a, b) : Math.max(1e-6, Math.min(Math.max(dist(c.L[a], c.L[b]), dist(c.R[a], c.R[b])), 2 * dist(c.P[a], c.P[b]) + 1e-6)); let rem = m, t0 = 0;
     while (acc + rem >= step) { t0 += (step - acc) / m; rem -= step - acc; acc = 0; pen(a + dir * t0); } acc += rem; }
-  if (acc > step * 0.5) pen(iTo);
-  if (c.dL[iTo] + c.dR[iTo] < opt.minRung && cur && dist(cur, c.P[iTo]) >= 0.5) put(c.P[iTo][0], c.P[iTo][1], 'duenn');
+  if (acc > (opt.r61 ? 0.02 : step * 0.5)) pen(iTo); /* [r61] Abschluss am Säulenende */
+  if (!opt.r61 && c.dL[iTo] + c.dR[iTo] < opt.minRung && cur && dist(cur, c.P[iTo]) >= 0.5) put(c.P[iTo][0], c.P[iTo][1], 'duenn');
 }
 function route(cols, at, nodes, comps) {
   const attOf = c => { const l = c.through.filter(t => t.idx >= c.i0 && t.idx <= c.i1).map(t => ({ idx: t.idx, node: t.node })); if (c.nodeStart >= 0 && !c.free0) l.push({ idx: c.i0, node: c.nodeStart }); if (c.nodeEnd >= 0 && !c.free1) l.push({ idx: c.i1, node: c.nodeEnd }); return l; };
@@ -69182,7 +69430,9 @@ function route(cols, at, nodes, comps) {
     if (en.type === 'end') { const from = en.idx, to = en.idx === c.i0 ? c.i1 : c.i0; runTo(c.P[from], 'verb'); runAlong(c, from, to); unter2(c, from, to); satin(c, to, from); }
     else { runTo(c.P[en.idx], 'verb'); runAlong(c, en.idx, c.i0); unter2(c, en.idx, c.i0); satin(c, c.i0, en.idx); runTo(c.P[en.idx], 'verb'); runAlong(c, en.idx, c.i1); unter2(c, en.idx, c.i1); satin(c, c.i1, en.idx); } }
   route.k = 0;
-  const unter2 = (c, a, b) => { if (!opt.unterlage2 || a === b) return; const p = c.P.slice(Math.min(a, b), Math.max(a, b) + 1); const zu = b >= a ? p.slice().reverse() : p.slice(); runPath(zu, 'lauf'); runPath(zu.slice().reverse(), 'lauf'); }; /* [r59] zweiter und dritter Achs-Durchgang vor dem Deckstich (r58.1: Mittellinie hin und zurueck) */
+  const unter2 = (c, a, b) => { if (!opt.unterlage2 || a === b) return; const p = c.P.slice(Math.min(a, b), Math.max(a, b) + 1); const zu = b >= a ? p.slice().reverse() : p.slice();
+    if (opt.r61) { let sw = 0; for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sw += c.dL[i] + c.dR[i]; if (sw / (Math.abs(b - a) + 1) < opt.unterMin) return; runPath(zu, 'lauf', 1 / 3); runPath(zu.slice().reverse(), 'lauf', 1 / 3); return; } /* [r61] schmale Säulen: ein Achs-Durchgang genügt. Sonst Durchgänge um ein Drittel versetzt */
+    runPath(zu, 'lauf'); runPath(zu.slice().reverse(), 'lauf'); }; /* [r59] zweiter und dritter Achs-Durchgang vor dem Deckstich (r58.1: Mittellinie hin und zurueck) */
   const back = (c, a, b) => { const pts = c.P.slice(Math.min(a, b), Math.max(a, b) + 1); if (b < a) pts.reverse(); return pts; };
   /* Säule auf dem Hauptweg: Eintritt bei a, Austritt bei b. Hinterer Teil hin (Lauf) und zurück (Satin), dann Mittellinie hin und zurück, Satin a->b, vorderer Rest. */
   const sewPath = (c, a, b) => { c.order = ++route.k; runTo(c.P[a], 'verb'); const dir = b >= a ? 1 : -1; const lo = dir > 0 ? c.i0 : c.i1, hi = dir > 0 ? c.i1 : c.i0;
@@ -69192,16 +69442,28 @@ function route(cols, at, nodes, comps) {
   const rest = comps.slice().sort((a, b) => a.minx - b.minx); let first = true, lastMax = -1e9;
   const csOf = comp => cols.filter(c => c.comp === comp.id && !c.dead);
   const nahEnde = cs => { let d = 1e9; for (const c of cs) for (const i of [c.i0, c.i1]) d = Math.min(d, cur ? dist(cur, c.P[i]) : 0); return d; };
-  const begin = p0 => { if (!first) { const d = dist(cur, p0); if (opt.lock) lockEnd(); if (opt.trim > 0 && d >= opt.trim) ST.push({ t: 'T' }); ST.push({ t: 'J', x: p0[0], y: p0[1], d }); cur = null; } put(p0[0], p0[1], 'start'); first = false; };
+  const begin = p0 => { let schnitt = first; if (!first) { const d = dist(cur, p0); schnitt = d >= opt.sprungNah; if (opt.r61 && schnitt) beschwere(cur[0], cur[1], opt.lockGew); if (opt.lock) lockEnd(); if (opt.trim > 0 && d >= opt.trim) ST.push({ t: 'T' }); ST.push({ t: 'J', x: p0[0], y: p0[1], d }); cur = null; } put(p0[0], p0[1], 'start'); if (opt.r61 && schnitt) beschwere(cur[0], cur[1], opt.lockGew); first = false; };
   while (rest.length) { let kk = 0; /* [r59] Reihenfolge: Teile, die links vom Ende der bisherigen beginnen (i-Punkt, Ueberhang), zuerst und nach Naehe */
     if (opt.reihe && cur) { const ov = []; rest.forEach((c, i) => { if (c.minx < lastMax) ov.push(i); }); if (ov.length) kk = ov.reduce((b, i) => nahEnde(csOf(rest[i])) < nahEnde(csOf(rest[b])) ? i : b, ov[0]); }
+    if (opt.r61 && opt.reihe && cur && kk === 0 && rest.length > 1) { /* [r62] Teile, die sich in x mit dem nächsten überdecken (i-Punkt und i-Stamm): das nähere zuerst */
+      const maxx = q => { if (q.maxx === undefined) { q.maxx = -1e9; for (const c of csOf(q)) for (const p of c.P) if (p[0] > q.maxx) q.maxx = p[0]; } return q.maxx; }; const mx = maxx(rest[0]); let b = 0;
+      for (let i = 1; i < rest.length; i++) if (rest[i].minx < mx && nahEnde(csOf(rest[i])) < nahEnde(csOf(rest[b]))) b = i; kk = b; }
     const comp = rest.splice(kk, 1)[0]; const cs = csOf(comp); if (!cs.length) continue;
     for (const c of cs) for (const p of c.P) if (p[0] > lastMax) lastMax = p[0];
     let ends = []; for (const c of cs) { if (c.free0 || c.closed) ends.push({ c, idx: c.i0 }); if (c.free1 || c.closed) ends.push({ c, idx: c.i1 }); }
     if (!ends.length) for (const c of cs) ends.push({ c, idx: c.i0 }, { c, idx: c.i1 });
     let start = ends[0], end = null; if (opt.reihe && cur) { for (const e of ends) if (dist(cur, e.c.P[e.idx]) < dist(cur, start.c.P[start.idx])) start = e; } else for (const e of ends) if (e.c.P[e.idx][0] < start.c.P[start.idx][0]) start = e; /* [r59] Start am Ende naechst der vorigen Lage */
-    let ziel = null; if (opt.reihe && rest.length) { const nx = csOf(rest[0]); let bd = 1e9; for (const c of nx) for (const i of [c.i0, c.i1]) { const q = c.P[i]; const d = Math.hypot(q[0] - start.c.P[start.idx][0], q[1] - start.c.P[start.idx][1]); if (d < bd) { bd = d; ziel = q; } } } /* [r59] Vorausschau: Ende nahe beim naechsten Teil */
-    for (const e of ends) { if (e.c === start.c && e.idx === start.idx) continue; if (!end) { end = e; continue; } if (ziel) { if (dist(e.c.P[e.idx], ziel) < dist(end.c.P[end.idx], ziel)) end = e; } else if (e.c.P[e.idx][0] > end.c.P[end.idx][0]) end = e; }
+    if (opt.r61 && opt.reihe && cur) { /* [r62] Läge das nächste Säulenende einen Schnitt weit weg (ab sprungNah), darf das Teil auch mitten in einer Säule beginnen */
+      const d0 = dist(cur, start.c.P[start.idx]); if (d0 >= opt.sprungNah) { let b = null; for (const c of cs) for (let i = c.i0 + 6; i <= c.i1 - 6; i += 3) { const d = dist(cur, c.P[i]); if (d <= d0 - 1.5 && (!b || d < b.d)) b = { c, idx: i, d }; } if (b) start = { c: b.c, idx: b.idx }; } }
+    let ziel = null;
+    if (opt.r61 && opt.reihe && rest.length) { /* [r62] Ende und Anfang des nächsten Teils zusammen wählen: zuerst Säulenenden, erst wenn das einen Schnitt gäbe, auch Punkte mitten in einer Säule */
+      const nx = csOf(rest[0]), nE = [], nA = []; for (const c of nx) { nE.push(c.P[c.i0], c.P[c.i1]); for (let i = c.i0; i <= c.i1; i += 3) nA.push(c.P[i]); }
+      const eE = ends.filter(e => !(e.c === start.c && e.idx === start.idx)), eA = []; for (const c of cs) for (let i = c.i0 + 6; i <= c.i1 - 6; i += 3) if (c !== start.c || Math.abs(i - start.idx) >= 10) eA.push({ c, idx: i });
+      const nah = (E, S) => { let b = null; for (const e of E) for (const s of S) { const d = dist(e.c.P[e.idx], s); if (!b || d < b.d) b = { e, s, d }; } return b; };
+      let w = nah(eE, nE); if (!w || w.d >= opt.sprungNah) for (const v of [nah(eE, nA), nah(eA, nE), nah(eA, nA)]) if (v && (!w || v.d <= w.d - 1.5)) w = v;
+      if (w) { end = w.e; ziel = w.s; } }
+    else if (opt.reihe && rest.length) { const nx = csOf(rest[0]); let bd = 1e9; for (const c of nx) for (const i of [c.i0, c.i1]) { const q = c.P[i]; const d = Math.hypot(q[0] - start.c.P[start.idx][0], q[1] - start.c.P[start.idx][1]); if (d < bd) { bd = d; ziel = q; } } } /* [r59] Vorausschau: Ende nahe beim naechsten Teil */
+    if (!end) for (const e of ends) { if (e.c === start.c && e.idx === start.idx) continue; if (!end) { end = e; continue; } if (ziel) { if (dist(e.c.P[e.idx], ziel) < dist(end.c.P[end.idx], ziel)) end = e; } else if (e.c.P[e.idx][0] > end.c.P[end.idx][0]) end = e; }
     if (!end) end = { c: start.c, idx: start.idx === start.c.i0 ? start.c.i1 : start.c.i0 };
     /* Weg über die Säulen (Breitensuche über gemeinsame Knoten) */
     const prev = new Map([[start.c, null]]); const qu = [start.c];
@@ -69215,6 +69477,33 @@ function route(cols, at, nodes, comps) {
     /* Reste ohne Verbindung (nach verworfenen Säulen) */
     for (;;) { let best = null; for (const c of cs) { if (c.done) continue; if (!best || c.P[c.i0][0] < best.P[best.i0][0]) best = c; } if (!best) break; begin(best.P[best.i0]); sew(best, { type: 'end', idx: best.i0 }); } }
   if (opt.lock) lockEnd();
+}
+/* [r62] Zwickel: Tinte, die nach dem Sticken ohne Stich bleibt (Fugen, wo eine Säule an eine andere stösst, Kehlen an der Grundlinie), bekommt einen
+   Einstich. Raster 0,1 mm, gedeckt ist, was höchstens 0,3 mm neben einer Stichlinie liegt (wie das Deckungsnetz im Haken). Je Fleck ab 0,04 mm² wird der
+   nächste Satin-Einstich (höchstens 1,5 mm entfernt) in den Fleck verlegt (unter 0,5 mm) oder ein Einstich danach eingefügt, solange die neuen Stiche in der Tinte bleiben. */
+function zwickel() {
+  const h = 0.1, gw = Math.ceil(W * hh / h) + 1, gh = Math.ceil(H * hh / h) + 1; if (gw * gh > 4e6) return 0;
+  const ink = new Uint8Array(gw * gh), dk = new Uint8Array(gw * gh), rp = 3;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (fgAt(X0 + (i + 0.5) * h, Y0 + (j + 0.5) * h)) ink[j * gw + i] = 1;
+  const mark = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 0.05)); for (let s = 0; s <= m; s++) { const ci = Math.floor((a[0] + (b[0] - a[0]) * s / m - X0) / h), cj = Math.floor((a[1] + (b[1] - a[1]) * s / m - Y0) / h);
+    for (let dj = -rp; dj <= rp; dj++) for (let di = -rp; di <= rp; di++) { const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= gw || jj >= gh || di * di + dj * dj > 5) continue; dk[jj * gw + ii] = 1; } } }; /* strenger als das Netz (0,22 statt 0,3 mm): das Netz misst auf einem eigenen Raster */
+  const G = new Map(); let pv = null;
+  for (let i = 0; i < ST.length; i++) { const s = ST[i]; if (s.t !== 'S') { pv = null; continue; } if (pv) mark([pv.x, pv.y], [s.x, s.y]); pv = s; if (s.k === 'satin') { const k = Math.floor(s.x) + ',' + Math.floor(s.y); let l = G.get(k); if (!l) G.set(k, l = []); l.push(s); } }
+  const drin = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 0.1)); let aus = 0; for (let s = 0; s <= m; s++) if (!fgAt(a[0] + (b[0] - a[0]) * s / m, a[1] + (b[1] - a[1]) * s / m)) aus++; return aus <= 0.1 * (m + 1); };
+  const seen = new Uint8Array(gw * gh); let n = 0;
+  for (let s0 = 0; s0 < gw * gh; s0++) { if (!ink[s0] || dk[s0] || seen[s0]) continue; const cells = [], st = [s0]; seen[s0] = 1;
+    while (st.length) { const q = st.pop(); cells.push(q); for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const t = q + dj * gw + di; if (t >= 0 && t < gw * gh && ink[t] && !dk[t] && !seen[t]) { seen[t] = 1; st.push(t); } } }
+    if (cells.length < 4) continue;
+    for (let zug = 0; zug < 6; zug++) { const rem = cells.filter(q => !dk[q]); if (rem.length < 3) break; let gx = 0, gy = 0; for (const q of rem) { gx += q % gw; gy += (q / gw) | 0; } gx /= rem.length; gy /= rem.length;
+      let bq = rem[0], bd = 1e9; for (const q of rem) { const d = (q % gw - gx) ** 2 + (((q / gw) | 0) - gy) ** 2; if (d < bd) { bd = d; bq = q; } } const g = [X0 + (bq % gw + 0.5) * h, Y0 + (((bq / gw) | 0) + 0.5) * h];
+      const cand = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const l = G.get((Math.floor(g[0]) + a) + ',' + (Math.floor(g[1]) + b)); if (l) for (const s of l) { const d = Math.hypot(s.x - g[0], s.y - g[1]); if (d <= 1.5 && !s.zw) cand.push({ s, d }); } }
+      cand.sort((u, v) => u.d - v.d); let ok = false;
+      for (const c of cand.slice(0, 5)) { const i = ST.indexOf(c.s), vor = ST[i - 1], nach = ST[i + 1], p = [c.s.x, c.s.y];
+        if (c.d < 0.5) { if (!vor || vor.t !== 'S' || !nach || nach.t !== 'S' || !drin([vor.x, vor.y], g) || !drin(g, [nach.x, nach.y])) continue; c.s.x = g[0]; c.s.y = g[1]; c.s.zw = 1; mark([vor.x, vor.y], g); mark(g, [nach.x, nach.y]); }
+        else { if (!nach || nach.t !== 'S' || Math.hypot(nach.x - g[0], nach.y - g[1]) < 0.5 || !drin(p, g) || !drin(g, [nach.x, nach.y])) continue; ST.splice(i + 1, 0, { t: 'S', x: g[0], y: g[1], k: 'zwickel', zw: 1 }); c.s.zw = 1; mark(p, g); mark(g, [nach.x, nach.y]); }
+        ok = true; n++; break; }
+      if (!ok) break; } }
+  return n;
 }
 function lockEnd() { /* Vernähen am Ende: zwei kurze Stiche zurück in die Säule */
   let k = ST.length - 1; while (k > 0 && ST[k].t !== 'S') k--; let j = k - 1; while (j > 0 && ST[j].t !== 'S') j--; if (j < 0 || k <= 0) return; const a = ST[k], b = ST[j]; const l = Math.hypot(b.x - a.x, b.y - a.y); if (l < 0.6) return; const q = [a.x + (b.x - a.x) * 0.7 / l, a.y + (b.y - a.y) * 0.7 / l];
@@ -69251,8 +69540,8 @@ function lockEnd() { /* Vernähen am Ende: zwei kurze Stiche zurück in die Säu
   tick('graph');
   const cols = []; for (const s of S) { if (s.drop) continue; cols.push(makeColumn(s, G.nodes, I, cols.length)); }
   const at = buildAt(cols, G.nodes); for (const c of cols) fitRails(c); trimAtNodes(cols, G.nodes, at);
-  /* Enden auf stickbare Breite kürzen */
-  for (const c of cols) { const w = i => c.dL[i] + c.dR[i]; let k = c.i0; while (k < c.i1 && w(k) < opt.minRung) k++; if ((k - c.i0) * opt.ds < 1.0) c.i0 = k;
+  /* Enden auf stickbare Breite kürzen ([r61] nicht mehr: dünne Enden, Serifen und Spitzen bleiben und werden mit Mindestbreite gestickt) */
+  for (const c of cols) { if (opt.r61) { if (c.i1 - c.i0 < 3) c.dead = true; continue; } const w = i => c.dL[i] + c.dR[i]; let k = c.i0; while (k < c.i1 && w(k) < opt.minRung) k++; if ((k - c.i0) * opt.ds < 1.0) c.i0 = k;
     k = c.i1; while (k > c.i0 && w(k) < opt.minRung) k--; if ((c.i1 - k) * opt.ds < 1.0) c.i1 = k; if (c.i1 - c.i0 < 3) c.dead = true; }
   tick('saeulen');
   /* Vertrauensprüfung je Teil (Rückfallregel): Anteil der Fläche unter den Säulen, grösste Sprosse, verworfene Säulen, Anteil dünner Achse */
@@ -69262,12 +69551,13 @@ function lockEnd() { /* Vernähen am Ende: zwei kurze Stiche zurück in die Säu
     for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const x = X0 + (ii + 0.5) * hh, y = Y0 + (j + 0.5) * hh; let ins = false; for (let k = 0, m = 3; k < 4; m = k++) { const A = q[k], B = q[m]; if ((A[1] > y) !== (B[1] > y) && x < (B[0] - A[0]) * (y - A[1]) / (B[1] - A[1]) + A[0]) ins = !ins; } if (ins) cover[j * W + ii] = 1; } } }
   const pruef = comps.map(c => ({ id: c.id, flaeche: c.cnt * hh * hh, gedeckt: 0, breiteMax: 0, verworfenMM: 0, achseMM: 0, duennMM: 0, saeulen: 0 }));
   for (let i = 0; i < W * H; i++) if (LAB[i] >= 0 && cover[i]) pruef[LAB[i]].gedeckt++;
-  for (const c of cols) { const q = pruef[c.comp]; if (c.dead) { q.verworfenMM += c.n * opt.ds; continue; } q.saeulen++; { let lauf = 0; for (let i = c.i0; i <= c.i1; i++) { if (c.dL[i] + c.dR[i] < opt.minRung) { lauf += opt.ds; if (lauf > opt.duennLauf) q.haarstrich = true; } else lauf = 0; } } /* [r59] */ for (let i = c.i0; i <= c.i1; i++) { const w = c.dL[i] + c.dR[i]; q.achseMM += opt.ds; if (w < opt.minRung) q.duennMM += opt.ds; if (w > q.breiteMax) q.breiteMax = w; } }
+  for (const c of cols) { const q = pruef[c.comp]; if (c.dead) { q.verworfenMM += c.n * opt.ds; continue; } q.saeulen++; { let lauf = 0; for (let i = c.i0; i <= c.i1; i++) { if (c.dL[i] + c.dR[i] < opt.minRung) { lauf += opt.ds; if (lauf > opt.duennLauf && !opt.r61) q.haarstrich = true; } else lauf = 0; } } /* [r59] */ for (let i = c.i0; i <= c.i1; i++) { const w = c.dL[i] + c.dR[i]; q.achseMM += opt.ds; if (w < opt.minRung) q.duennMM += opt.ds; if (w > q.breiteMax) q.breiteMax = w; } }
   for (const q of pruef) { q.deckung = q.gedeckt * hh * hh / Math.max(1e-9, q.flaeche); const g = [];
-    if (!q.saeulen) g.push('keine Säule'); else { if (q.breiteMax > opt.breitMax) g.push('Sprosse über ' + opt.breitMax + ' mm: Füllstich oder teilen'); if (q.achseMM > 0 && q.duennMM / q.achseMM > 0.5) g.push('Strich unter ' + opt.minRung + ' mm: Laufstich-Schrift'); else if (q.deckung < opt.deckMin) g.push('Deckung unter ' + opt.deckMin); }
+    if (!q.saeulen) g.push('keine Säule'); else { if (q.breiteMax > opt.breitMax) g.push('Sprosse über ' + opt.breitMax + ' mm: Füllstich oder teilen'); if (!opt.r61 && q.achseMM > 0 && q.duennMM / q.achseMM > 0.5) g.push('Strich unter ' + opt.minRung + ' mm: Laufstich-Schrift'); else if (!opt.r61 && q.deckung < opt.deckMin) g.push( /* [r62] der neue Kern verlässt sich auf das Deckungsnetz im Haken (misst die Stiche, nicht die Schienen) */'Deckung unter ' + opt.deckMin); }
     if (q.haarstrich) g.push('Haarstrich als Laufstichlinie'); /* [r59] */
     q.rueckfall = g; }
   route(cols, at, G.nodes, comps.filter(c => !c.skip)); tick('stiche');
+  if (opt.r61 && opt.zwickel) { zwickel(); tick('zwickel'); }
   const jumps = ST.filter(s => s.t === 'J'); const rd = v => Math.round(v * 1000) / 1000; const rp = p => [rd(p[0]), rd(p[1])];
   const info = { opt, raster: [W, H, hh], teile: comps.filter(c => !c.skip).length, saeulen: cols.filter(c => !c.dead).length, verworfen: cols.filter(c => c.dead).length, stiche: ST.filter(s => s.t === 'S').length, rueckfall: pruef.filter(q => !comps[q.id].skip && q.rueckfall.length).length, deckungMin: Math.round(Math.min(1, ...pruef.filter(q => !comps[q.id].skip).map(q => q.deckung)) * 1000) / 1000, breiteMax: Math.round(Math.max(0, ...pruef.map(q => q.breiteMax)) * 100) / 100, pruef: pruef.filter(q => !comps[q.id].skip && q.rueckfall.length).map(q => ({ flaeche: Math.round(q.flaeche * 10) / 10, deckung: Math.round(q.deckung * 1000) / 1000, breiteMax: Math.round(q.breiteMax * 100) / 100, grund: q.rueckfall })), spruenge: jumps.length, sprungMM: jumps.map(j => rd(j.d)), schnitte: ST.filter(s => s.t === 'T').length, zeitMs: zeit, gesamtMs: Math.round(jetzt() - T0) };
   if (!info.stiche || (opt.rueckfallNull && info.rueckfall)) return null;
@@ -69315,7 +69605,7 @@ function _r59HakenWort(){
   var gap=0.2*state.sizeMM,cl=[],k;
   G.forEach(function(line){ var rs=line.loops.map(function(lp){ var b=[1e9,1e9,-1e9,-1e9]; lp.forEach(function(p){ if(p.x<b[0])b[0]=p.x; if(p.y<b[1])b[1]=p.y; if(p.x>b[2])b[2]=p.x; if(p.y>b[3])b[3]=p.y; }); return {lp:lp,b:b}; }).sort(function(a,c){ return a.b[0]-c.b[0]; });
     var cur=null; rs.forEach(function(r){ if(cur&&r.b[0]<=cur.b[2]+gap){ cur.loops.push(r.lp); cur.b=[Math.min(cur.b[0],r.b[0]),Math.min(cur.b[1],r.b[1]),Math.max(cur.b[2],r.b[2]),Math.max(cur.b[3],r.b[3])]; } else { cur={loops:[r.lp],b:r.b.slice()}; cl.push(cur); } }); });
-  var ok=0; cl.forEach(function(c){ var r=null; try{ r=_r58ZerlegeWort({glyphen:[{ch:'',loops:c.loops}],dichteMM:state.textDensityMM,groesseMM:state.sizeMM}); }catch(e){ r=null; }
+  var ok=0; cl.forEach(function(c){ var r=null; try{ r=_r58ZerlegeWort({glyphen:[{ch:'',loops:c.loops}],dichteMM:state.textDensityMM,groesseMM:state.sizeMM},state.r61Zerlegung?{r61:1}:undefined); }catch(e){ r=null; } /* [r61-zerlegung] ohne Schalter derselbe Aufruf wie r61.1 (Kern-Vorgabe alt) */
     if(Array.isArray(r)&&r.length>=2&&r.every(function(q){ return q&&isFinite(q.x)&&isFinite(q.y); })&&_r59Deckt(c,r)){ c.pts=r; ok++; } });
   if(!ok) return null;
   if(ok<cl.length){ state.r59Zerlegung=false; var alt; try{ alt=wordStitches(); } finally { state.r59Zerlegung=true; }
@@ -69784,6 +70074,7 @@ function textToStitches(opts){
      Slider; steuert Satin/Tatami/Laengs-Dichte in _satinByCrossSection. Default 0.30 mm. */
   state.textDensityMM=(isFinite(opts.densityMM)&&opts.densityMM>0)?opts.densityMM:0.30;
   state.r59Zerlegung=!!opts.r59Zerlegung; /* [r59-zerlegung-2] */
+  state.r61Zerlegung=!!opts.r61Zerlegung; /* [r61-zerlegung] */
   /* bowlFill steuert die Strich-Fuellung: 'satin' (Satin-Saeulen), 'tatami' (Reihen),
      'laengs' (contourFlow = Stiche LAENGS der Strichachse). Engine liest window._bowlFill;
      temporaer setzen + zuruecksetzen, damit es nichts anderes beeinflusst. */
@@ -69834,9 +70125,9 @@ window._vtRunTextStitchWorker=async function(requests,shouldCancel){
     var indices=Object.create(null);
     for(var entry of texts){
       if(cancelled())return null;
-      var text=entry[0],outlineOnly=entry[1],key=JSON.stringify([text,opts.fontFamily,rasterSize,!!opts.bold,!!opts.italic,outlineOnly]);
+      var text=entry[0],outlineOnly=entry[1],kern=!!(outlineOnly&&opts.r61Zerlegung),key=JSON.stringify([text,opts.fontFamily,rasterSize,!!opts.bold,!!opts.italic,outlineOnly,kern]); /* [r62] Zeilenraster des neuen Kerns mit Kerning wie der App-Umriss */
       if(!lookup.has(key)){
-        var raster=window.VTSatinEngine._rasterize(text,opts.fontFamily,rasterSize,!!opts.bold,!!opts.italic,outlineOnly);
+        var raster=window.VTSatinEngine._rasterize(text,opts.fontFamily,rasterSize,!!opts.bold,!!opts.italic,outlineOnly,kern);
         lookup.set(key,rasters.length);rasters.push(raster);if(raster)transfers.push(raster.img.buffer);
         /* Yield between distinct glyph/line masks, before any heavy engine work. */
         await new Promise(function(resolve){setTimeout(resolve,0);});
@@ -70403,6 +70694,75 @@ body button.vt-cardlink:focus-visible, body #infoBtn:focus-visible,
     grid-template-columns: minmax(108px,1fr) minmax(32px,.65fr) 62px !important;
     column-gap: 7px !important;
   }
+}
+
+/* [r62-design Touch] Touch-Ebene (iPad): nur bei grobem Zeiger. Trefferflächen der Hauptansicht auf mindestens 44 px (Apple 44 pt, WCAG 2.5.5).
+   Leiste, Canvas-Leiste und Statusleiste werden dafür höher, die Masse laufen über die bestehenden Tokens. Desktop (Maus) unberührt.
+   !important nur wo die Werte inline im HTML stehen. */
+@media (pointer:coarse){
+  :root{--topbar-h:66px;--tabbar-h:45px;--statusbar-h:44px;--rsidebar-w:60px;}
+  :root{--fs-2xs:11px;--fs-xs:11px;} /* [r62-design Touch-Schrift] 9 und 10 px am iPad auf Armlänge zu klein: in der Touch-Ebene mindestens 11 px */
+  #topbar .tb-stack{height:57px;}
+  #topbar .tb-btn,#topbar .tb-swatch{width:44px;height:44px;}
+  #topbar #exportMenuBtn{width:auto;min-width:80px;}
+  #topbar #linestyleBtn{height:44px !important;min-width:44px;}
+  #topbar #lineWidth{height:44px;width:48px !important;}
+  #topbar #lineWidthPresets{width:44px !important;height:44px !important;padding:0 0 0 18px !important;} /* Pfeil (Optionstext) mittig statt am linken Rand */
+  #topbar .tb-select,#topbar .fmt-trigger,#topbar .vtl-trigger{height:44px;}
+  #topbarScrollHint{width:44px;}
+  #rsidebar .tb-btn{width:44px;height:44px;flex:none;}
+  #rsidebar #undoHistBtn{width:44px !important;height:44px !important;}
+  #rsidebar .feature-entry{width:52px;min-height:44px;height:44px;}
+  .entry-label{font-size:11px;}
+  #tabbar .tab-add{width:44px;}
+  #tabbar .tab .tab-close{min-width:44px;align-self:stretch;}
+  #statusbar #infoBtn,body #siteLinkBtn{width:44px;height:44px;}
+  #statusbar #infoBtn{min-width:44px;min-height:44px;max-width:44px;max-height:44px;}
+  /* Kreise bleiben sichtbar 24 px: Trefferfläche über transparenten Rand */
+  #statusbar #infoBtn,body #siteLinkBtn{border:10px solid transparent;background-clip:padding-box;}
+  body #siteLinkBtn{margin-left:0;}
+  /* «?» sieht aus wie am Desktop (kleiner Rahmen), Trefferfläche 44 px über transparenten Rand, Rahmen als Innenschatten */
+  #statusbar #shortcutsBtn{flex:none;border:12px solid transparent !important;background-clip:padding-box !important;box-shadow:inset 0 0 0 1px var(--border);border-radius:18px;box-sizing:border-box;width:44px;height:44px;padding:0 !important;display:inline-flex;align-items:center;justify-content:center;}
+  #statusbar #vtStorageStatus{line-height:42px;}
+  body.stick-mode #stickModeToggle{min-height:44px;}
+}
+/* [r62-design Touch] Mit 44-px-Knöpfen passt die Leiste auch quer (1024 bis 1366 px) nicht mehr: Gruppe Pfade/Datei wie V4 festhalten (LTR sticky, RTL fixed),
+   Platzhalter und Scroll-Abstand auf die breitere Touch-Gruppe abgestimmt. */
+@media (pointer:coarse) and (min-width:600px){
+  html:not([dir="rtl"]) #topbar .tb-right{position:sticky;inset-inline-end:calc(-1 * var(--space-5));z-index:2;align-self:stretch;display:flex;align-items:center;background:var(--panel);margin-inline-end:calc(-1 * var(--space-5));padding-right:44px;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25);}
+  html:not([dir="rtl"]) #topbar{scroll-padding-inline-end:380px;}
+  html[dir="rtl"] #topbar .tb-right{position:fixed;top:0;left:0;height:var(--topbar-h);z-index:2;align-items:center;background:var(--panel);padding-inline:44px var(--space-5);box-shadow:8px 0 8px -8px rgba(0,0,0,.25);}
+  html[dir="rtl"] #topbar{padding-left:386px;scroll-padding-inline-end:396px;}
+}
+/* [r62-design Touch-Panels] Stickansicht, Box, Muster, Ebenen, Exportmenü, Laser, Import, Tracer, Stich-Test-Karte, Palette, Info, Tastenkürzel: Ziele bei grobem Zeiger mindestens 44 px.
+   Kästchen und Optionsfelder über ihre Beschriftung (die ist mitklickbar), Info-Knöpfe und Farbmuster bleiben sichtbar klein:
+   transparenter Rand vergrössert die Trefferfläche, negativer Rand hält das Layout.
+   !important, weil die Stickansicht ihre Masse mit zwei IDs und teils !important setzt (48-vt-stitch-ui-polish.css). */
+@media (pointer:coarse){
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) :is(button,select,summary,[role=button],input[type=number],input[type=text],input:not([type])):not(.vt-cardlink):not(.tracer-hide-btn):not(#dstvInfoBtn){min-height:44px !important;}
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) :is(button,[role=button]):not(.vt-cardlink):not(.tracer-hide-btn):not(#dstvInfoBtn){min-width:44px !important;}
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) input[type=range]{height:44px !important;}
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) label:has(input[type=checkbox],input[type=radio]){min-height:44px !important;display:flex;align-items:center;}
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) :is(.vt-cardlink,.tracer-hide-btn){border:12px solid transparent !important;background-clip:padding-box !important;margin:-12px !important;box-sizing:content-box !important;min-width:20px !important;min-height:20px !important;max-width:none !important;max-height:none !important;}
+  #tracerModal .tracer-swatch{min-width:44px;min-height:44px;}
+  /* Sprachliste und Farbpalette: Einträge selbst 44 px (die Palette wird dadurch breiter). Textlinks im Info-Fenster bleiben, sie stehen im Satz. */
+  #vtLanguageList .vtl-item{min-height:44px;display:flex;align-items:center;}
+  #palettePopup .pp-swatch{width:44px;height:44px;}
+  /* Palette mit 44-px-Feldern: nie grösser als das Fenster, sonst Bildlauf im Popup. Schmal (unter 480 px) aufgeklappt 6 statt 8 Spalten. */
+  #palettePopup{max-height:calc(100vh - var(--topbar-h) - 8px);max-height:calc(100dvh - var(--topbar-h) - 8px);overflow-y:auto;max-width:calc(100vw - 8px);box-sizing:border-box;}
+  /* Tracer: mit 44-px-Knöpfen − und + bliebe dem Regler kaum Platz (9 px). Beschriftung über die Zeile, Regler darunter. */
+  #tracerModal .tracer-row{flex-wrap:wrap;}
+  #tracerModal .tracer-row > label{flex-basis:100%;}
+  /* WebKit übergeht min-height bei Auswahllisten: feste Höhe */
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) select:not([size]):not([multiple]){height:44px !important;}
+  #dstvModal #dstvInfoBtn{border:10px solid transparent !important;background-clip:padding-box !important;margin:-10px !important;box-sizing:content-box !important;}
+  /* Kopf der Stickansicht: zwei Kästchen übereinander brauchen 2 × 44 px, die Zeile darf dafür wachsen (sonst schneidet sie «Stich-Punkte» ab) */
+  #dstvModal.open{grid-template-rows:auto 1fr 72px;}
+  body.dstv-with-stitch{--stitch-ui-top:100px;--stitch-ui-player:72px;} /* Wiedergabeleiste: «Fläche» über der 44-px-Rahmenwahl */
+  :is(#dstvModal,#boxPanel,#gen3dPanel,#layerPanel,#exportDropdown,#laserCutDialog,#importChoiceDialog,#tracerModal,#stitchTestDlg,#palettePopup,#infoPopup,#shortcutsPopup) input[type=number]{min-width:44px !important;}
+}
+@media (pointer:coarse) and (max-width:480px){
+  #palettePopup.expanded .pp-grid{grid-template-columns:repeat(6,1fr);}
 }
 </style>
 </body>
