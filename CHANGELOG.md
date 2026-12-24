@@ -1,5 +1,50 @@
 # Changelog
 
+## 24 December 2026 — r62.1
+
+Release build `VT-20261224-local-r62.1`, byte-identical to the tested local file
+(SHA-256 `fe0fee6344043f01df30271b6ffc66e21c27895a1da0cf129687945941c3ae09`).
+r62.1 follows r62 on the same day. It fixes interface and translation faults found by an independent test of the live site in
+nine languages, and adds the licence and privacy information that was missing. Stitching is unchanged: embroidery files are
+byte-identical to r62, and the stitch cache version stays at 286.
+
+Fixed (faults in r62 and earlier):
+- The stroke width slider was practically 0 px wide in every language, so only the number field worked. It now has its own row
+  and is 104 px wide everywhere.
+- Several texts were fixed in German and never translated: the hints under "Position & size", the text outline size, the
+  progress messages of the embroidery calculation, the grid label of the embroidery preview and the tool name "Box". They are now
+  translated in all 31 languages.
+- "Flächen" in the embroidery view was translated as the faces of a box ("Faces", and worse in Polish and Arabic). It now reads
+  "Filled areas" there, and five more ambiguous source texts were translated again from their intended meaning.
+- The satin tooltip called satin the default for lettering although tatami is preselected; the heading of the lettering stitch
+  types did not mention running stitch; "Pull compensation (Pull)" was doubled in English.
+- The four lettering stitch buttons stuck out of the panel in 15 languages (up to 50 px). They are now arranged two by two.
+- Arabic, Hebrew and Persian: measurements with units are kept together left to right, so the sheet size reads "297 × 210 mm"
+  instead of "210 × 297".
+- The licence link in the app and in this repository led to a 404 page.
+- The info panel named Potrace, which has not been part of the app since June 2026.
+
+New:
+- The info panel has an "Open Source" section with the copyright lines of all embedded fonts and libraries and the full texts of
+  their licences (SIL OFL 1.1, Apache 2.0, MIT), and a short privacy section. This repository now contains `LICENSE.md`,
+  `THIRD-PARTY-NOTICES.md` and `PRIVACY.md`.
+- Files and pieces made with Vektortool may be used freely and also sold. The app itself remains free for non-commercial use.
+
+The new and corrected texts are machine-translated and not yet checked by native speakers. The licence addition and the privacy
+text have not been reviewed by a lawyer.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 24 December 2026). All 842
+embroidery files (DST and PES) are byte-identical to r62, saved project files are unchanged, and ten designs give byte-identical
+files when calculated twice and with a four times throttled CPU. A timing test of ten satin letters takes the same time as in
+r62. Both parts of the change were reviewed independently before merging: the interface fixes in all 31 languages, and every
+statement of the privacy text against what the app actually loads and stores. A first candidate failed the language catalogue
+test in three points; two were corrected before release (the Arabic word for the contour fill, and "font size" capitalised in
+the middle of an import message in English, Dutch and Polish). The third remains as an intended change: custom format labels in
+Arabic, Hebrew and Persian now contain direction marks around the measurements. One test (T03d in Chrome) stopped because the
+test browser did not start and passed when repeated on its own. Known deviations are unchanged: one SVG text layout case per
+browser (T03), the travel length of one small tatami text in Firefox (T23) and one backup-download check (T01b) that depends on
+timing. Embroidery has not been checked on a physical machine, the touch layout not on a physical iPad.
+
 ## 24 December 2026 — r62
 
 Release build `VT-20261223-local-r62`, byte-identical to the tested local file

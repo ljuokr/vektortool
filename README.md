@@ -12,13 +12,15 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 24 December 2026 release uses the tested `VT-20261223-local-r62` build
+The 24 December 2026 release uses the tested `VT-20261224-local-r62.1` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `5d104fabae522f68cd9a539a1a65a251cf3fa4fd4e375c334b9023ef64c72f2d`).
-r62 splits satin lettering from 10 mm into satin columns with a new core (far fewer trims and short stitches), adds mitres at sharp
-satin corners, stitches the outer ring of spiral fills completely, shows the numbers of the exported file in the embroidery view,
-makes all controls at least 44 px on touch devices and keeps Save visible in right-to-left languages on narrow windows.
-Embroidery has not yet been tested on a physical machine.
+to the tested file; SHA-256 `fe0fee6344043f01df30271b6ffc66e21c27895a1da0cf129687945941c3ae09`).
+r62.1 fixes interface and translation faults found by an independent test of the live site (stroke width slider, texts that
+stayed German, ambiguous translations, lettering stitch buttons, measurements in right-to-left languages) and adds licence and
+privacy information. Stitching is unchanged from r62. Embroidery has not yet been tested on a physical machine.
+r62, released earlier the same day, split satin lettering from 10 mm into satin columns with a new core, added mitres at sharp
+satin corners, stitched the outer ring of spiral fills completely, showed the numbers of the exported file in the embroidery view,
+made all controls at least 44 px on touch devices and kept Save visible in right-to-left languages on narrow windows.
 r61.1 repaired fill stitch faults found by random testing, made the undo history use far less memory and fixed six small interface
 faults.
 r60 changed only the groundwork: undo skips empty steps after number fields, the embroidery cache recalculates for every setting
@@ -145,16 +147,19 @@ choose **SVG graphic** instead. Existing `.linea` projects can still be imported
 ## For school and workshop
 
 Made for school, FabLab and hobby use: **no sign-up, no cloud**, works offline.
-All data stays on your device. The interface is available in German and more
+Your drawings stay on your device. The web version counts visits anonymously with GoatCounter (no cookies), and the host GitHub Pages logs IP addresses for security, see [PRIVACY.md](PRIVACY.md). The interface is available in German and more
 than 30 other languages.
 
 ## Use it locally
 
 The app is a single file. Open the info panel (ℹ), download the file and open
-`vektortool.html` in your browser. It works fully offline, and no data leaves
-your device.
+`vektortool.html` in your browser. It works fully offline. The downloaded file does not count visits, and your
+drawings never leave your device.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)
+[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)
 - free for non-commercial use. © Lukas Jordi.
+
+Files and objects you make with Vektortool are yours to use and sell, see [LICENSE.md](LICENSE.md).
+Third-party fonts and libraries: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
