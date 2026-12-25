@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261224-local-r62.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261225-local-r62.2 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -2086,7 +2086,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   </button>
   <div class="rsb-sep"></div>
   <button class="tb-btn usp-btn feature-entry" id="stitchBtn" title="Stickerei – Stichtypen, Reihenfolge, DST-Export">
-    <span style="font-size:var(--fs-2xl);line-height:1;">&#x1F9F5;</span><span class="entry-label">Sticken</span>
+    <span style="font-size:var(--fs-2xl);line-height:1;">&#x1F9F5;</span><span class="entry-label" id="stitchBtnLabel">Sticken</span>
   </button>
   <button class="tb-btn usp-btn feature-entry" id="gen3dBtn" title="3D-Druck Muster-Generator – Origami, Hexagon, Sashiko etc.">
     <span style="font-size:var(--fs-2xl);line-height:1;">&#x1FAAD;</span><span class="entry-label">Muster</span>
@@ -2703,9 +2703,9 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   </div>
 </div>
 
-<div id="infoPopup">
+<div id="infoPopup" role="dialog" aria-modal="true" aria-labelledby="infoPopupTitle"><!-- [r62.2-fix] Z26: Dialogrolle, Name aus der Überschrift -->
   <button class="info-close" id="infoPopupClose">&times;</button>
-  <div class="info-title">Vektortool</div>
+  <div class="info-title" id="infoPopupTitle">Vektortool</div>
   <div class="info-sub" style="font-size:var(--fs-sm);color:var(--fg2);margin-bottom:6px;">Vom Vektor zum Objekt</div>
   <!-- VT-INFOSEITE v1: persoenlicher Ueber-Text (Lukas, 2026-06-11) -->
   <div class="info-about" style="margin:4px 0 10px;">
@@ -3105,7 +3105,7 @@ SOFTWARE.</pre></details>
 </div>
 
 <!-- ---- Bildnachzeichner Modal ---- -->
-<div id="tracerOverlay" style="display:none">
+<div id="tracerOverlay" style="display:none" aria-labelledby="tracerTitle"><!-- [r62.2-fix] Z28: Name aus der Überschrift -->
   <div id="tracerModal">
     <div id="tracerSilhouetteThresholdWrap" style="display:none;"></div>
     <!-- TOPBAR: Titel links, Aktionen rechts, durchgehend ueber beide Spalten -->
@@ -8460,7 +8460,10 @@ function _vtMirTiltRot(r, tf) {
 function mTfAngle(tf) {
   if (!mirrorR) return 0;
   var a = tf.angle / DEG;
-  if (tf.flip) a += 180;
+  /* [r62.2-fix] Spiegelkopie = an der Senkrechten spiegeln, dann um a drehen. Die Aufrufer negieren den Winkel danach
+     (sx = -1), Ergebnis a - r. Vorher a + 180: Ergebnis -(r + a + 180), Ellipsen und Rechtecke lagen auf den Diagonalen
+     gekreuzt, Sterne mit ungerader Zackenzahl standen auf dem Kopf. */
+  if (tf.flip) a = -a;
   return a;
 }
 
@@ -8492,7 +8495,9 @@ function addShapeWithMirror(base, previewKey, ohneSpiegel) {
       s.x = tp.x - (s.w || 0) / 2;
       s.y = tp.y - (s.h || 0) / 2;
     }
-    if (mirrorR && (s.type === 'rect' || s.type === 'ellipse' || s.type === 'star' || s.type === 'polygon' || s.type === 'solid3d' || s.type === 'gear' || s.type === 'wheel')) {
+    /* [r62.2-fix] Nur Formen ohne gespeicherte Punkte drehen über rotation. Rechteck, Stern und Polygon tragen ihre Punkte,
+       die applyTf oben schon gedreht und gespiegelt hat. Ein zusätzlicher Winkel drehte sie ein zweites Mal. */
+    if (mirrorR && !(s.points && s.points.length) && (s.type === 'rect' || s.type === 'ellipse' || s.type === 'star' || s.type === 'polygon' || s.type === 'solid3d' || s.type === 'gear' || s.type === 'wheel')) {
       s.rotation = (s.rotation || 0) + mTfAngle(tf);
     }
     // For flipped transforms, negate rotation (single-axis flip mirrors rotation)
@@ -9552,6 +9557,20 @@ function wheelSVGPaths(cx, cy, outerR, params) {
     var halfW = spokeW / 2;
     var startR = hubR;
     var endR = innerR;
+    /* [r62.2-fix] Nur für die Schnittkontur (Laser, DXF): Die Speiche beginnt mit einer geraden Kante genau auf dem
+       Nabenradius und berührt den Nabenkreis nur in einem Punkt. Die Vereinigung liess daneben Splitter, die Fenster
+       hingen über die Nabe zusammen, Wurzeln wurden doppelt geschnitten und die Nabe fiel heraus. Ein Wurzelsteg bis
+       in die Nabe verbindet sie. Zeichenfläche, Füllung und Stiche bekommen ihn nicht. */
+    if (params.cncHubOverlap) {
+      var rIn = Math.sqrt(Math.max(0, hubR * hubR - halfW * halfW));
+      if (rIn > axleR) {
+        var r0 = axleR + (rIn - axleR) * 0.5, wc = Math.cos(sa), ws = Math.sin(sa), wnx = -ws, wny = wc;
+        paths.push({d: 'M' + (cx + r0 * wc + wnx * halfW) + ',' + (cy + r0 * ws + wny * halfW) +
+          'L' + (cx + hubR * wc + wnx * halfW) + ',' + (cy + hubR * ws + wny * halfW) +
+          'L' + (cx + hubR * wc - wnx * halfW) + ',' + (cy + hubR * ws - wny * halfW) +
+          'L' + (cx + r0 * wc - wnx * halfW) + ',' + (cy + r0 * ws - wny * halfW) + 'Z', type: 'spoke'});
+      }
+    }
     if (curve === 0) {
       var cos = Math.cos(sa), sin = Math.sin(sa);
       var nx = -sin, ny = cos;
@@ -9594,6 +9613,17 @@ function wheelSVGPaths(cx, cy, outerR, params) {
       xd += 'L' + (cx + endR * cos2 - nx2 * hw2) + ',' + (cy + endR * sin2 - ny2 * hw2);
       xd += 'L' + (cx + startR * cos2 - nx2 * hw2) + ',' + (cy + startR * sin2 - ny2 * hw2) + 'Z';
       paths.push({d: xd, type: 'spoke'});
+      /* [r62.2-fix] Wurzelsteg auch für die Kreuzspeiche (nur Schnittkontur, siehe oben) */
+      if (params.cncHubOverlap) {
+        var rIn2 = Math.sqrt(Math.max(0, hubR * hubR - hw2 * hw2));
+        if (rIn2 > axleR) {
+          var r02 = axleR + (rIn2 - axleR) * 0.5;
+          paths.push({d: 'M' + (cx + r02 * cos2 + nx2 * hw2) + ',' + (cy + r02 * sin2 + ny2 * hw2) +
+            'L' + (cx + hubR * cos2 + nx2 * hw2) + ',' + (cy + hubR * sin2 + ny2 * hw2) +
+            'L' + (cx + hubR * cos2 - nx2 * hw2) + ',' + (cy + hubR * sin2 - ny2 * hw2) +
+            'L' + (cx + r02 * cos2 - nx2 * hw2) + ',' + (cy + r02 * sin2 - ny2 * hw2) + 'Z', type: 'spoke'});
+        }
+      }
     }
   }
 
@@ -9687,6 +9717,43 @@ function sampleCRCurve(pts, numSamples) {
 
 /* ---- line styles ---- */
 
+/* [r62.2-fix] Gehrungsnormalen für die Dicke-Stile (Befund Z1). Vorher bekam jeder Punkt die Normale der folgenden
+   Strecke, an Ecken sprang die Versatzlinie: Keile mit Lücken, Absatz am Rechteck, versetzte Sternblöcke. Jetzt die
+   Winkelhalbierende von vorheriger und folgender Strecke, verlängert um 1/cos(halber Knickwinkel). Ist dieser Faktor
+   grösser als 2 (Innenwinkel unter 60°, etwa Sternspitzen), wird die Ecke abgeflacht: der Eintrag trägt dann zwei
+   Normalen (x/y der vorherigen, x2/y2 der folgenden Strecke) und bekommt auf jeder Seite zwei Randpunkte. Eine Kappung
+   der Gehrung liess an der Innenseite Schleifen mit Gegenlauf (helle Kerben) und aussen Dornen.
+   Nullstrecken werden übersprungen. Ist der Pfad geschlossen (letzter Punkt = erster), gilt das auch an der Naht. */
+function _vtMiterNormalen(pts) {
+  var n = pts.length, d = [], out = [], i, j;
+  var zu = n > 3 && Math.abs(pts[0].x - pts[n - 1].x) < 1e-6 && Math.abs(pts[0].y - pts[n - 1].y) < 1e-6;
+  for (i = 0; i < n - 1; i++) {
+    var dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y, l = Math.sqrt(dx * dx + dy * dy);
+    d.push(l > 1e-9 ? { x: dx / l, y: dy / l } : null);
+  }
+  var erste = null, letzte = null;
+  for (i = 0; i < d.length && !erste; i++) erste = d[i];
+  for (i = d.length - 1; i >= 0 && !letzte; i--) letzte = d[i];
+  for (j = 0; j < n; j++) {
+    var vor = null, nach = null;
+    for (i = j - 1; i >= 0 && !vor; i--) vor = d[i];
+    for (i = j; i < d.length && !nach; i++) nach = d[i];
+    if (zu && !vor) vor = letzte;
+    if (zu && !nach) nach = erste;
+    var a = nach || vor;
+    if (!a) { out.push({ x: 0, y: -1 }); continue; }
+    var nx = -a.y, ny = a.x;
+    if (vor && nach) {
+      var bx = vor.x + nach.x, by = vor.y + nach.y, bl = Math.sqrt(bx * bx + by * by);
+      var mx = bl > 1e-9 ? -by / bl : 0, my = bl > 1e-9 ? bx / bl : 0, c = mx * nx + my * ny;
+      if (bl > 1e-9 && c >= 0.5) { nx = mx / c; ny = my / c; }
+      else { out.push({ x: -vor.y, y: vor.x, x2: -nach.y, y2: nach.x }); continue; }
+    }
+    out.push({ x: nx, y: ny });
+  }
+  return out;
+}
+
 function taperPath(pts, sw, eff, mode) {
   if (pts.length < 2) return '';
   var half = sw * eff;
@@ -9697,6 +9764,7 @@ function taperPath(pts, sw, eff, mode) {
     lens.push(totalLen);
   }
   if (totalLen < 0.1) return '';
+  var nrm = _vtMiterNormalen(pts);
   for (var j = 0; j < pts.length; j++) {
     var t = lens[j] / totalLen;
     var w;
@@ -9704,18 +9772,13 @@ function taperPath(pts, sw, eff, mode) {
     else if (mode === 'in') w = half * t;
     else w = half * Math.sin(t * Math.PI);
     if (w < 0.2) w = 0.2;
-    var nx = 0, ny = -1;
-    if (j < pts.length - 1) {
-      var dx = pts[j+1].x - pts[j].x, dy = pts[j+1].y - pts[j].y;
-      var l = Math.sqrt(dx*dx+dy*dy) || 1;
-      nx = -dy/l; ny = dx/l;
-    } else if (j > 0) {
-      var dx2 = pts[j].x - pts[j-1].x, dy2 = pts[j].y - pts[j-1].y;
-      var l2 = Math.sqrt(dx2*dx2+dy2*dy2) || 1;
-      nx = -dy2/l2; ny = dx2/l2;
-    }
+    var nx = nrm[j].x, ny = nrm[j].y;
     left.push({x:pts[j].x+nx*w, y:pts[j].y+ny*w});
     right.push({x:pts[j].x-nx*w, y:pts[j].y-ny*w});
+    if (nrm[j].x2 !== undefined) { /* abgeflachte Ecke: zweiter Randpunkt mit der Normale der folgenden Strecke */
+      left.push({x:pts[j].x+nrm[j].x2*w, y:pts[j].y+nrm[j].y2*w});
+      right.push({x:pts[j].x-nrm[j].x2*w, y:pts[j].y-nrm[j].y2*w});
+    }
   }
   right.reverse();
   var all = left.concat(right);
@@ -9749,27 +9812,35 @@ function calligraphyPath(pts, sw, eff) {
   var angle = 45 * DEG;
   var cnx = Math.cos(angle), cny = Math.sin(angle);
   var half = sw * eff;
-  var left = [], right = [];
   var numSamples = Math.max(pts.length, 40);
-  var sampled = resamplePoints(pts, numSamples);
+  /* [r62.2-fix] Schon dichte Punktfolgen nicht gleichmässig neu abtasten: dabei gingen Ecken (Sternspitzen) verloren */
+  var sampled = pts.length >= 40 ? pts : resamplePoints(pts, numSamples);
+  var nrm = _vtMiterNormalen(sampled);
+  /* [r62.2-fix] Breitfeder als überstrichene Fläche (Nacharbeit Z1). r62.1 setzte die halbe Breite
+     half·(0,15 + 0,85·|Kreuzprodukt|) entlang der Normale des nächsten Teilstücks, an Ecken sprang der Rand.
+     Jetzt: Federvektor a = 0,85·half in 45°, dazu runde Mindestbreite r = 0,15·half. Je Teilstück zwei Parallelogramme
+     (Punkt ± a), verschoben um +r·m und -r·m, m = Winkelhalbierende je Punkt. Senkrechte Breite je Strecke wie r62.1,
+     Nachbarn teilen sich die Eckpunkte (keine Lücke, kein Versatz), die Parallelogramme sind nie verdreht. */
+  var ax = 0.85 * half * cnx, ay = 0.85 * half * cny, r = 0.15 * half, m = [];
   for (var i = 0; i < sampled.length; i++) {
-    var p = sampled[i];
-    var dx = 0, dy = 0;
-    if (i < sampled.length - 1) { dx = sampled[i+1].x - p.x; dy = sampled[i+1].y - p.y; }
-    else if (i > 0) { dx = p.x - sampled[i-1].x; dy = p.y - sampled[i-1].y; }
-    var l = Math.sqrt(dx*dx+dy*dy) || 1;
-    dx /= l; dy /= l;
-    var cross = Math.abs(dx * cny - dy * cnx);
-    var w = half * (0.15 + 0.85 * cross);
-    var pnx = -dy, pny = dx;
-    left.push({x:p.x+pnx*w, y:p.y+pny*w});
-    right.push({x:p.x-pnx*w, y:p.y-pny*w});
+    var mx = nrm[i].x2 !== undefined ? nrm[i].x + nrm[i].x2 : nrm[i].x, my = nrm[i].x2 !== undefined ? nrm[i].y + nrm[i].y2 : nrm[i].y;
+    var ml = Math.sqrt(mx * mx + my * my) || 1; m.push({ x: r * mx / ml, y: r * my / ml });
   }
-  right.reverse();
-  var all = left.concat(right);
-  var d = 'M' + all[0].x + ',' + all[0].y;
-  for (var k = 1; k < all.length; k++) d += 'L' + all[k].x + ',' + all[k].y;
-  return d + 'Z';
+  var d = '';
+  function quad(q) {
+    var ar = 0;
+    for (var qi = 0; qi < 4; qi++) { var q1 = q[qi], q2 = q[(qi + 1) % 4]; ar += q1.x * q2.y - q2.x * q1.y; }
+    if (ar < 0) q.reverse();
+    d += 'M' + q[0].x + ',' + q[0].y + 'L' + q[1].x + ',' + q[1].y + 'L' + q[2].x + ',' + q[2].y + 'L' + q[3].x + ',' + q[3].y + 'Z';
+  }
+  for (var k = 0; k + 1 < sampled.length; k++) {
+    var p0 = sampled[k], p1 = sampled[k + 1];
+    for (var sg = 1; sg >= -1; sg -= 2) {
+      var u0x = p0.x + sg * m[k].x, u0y = p0.y + sg * m[k].y, u1x = p1.x + sg * m[k + 1].x, u1y = p1.y + sg * m[k + 1].y;
+      quad([{x:u0x+ax, y:u0y+ay}, {x:u1x+ax, y:u1y+ay}, {x:u1x-ax, y:u1y-ay}, {x:u0x-ax, y:u0y-ay}]);
+    }
+  }
+  return d;
 }
 
 function totalLength(pts) {
@@ -9842,11 +9913,32 @@ function openStrokeDensePoints(pts, isCurve) {
   return samplePointPath(pts, Math.max(70, pts.length * 16), false, !!isCurve);
 }
 
+/* [r62.2-fix] «Bauchig» rechnet sin(t·π) nur an den übergebenen Punkten. Gerade Strecken kommen ohne Zwischenpunkte an,
+   bei einer Linie aus zwei Klicks lagen beide Enden auf dem Minimum und es blieb eine Haarlinie. Darum werden gerade
+   Strecken zwischen zwei aufeinanderfolgenden Knoten, die länger als 1/70 der Gesamtlänge sind, nur für die
+   Breitenberechnung unterteilt. Die Knoten der Form bleiben unverändert, schon dichte Punktfolgen (Kurven, Rechteck) auch. */
+function _vtProfilStrecken(dense, knoten) {
+  if (!dense || dense.length < 2 || !knoten || knoten.length < 2) return dense;
+  var tl = totalLength(dense); if (tl < 0.1) return dense;
+  var step = tl / 70, idx = {}, out = [dense[0]];
+  for (var j = 0; j < knoten.length; j++) idx[knoten[j].x + ',' + knoten[j].y] = j;
+  for (var i = 1; i < dense.length; i++) {
+    var a = dense[i - 1], b = dense[i], ja = idx[a.x + ',' + a.y], jb = idx[b.x + ',' + b.y];
+    var d = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+    if (ja !== undefined && jb === ja + 1 && d > step) {
+      var n = Math.ceil(d / step);
+      for (var q = 1; q < n; q++) out.push({ x: a.x + (b.x - a.x) * q / n, y: a.y + (b.y - a.y) * q / n });
+    }
+    out.push(b);
+  }
+  return out;
+}
+
 function openStrokeWeightPath(pts, sw, eff, appearance, isCurve) {
   var densePts = openStrokeDensePoints(pts, isCurve);
   if (appearance.weightStyle === 'taper-out') return taperPath(densePts, sw, eff, 'out');
   if (appearance.weightStyle === 'taper-in') return taperPath(densePts, sw, eff, 'in');
-  if (appearance.weightStyle === 'swell') return taperPath(densePts, sw, eff, 'swell');
+  if (appearance.weightStyle === 'swell') return taperPath(_vtProfilStrecken(densePts, pts), sw, eff, 'swell');
   if (appearance.weightStyle === 'calligraphy') return calligraphyPath(densePts, sw, eff);
   return null;
 }
@@ -10352,7 +10444,10 @@ function render() {
     var mCY = (mirrorGrid && !mirrorR) ? docH / (2 * gridRows) : mirrorCY;
     if (mirrorR) {
       for (var mi = 0; mi < radialN; mi++) {
-        var ma = (TAU / radialN) * mi;
+        /* [r62.2-fix] Mit Achsenspiegelung die echten Spiegelachsen zeigen: Spiegelkopie = an der Senkrechten spiegeln,
+           dann um k·360°/N drehen, Achsen also bei 90° + k·180°/N. Vorher k·360°/N: bei geraden N lag jede zweite
+           Linie doppelt, bei ungeraden N lag keine Linie auf einer Spiegelachse. Ohne Spiegelung bleiben die Linien. */
+        var ma = axisFlip ? Math.PI / 2 + (Math.PI / radialN) * mi : (TAU / radialN) * mi;
         var mlen = Math.max(docW, docH) * 1.5;
         dyn += '<line x1="'+(mCX - mlen*Math.cos(ma))+'" y1="'+(mCY - mlen*Math.sin(ma))+'" x2="'+(mCX + mlen*Math.cos(ma))+'" y2="'+(mCY + mlen*Math.sin(ma))+'" stroke="white" stroke-width="'+(3/zoom)+'" opacity="0.5"/>';
         dyn += '<line x1="'+(mCX - mlen*Math.cos(ma))+'" y1="'+(mCY - mlen*Math.sin(ma))+'" x2="'+(mCX + mlen*Math.cos(ma))+'" y2="'+(mCY + mlen*Math.sin(ma))+'" stroke="'+UI_ACCENT+'" stroke-width="'+mlw+'" opacity="0.55" stroke-dasharray="'+mda+'"/>';
@@ -12388,7 +12483,7 @@ function _renderWheel(s, sc, sw, fc, rot) {
     rimWidth: s.wheelRimWidth||5, spokes: s.wheelSpokes||6, spokeWidth: s.wheelSpokeWidth||2,
     spokeCurve: s.wheelSpokeCurve||0, hubDia: s.wheelHubDia||15, axleDia: s.wheelAxleDia||8,
     spokeStyle: s.wheelSpokeStyle||'straight', valveHole: s.wheelValveHole,
-    geometryVersion: s.wheelGeometryVersion
+    geometryVersion: s.wheelGeometryVersion, cncHubOverlap: !!s._vtCncNabe /* [r62.2-fix] nur Schnittkontur */
   });
   var html = '';
   var rotAttr = rot || '';
@@ -23008,10 +23103,11 @@ function _cncEllipsePoints(cx,cy,rx,ry,m,a0,a1) {
   if(n>4096)_cncExportError('Ellipse überschreitet die sichere Exportauflösung.');
   for(var i=0;i<=n;i++){var a=a0+(a1-a0)*i/n;pts.push(_cncMap(m,{x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)}));}return pts;
 }
-function _cncRenderedContours(s) {
+function _cncRenderedContours(s, schnitt) {
   if(s.svgClipD || s.fillTexture || s.wheelValveHole || s.type==='text' || s.type==='image') _cncExportError('Form '+s.type+' benötigt eine noch nicht freigegebene CNC-Aufbereitung (Text/Bild/Clip/Textur/Ventil).');
   if(_closedShapeNeedsOpenStroke(s) || s.arrowStart && s.arrowStart!=='none' || s.arrowEnd && s.arrowEnd!=='none') _cncExportError('Linieneffekte und Pfeile sind noch nicht als CNC-Konturen freigegeben.');
-  var html=_vtOhneImportMuster(function(){return renderShapeExport(_vtDeepClone(s));}), doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
+  /* [r62.2-fix] schnitt: Aufruf für die Materialvereinigung (Laser, DXF). Das Rad bekommt dort Wurzelstege, siehe wheelSVGPaths. */
+  var html=_vtOhneImportMuster(function(){var c=_vtDeepClone(s);if(schnitt&&s.type==='wheel')c._vtCncNabe=true;return renderShapeExport(c);}), doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
   if(doc.querySelector('parsererror'))_cncExportError('Die sichtbare Form konnte nicht als SVG gelesen werden.');
   var records=[], forceMaterial=s.type==='gear'||s.type==='wheel';
   function walk(el,m){
@@ -23068,7 +23164,7 @@ function _vtCncDropTinyLoops(pts, maxLen) {
   return pts;
 }
 function _cncMaterialContours(s) {
-  var pc=window.polygonClipping, records=_cncRenderedContours(s), material=[], lines=[];
+  var pc=window.polygonClipping, records=_cncRenderedContours(s, true), material=[], lines=[];
   if(!records.length)return [];
   var _vtPtsSum=0,_vtPtsBig=false; /* [r54-korrektur-b] Gesamtgrenze, sobald eine Teilkontur über 2048 liegt */
   records.forEach(function(rec){ if(rec.material)rec.contours.forEach(function(cs){ _vtPtsSum+=cs.pts.length; if(cs.pts.length>2048)_vtPtsBig=true; }); });
@@ -24696,52 +24792,36 @@ function getShapeBounds(id) {
   var bb = shapeBBox(s);
   return bb;
 }
-function alignShapes(mode) {
-  if (!_vtCanMutate()) return;
-  /* [uikonv v1] Bezug waehlbar: Auswahl (wie bisher) oder Seite. Bei nur einem
-     selektierten Objekt automatisch Seite (an sich selbst ausrichten ist sinnlos;
-     "aufs Blatt zentrieren" ist der haeufige Einsteiger-Fall, z. B. Stickrahmen). */
-  var toPage = !!window._alignToPage || selIds.size < 2;
-  if (!toPage && selIds.size < 2) return;
-  if (selIds.size < 1) return;
-  if (toPage) { _alignShapesToPage(mode); return; }
-  pu('Ausrichten');
-  var bounds = [];
-  selIds.forEach(function(id) {
-    var bb = getShapeBounds(id);
-    if (bb) bounds.push({id:id, bb:bb});
-  });
-  if (bounds.length < 2) return;
-  // Compute combined bounds
+/* [r62.2-fix] Sichtbarer Rahmen fürs Ausrichten und Verteilen (Befund Z12): gedrehte Formen am achsenparallelen
+   Rahmen des gedrehten Umrisses, nicht am ungedrehten. Drehung wie beim Zeichnen um die Rahmenmitte (s.x + s.w/2),
+   ohne x/w um die Mitte von geoBBox. Ungedrehte Formen: shapeBBox wie bisher, Wert für Wert gleich. */
+function _vtAlignBox(id) {
+  var s = findShape(id);
+  if (!s) return null;
+  var bb = shapeBBox(s), r = Number(s.rotation) || 0;
+  if (!bb || !(r % 360)) return bb;
+  var g = geoBBox(s); if (!g) return bb;
+  var cx = (s.x !== undefined && s.w !== undefined) ? s.x + s.w / 2 : g.x + g.w / 2;
+  var cy = (s.y !== undefined && s.h !== undefined) ? s.y + s.h / 2 : g.y + g.h / 2;
+  var a = r * DEG, c = Math.cos(a), sn = Math.sin(a), pad = (s.strokeWidth || 1) / 2;
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  bounds.forEach(function(b) {
-    if (b.bb.x < minX) minX = b.bb.x;
-    if (b.bb.y < minY) minY = b.bb.y;
-    if (b.bb.x + b.bb.w > maxX) maxX = b.bb.x + b.bb.w;
-    if (b.bb.y + b.bb.h > maxY) maxY = b.bb.y + b.bb.h;
-  });
-  bounds.forEach(function(b) {
-    var s = findShape(b.id);
-    if (!s) return;
-    var dx = 0, dy = 0;
-    if (mode === 'left') dx = minX - b.bb.x;
-    else if (mode === 'centerH') dx = (minX + maxX) / 2 - (b.bb.x + b.bb.w / 2);
-    else if (mode === 'right') dx = maxX - (b.bb.x + b.bb.w);
-    else if (mode === 'top') dy = minY - b.bb.y;
-    else if (mode === 'centerV') dy = (minY + maxY) / 2 - (b.bb.y + b.bb.h / 2);
-    else if (mode === 'bottom') dy = maxY - (b.bb.y + b.bb.h);
-    if (dx === 0 && dy === 0) return;
-    if (s.points) { for (var j = 0; j < s.points.length; j++) { s.points[j].x += dx; s.points[j].y += dy; } }
-    if (s.x !== undefined) { s.x += dx; s.y += dy; }
-  });
-  render();
+  function add(px, py) {
+    var dx = px - cx, dy = py - cy, x = cx + dx * c - dy * sn, y = cy + dx * sn + dy * c;
+    if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+  }
+  if (s.type === 'ellipse' && !(s.points && s.points.length)) {
+    var ex = g.w / 2, ey = g.h / 2, gx = g.x + ex, gy = g.y + ey;
+    for (var k = 0; k < 72; k++) add(gx + ex * Math.cos(k * Math.PI / 36), gy + ey * Math.sin(k * Math.PI / 36));
+  } else if (s.points && s.points.length >= 2 && s.type !== 'text' && s.type !== 'svgpath') {
+    for (var i = 0; i < s.points.length; i++) add(s.points[i].x, s.points[i].y);
+  } else {
+    add(g.x, g.y); add(g.x + g.w, g.y); add(g.x + g.w, g.y + g.h); add(g.x, g.y + g.h);
+  }
+  return {x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad};
 }
-/* [uikonv v1] Ausrichten relativ zur Seite (0..docW/docH). Gruppen (User-Gruppe,
-   Spiegel-Gruppe, Text-auf-Pfad) werden als EINE Einheit verschoben, sonst wuerde
-   "zentrieren" die Mitglieder uebereinanderstapeln. Einheiten via getFullSelection. */
-function _alignShapesToPage(mode) {
-  if (!selIds.size && selId) selIds.add(selId);
-  if (!selIds.size) return;
+/* [r62.2-fix] Einheiten fürs Ausrichten und Verteilen (Befund Z11): Gruppen (User-Gruppe, Spiegel-Gruppe,
+   Text auf Pfad) zählen als EINE Einheit, wie schon beim Bezug «Seite». Vorher zerlegte der Bezug «Auswahl» sie. */
+function _vtAlignUnits() {
   var seen = {}, units = [];
   selIds.forEach(function(id) {
     if (seen[id]) return;
@@ -24751,13 +24831,64 @@ function _alignShapesToPage(mode) {
     var u = {ids: mem, x: Infinity, y: Infinity, r: -Infinity, b: -Infinity};
     mem.forEach(function(mid) {
       seen[mid] = true;
-      var bb = getShapeBounds(mid);
+      var bb = _vtAlignBox(mid);
       if (!bb) return;
       u.x = Math.min(u.x, bb.x); u.y = Math.min(u.y, bb.y);
       u.r = Math.max(u.r, bb.x + bb.w); u.b = Math.max(u.b, bb.y + bb.h);
     });
     if (u.x < Infinity) units.push(u);
   });
+  return units;
+}
+function _vtMoveUnit(u, dx, dy) {
+  u.ids.forEach(function(id) {
+    var s = findShape(id);
+    if (!s) return;
+    if (s.points) { for (var j = 0; j < s.points.length; j++) { s.points[j].x += dx; s.points[j].y += dy; } }
+    if (s.x !== undefined) { s.x += dx; s.y += dy; }
+  });
+}
+function alignShapes(mode) {
+  if (!_vtCanMutate()) return;
+  /* [uikonv v1] Bezug waehlbar: Auswahl (wie bisher) oder Seite. Bei nur einem
+     selektierten Objekt automatisch Seite (an sich selbst ausrichten ist sinnlos;
+     "aufs Blatt zentrieren" ist der haeufige Einsteiger-Fall, z. B. Stickrahmen). */
+  var toPage = !!window._alignToPage || selIds.size < 2;
+  if (!toPage && selIds.size < 2) return;
+  if (selIds.size < 1) return;
+  if (toPage) { _alignShapesToPage(mode); return; }
+  var bounds = _vtAlignUnits().map(function(u) { return {u: u, bb: {x: u.x, y: u.y, w: u.r - u.x, h: u.b - u.y}}; });
+  /* [r62.2-fix] Nur eine Einheit (eine Gruppe) gewählt: wie bei einem einzelnen Objekt an der Seite ausrichten */
+  if (bounds.length < 2) { _alignShapesToPage(mode); return; }
+  pu('Ausrichten');
+  // Compute combined bounds
+  var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  bounds.forEach(function(b) {
+    if (b.bb.x < minX) minX = b.bb.x;
+    if (b.bb.y < minY) minY = b.bb.y;
+    if (b.bb.x + b.bb.w > maxX) maxX = b.bb.x + b.bb.w;
+    if (b.bb.y + b.bb.h > maxY) maxY = b.bb.y + b.bb.h;
+  });
+  bounds.forEach(function(b) {
+    var dx = 0, dy = 0;
+    if (mode === 'left') dx = minX - b.bb.x;
+    else if (mode === 'centerH') dx = (minX + maxX) / 2 - (b.bb.x + b.bb.w / 2);
+    else if (mode === 'right') dx = maxX - (b.bb.x + b.bb.w);
+    else if (mode === 'top') dy = minY - b.bb.y;
+    else if (mode === 'centerV') dy = (minY + maxY) / 2 - (b.bb.y + b.bb.h / 2);
+    else if (mode === 'bottom') dy = maxY - (b.bb.y + b.bb.h);
+    if (dx === 0 && dy === 0) return;
+    _vtMoveUnit(b.u, dx, dy);
+  });
+  render();
+}
+/* [uikonv v1] Ausrichten relativ zur Seite (0..docW/docH). Gruppen (User-Gruppe,
+   Spiegel-Gruppe, Text-auf-Pfad) werden als EINE Einheit verschoben, sonst wuerde
+   "zentrieren" die Mitglieder uebereinanderstapeln. Einheiten via getFullSelection. */
+function _alignShapesToPage(mode) {
+  if (!selIds.size && selId) selIds.add(selId);
+  if (!selIds.size) return;
+  var units = _vtAlignUnits(); /* [r62.2-fix] gemeinsamer Helfer, sichtbarer Rahmen gedrehter Formen */
   var moved = false;
   units.forEach(function(u) {
     var uw = u.r - u.x, uh = u.b - u.y;
@@ -24771,25 +24902,17 @@ function _alignShapesToPage(mode) {
     if (!dx && !dy) return;
     if (!moved) pu(); // Only a real translation may consume the Redo branch.
     moved = true;
-    u.ids.forEach(function(id) {
-      var s = findShape(id);
-      if (!s) return;
-      if (s.points) { for (var j = 0; j < s.points.length; j++) { s.points[j].x += dx; s.points[j].y += dy; } }
-      if (s.x !== undefined) { s.x += dx; s.y += dy; }
-    });
+    _vtMoveUnit(u, dx, dy);
   });
   render();
 }
 function distributeShapes(axis) {
   if (!_vtCanMutate()) return;
   if (selIds.size < 3) return;
-  pu('Verteilen');
-  var bounds = [];
-  selIds.forEach(function(id) {
-    var bb = getShapeBounds(id);
-    if (bb) bounds.push({id:id, bb:bb});
-  });
+  /* [r62.2-fix] Gruppen als Einheit, sichtbarer Rahmen gedrehter Formen (Befunde Z11, Z12) */
+  var bounds = _vtAlignUnits().map(function(u) { return {u: u, bb: {x: u.x, y: u.y, w: u.r - u.x, h: u.b - u.y}}; });
   if (bounds.length < 3) return;
+  pu('Verteilen');
   if (axis === 'h') {
     bounds.sort(function(a, b) { return (a.bb.x + a.bb.w / 2) - (b.bb.x + b.bb.w / 2); });
     var first = bounds[0].bb.x + bounds[0].bb.w / 2;
@@ -24798,10 +24921,7 @@ function distributeShapes(axis) {
     for (var i = 1; i < bounds.length - 1; i++) {
       var target = first + step * i;
       var cur = bounds[i].bb.x + bounds[i].bb.w / 2;
-      var dx = target - cur;
-      var s = findShape(bounds[i].id);
-      if (s && s.points) { for (var j = 0; j < s.points.length; j++) s.points[j].x += dx; }
-      if (s && s.x !== undefined) s.x += dx;
+      _vtMoveUnit(bounds[i].u, target - cur, 0);
     }
   } else {
     bounds.sort(function(a, b) { return (a.bb.y + a.bb.h / 2) - (b.bb.y + b.bb.h / 2); });
@@ -24811,10 +24931,7 @@ function distributeShapes(axis) {
     for (var i2 = 1; i2 < bounds.length - 1; i2++) {
       var targetY = firstY + stepY * i2;
       var curY = bounds[i2].bb.y + bounds[i2].bb.h / 2;
-      var dy = targetY - curY;
-      var s2 = findShape(bounds[i2].id);
-      if (s2 && s2.points) { for (var j2 = 0; j2 < s2.points.length; j2++) s2.points[j2].y += dy; }
-      if (s2 && s2.x !== undefined) s2.y += dy;
+      _vtMoveUnit(bounds[i2].u, 0, targetY - curY);
     }
   }
   render();
@@ -29432,7 +29549,7 @@ function styleSilhouetteSvg(svgMarkup, appearance) {
      cp2 = p[i+1] - (p[i+2] - p[i])   / 6
    Produces smooth curves through all points, straight lines
    when three consecutive points are collinear. */
-function _silhouetteSmoothPath(points) {
+function _silhouetteSmoothPath(points, nurWinkel) {
   if (!points || points.length < 3) return '';
   var f = _tFmtNum;
   var n = points.length;
@@ -29450,7 +29567,7 @@ function _silhouetteSmoothPath(points) {
     var v1x = cb.x - ca.x, v1y = cb.y - ca.y;
     var v2x = cc.x - cb.x, v2y = cc.y - cb.y;
     var l1 = Math.sqrt(v1x * v1x + v1y * v1y), l2 = Math.sqrt(v2x * v2x + v2y * v2y);
-    corner[ci] = l1 >= 3 && l2 >= 3 && (v1x * v2x + v1y * v2y) / (l1 * l2) < cosLimit;
+    corner[ci] = (nurWinkel ? l1 > 1e-9 && l2 > 1e-9 : l1 >= 3 && l2 >= 3) && (v1x * v2x + v1y * v2y) / (l1 * l2) < cosLimit;
   }
   var d = 'M' + f(points[0].x, 2) + ',' + f(points[0].y, 2);
   for (var i = 0; i < n; i++) {
@@ -29477,6 +29594,47 @@ function _silhouetteSmoothPath(points) {
        + ' ' + f(p2.x, 2) + ',' + f(p2.y, 2);
   }
   return d + 'Z';
+}
+
+/* [r62.2-fix] Lokale Selbstüberschneidung eines geglätteten Pfads (M, L, C, Z, absolute Koordinaten wie oben erzeugt):
+   Kurven in je 8 Stücke zerlegt, jedes Stück gegen die nächsten 40 Stücke geprüft (Schlaufen von Überschwingern liegen
+   nah beieinander). Nachbarstücke mit gemeinsamem Punkt zählen nicht. Nur Schlaufen, die grösser sind als 1,5 % der
+   grösseren Pfadausdehnung, zählen: kleinere (Demo-Beispiel 16 hat eine von 0,3 %) schneidet der Laser-Export ohnehin ab
+   (_vtCncDropTinyLoops), sie bleiben bytegleich. */
+function _vtR622SchlaufeLokal(d) {
+  var t = d.match(/[MLCZ]|[\-+]?[\d]*\.?\d+(?:[eE][\-+]?\d+)?/g); if (!t) return false;
+  var P = [], i = 0, cmd = '', x = 0, y = 0;
+  while (i < t.length) {
+    if (/[A-Z]/.test(t[i])) { cmd = t[i++]; if (cmd === 'Z') continue; }
+    if (cmd === 'M' || cmd === 'L') { x = +t[i++]; y = +t[i++]; P.push([x, y]); }
+    else if (cmd === 'C') {
+      var a = [+t[i++], +t[i++]], b = [+t[i++], +t[i++]], c = [+t[i++], +t[i++]];
+      for (var k = 1; k <= 8; k++) { var u = k / 8, v = 1 - u;
+        P.push([v*v*v*x + 3*v*v*u*a[0] + 3*v*u*u*b[0] + u*u*u*c[0], v*v*v*y + 3*v*v*u*a[1] + 3*v*u*u*b[1] + u*u*u*c[1]]); }
+      x = c[0]; y = c[1];
+    } else i++;
+  }
+  var n = P.length;
+  function kreuz(p, q, r, s2) {
+    var d1 = (q[0]-p[0])*(r[1]-p[1]) - (q[1]-p[1])*(r[0]-p[0]), d2 = (q[0]-p[0])*(s2[1]-p[1]) - (q[1]-p[1])*(s2[0]-p[0]);
+    var d3 = (s2[0]-r[0])*(p[1]-r[1]) - (s2[1]-r[1])*(p[0]-r[0]), d4 = (s2[0]-r[0])*(q[1]-r[1]) - (s2[1]-r[1])*(q[0]-r[0]);
+    return d1 * d2 < 0 && d3 * d4 < 0;
+  }
+  /* geschlossen: über die Naht weiterprüfen (die Startecke ist der äusserste Punkt und oft die spitze Ecke) */
+  if (n > 1 && (P[0][0] !== P[n-1][0] || P[0][1] !== P[n-1][1])) { P.push(P[0]); n++; }
+  var L = n - 1;
+  if (L < 3) return false;
+  var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (var q = 0; q < n; q++) { bx0 = Math.min(bx0, P[q][0]); bx1 = Math.max(bx1, P[q][0]); by0 = Math.min(by0, P[q][1]); by1 = Math.max(by1, P[q][1]); }
+  var grenze = 0.015 * Math.max(bx1 - bx0, by1 - by0);
+  for (var j = 0; j < L; j++) for (var m = j + 2; m <= j + 40 && m < j + L - 1; m++) {
+    var mm = m % L;
+    if (!kreuz(P[j], P[j+1], P[mm], P[mm+1])) continue;
+    var lx0 = Infinity, ly0 = Infinity, lx1 = -Infinity, ly1 = -Infinity;
+    for (var g = j + 1; g <= m; g++) { var pg = P[g % L]; lx0 = Math.min(lx0, pg[0]); lx1 = Math.max(lx1, pg[0]); ly0 = Math.min(ly0, pg[1]); ly1 = Math.max(ly1, pg[1]); }
+    if (Math.max(lx1 - lx0, ly1 - ly0) > grenze) return true;
+  }
+  return false;
 }
 
 function smoothSilhouetteSvgPaths(svgMarkup, options) {
@@ -29607,7 +29765,23 @@ function smoothSilhouetteSvgPaths(svgMarkup, options) {
         refined.pop(); /* remove duplicate closing point */
         if (refined.length < 3) { refined = deduped.slice(); }
         /* Build 1/6 Catmull-Rom path (same formula as Tracer Lab) */
-        rebuilt += _silhouetteSmoothPath(refined);
+        var _vtSd = _silhouetteSmoothPath(refined);
+        /* [r62.2-fix] Befund F5: An spitzen Ecken mit kurzem Reststück nach RDP (unter 3 px) galt die Ecke nicht als Ecke,
+           die Kurve schoss über und bildete eine Schlaufe (Laser und DXF verweigern die Form). Nur solche Konturen werden
+           neu gebaut, Ecken dann allein nach dem Winkel. Alle anderen Konturen bleiben bytegleich. */
+        if (_vtR622SchlaufeLokal(_vtSd)) {
+          /* [r62.2-fix] Befund F11: Reststücke unter 3 px (dieselbe Grenze wie die Eckerkennung) vorher zusammenfassen.
+             Sonst bekam ein 1-px-Stück an der Ecke die Tangente der langen Nachbarkante, und statt der Schlaufe blieb eine
+             Nadel (Kontrollpunkt weit ausserhalb). Nur in diesem Zweig, andere Konturen bleiben bytegleich. */
+          var _vtRf = [refined[0]];
+          for (var _vi = 1; _vi < refined.length; _vi++) {
+            var _vl = _vtRf[_vtRf.length - 1];
+            if (Math.hypot(refined[_vi].x - _vl.x, refined[_vi].y - _vl.y) >= 3) _vtRf.push(refined[_vi]);
+          }
+          if (_vtRf.length > 3 && Math.hypot(_vtRf[_vtRf.length - 1].x - _vtRf[0].x, _vtRf[_vtRf.length - 1].y - _vtRf[0].y) < 3) _vtRf.pop();
+          _vtSd = _silhouetteSmoothPath(_vtRf.length >= 3 ? _vtRf : refined, true);
+        }
+        rebuilt += _vtSd;
       } else {
         /* Open sub-paths or very short: classic pipeline */
         if (rdpTol > 0 && refined.length > 8) {
@@ -52618,6 +52792,14 @@ function _stitchExportPesBody(fmt) {
     window._vtToast(window.t('Kein Stickmuster vorhanden \u2014 erst Formen mit Stichtypen anlegen.'));
     return;
   }
+  /* [r62.2-fix] Befund F2: Der PEC-Kopf speichert die Zahl der Farbblöcke minus eins in EINEM Byte (siehe
+     _vtSchreibePec, add_value). Ab 257 Blöcken lief der Wert über, Kopf, Farbliste und Vorschaubilder passten nicht
+     mehr zusammen, Leser sahen 4 Garne bei 259 Wechseln. Darüber wird PES/PEC nicht geschrieben, DST und EXP bleiben. */
+  var _vtPecMax = 256;
+  if (plan.colors && plan.colors.length > _vtPecMax) {
+    window._vtToast(window.t('Zu viele Farbblöcke für PES/PEC (höchstens {n}). Bitte als DST oder EXP exportieren oder das Motiv aufteilen.', { n: _vtPecMax }), 'warn');
+    return;
+  }
   if (!_stitchConfirmHoop(plan.dstPts)) return;
   _vtStickdateiLaden(_vtSchreibePec(plan.befehle, plan, fmt), fmt);
 }
@@ -53772,7 +53954,7 @@ window.__LINEA_DEBUG__ = {
   }
 </style>
 
-<div id="dstvModal">
+<div id="dstvModal" aria-labelledby="stitchBtnLabel"><!-- [r62.2-fix] Z28: Name aus der Beschriftung «Sticken» -->
   <div class="dstv-top">
     <div class="dstv-title">Ansicht</div>
     <div class="dstv-filename" id="dstvFilename" role="status" aria-live="polite"></div>
@@ -54070,7 +54252,7 @@ window.__LINEA_DEBUG__ = {
       <option value="2000">2000×</option>
       <option value="8000">8000×</option>
     </select>
-    <input type="range" id="dstvScrub" class="dstv-scrub" min="0" max="1" step="1" value="0" />
+    <input type="range" id="dstvScrub" class="dstv-scrub" min="0" max="1" step="1" value="0" aria-label="Position" /><!-- [r62.2-fix] Z28: vorhandener, übersetzter Text «Position» -->
     <div class="dstv-counter" id="dstvScrubCounter">0 / 0</div>
   </div>
 </div>
@@ -56002,7 +56184,10 @@ window.__LINEA_DEBUG__ = {
     /* Keyboard: ESC to close, Space to play/pause, R to reset view. Only when modal open. */
     window.addEventListener('keydown', function(e) {
       if (!modal.classList.contains('open')) return;
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      /* [r62.2-fix] Z27: Escape auch auf Häkchen, Optionsfeld, Regler und Auswahlliste (Tastaturnutzer landen beim Tabben
+         dort, Escape blieb wirkungslos). Texteingaben behalten Escape für sich. Eine offene native Liste fängt Escape selbst ab. */
+      var _vtEscOk = e.key === 'Escape' && (e.target.tagName === 'SELECT' || /^(checkbox|radio|range|button|submit|color)$/.test(e.target.type || ''));
+      if ((e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && !_vtEscOk) return;
       if (e.key === 'Escape') {
         /* [r51-stick] sticken#7: eine Ebene pro Escape */
         if (document.getElementById('stitchGearPopover') && typeof window._stitchGearClose === 'function') { window._stitchGearClose(); return; }
@@ -61420,10 +61605,10 @@ _boxBtnEl.addEventListener('click', function() {
          nur die Sichtbarkeit (style/class), faengt den Tab-Fokus und gibt ihn
          beim Schliessen zurueck. aria-modal=true blendet den Hintergrund fuer
          Screenreader aus. Kein Eingriff in Open/Close der App.
-         tracerModal NICHT separat (liegt in tracerOverlay); shortcutsPopup/
-         infoPopup bewusst NICHT (Popover, kein Blocker, Escape schliesst). */
+         tracerModal NICHT separat (liegt in tracerOverlay); shortcutsPopup bewusst NICHT (Popover, kein Blocker,
+         Escape schliesst). [r62.2-fix] Z26: infoPopup überdeckt die Fläche wie ein Dialog, Tab lief in die Kopfleiste. */
       (function () {
-        var MODALS = ['dstvModal', 'tracerOverlay', 'importChoiceOverlay', 'laserCutOverlay']; /* [r61.1-design V2] Laser-Dialog: Tab blieb nicht im Dialog */
+        var MODALS = ['dstvModal', 'tracerOverlay', 'importChoiceOverlay', 'laserCutOverlay', 'infoPopup']; /* [r61.1-design V2] Laser-Dialog: Tab blieb nicht im Dialog */
         var SEL = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
         var lastFocus = null, active = null;
         function visible(el) {
@@ -61464,6 +61649,11 @@ _boxBtnEl.addEventListener('click', function() {
           if (m.id === 'laserCutOverlay') lastFocus = document.getElementById('exportMenuBtn') || lastFocus; /* [r61.1-design V2b] Auslöser liegt im zugeklappten Menü */
           if (!m.getAttribute('role')) m.setAttribute('role', 'dialog');
           m.setAttribute('aria-modal', 'true');
+          /* [r62.2-fix] Z26: Das Info-Fenster setzt den Fokus selbst nur beim Öffnen per Tastatur (31-info-popup.js,
+             e.detail === 0) und gibt ihn nur zurück, wenn er beim Schliessen im Fenster lag. Hier darum weder Fokus
+             setzen noch zurückgeben, sonst bekommen Mausnutzer einen Fokusrahmen auf dem × und nach einem Klick
+             ausserhalb landet der Fokus auf dem Info-Knopf statt auf der Fläche. Nur der Tab-Fang gilt. */
+          if (m.id === 'infoPopup') { lastFocus = null; return; }
           var f = foc(m), tgt = f[0] || m;
           if (tgt && tgt.focus) { try { tgt.focus(); } catch (_) {} }
         }
@@ -64223,6 +64413,7 @@ installBriefToolPreview();
 ,["Beim Aufruf von vektortool.app protokolliert der Hoster GitHub Pages (USA) die IP-Adresse zu Sicherheitszwecken.",0,null,"When vektortool.app is opened, the host GitHub Pages (USA) logs the IP address for security purposes.","Lors de l'ouverture de vektortool.app, l'hébergeur GitHub Pages (États-Unis) enregistre l'adresse IP à des fins de sécurité.","All'apertura di vektortool.app, il servizio di hosting GitHub Pages (USA) registra l'indirizzo IP per motivi di sicurezza.","En obrir vektortool.app, el servei d'allotjament GitHub Pages (EUA) registra l'adreça IP per motius de seguretat.","La deschiderea vektortool.app, gazda GitHub Pages (SUA) înregistrează adresa IP în scopuri de securitate.","Når vektortool.app åbnes, logger hostingudbyderen GitHub Pages (USA) IP-adressen af sikkerhedshensyn.","Når vektortool.app åpnes, logger vertstjenesten GitHub Pages (USA) IP-adressen av sikkerhetshensyn.","Κατά το άνοιγμα του vektortool.app, ο πάροχος φιλοξενίας GitHub Pages (ΗΠΑ) καταγράφει τη διεύθυνση IP για λόγους ασφαλείας.","vektortool.app açıldığında barındırma hizmeti GitHub Pages (ABD), güvenlik amacıyla IP adresini kaydeder.","Al abrir vektortool.app, el servicio de alojamiento GitHub Pages (EE. UU.) registra la dirección IP por motivos de seguridad.","Ao abrir vektortool.app, o serviço de hospedagem GitHub Pages (EUA) registra o endereço IP por motivos de segurança.","Kun vektortool.app avataan, palveluntarjoaja GitHub Pages (Yhdysvallat) kirjaa IP-osoitteen tietoturvasyistä.","A vektortool.app megnyitásakor a tárhelyszolgáltató GitHub Pages (USA) biztonsági okokból naplózza az IP-címet.","בעת פתיחת vektortool.app, שירות האחסון GitHub Pages (ארה\"ב) רושם את כתובת ה-IP למטרות אבטחה.","هنگام باز کردن vektortool.app، میزبان GitHub Pages (آمریکا) نشانی IP را برای اهداف امنیتی ثبت می‌کند.","vektortool.app खोलने पर होस्ट GitHub Pages (अमेरिका) सुरक्षा कारणों से IP पता दर्ज करता है।","เมื่อเปิด vektortool.app ผู้ให้บริการโฮสต์ GitHub Pages (สหรัฐอเมริกา) จะบันทึกที่อยู่ IP เพื่อความปลอดภัย","Saat vektortool.app dibuka, penyedia hosting GitHub Pages (AS) mencatat alamat IP untuk tujuan keamanan.","عند فتح vektortool.app يسجّل المضيف GitHub Pages (الولايات المتحدة) عنوان IP لأغراض أمنية.","vektortool.app을 열면 호스팅 업체 GitHub Pages(미국)가 보안을 위해 IP 주소를 기록합니다.","Khi mở vektortool.app, nhà cung cấp lưu trữ GitHub Pages (Hoa Kỳ) ghi lại địa chỉ IP vì mục đích bảo mật.","Bij het openen van vektortool.app registreert de host GitHub Pages (VS) het IP-adres voor beveiligingsdoeleinden.","När vektortool.app öppnas loggar värdtjänsten GitHub Pages (USA) IP-adressen av säkerhetsskäl.","Przy otwieraniu vektortool.app dostawca hostingu GitHub Pages (USA) zapisuje adres IP ze względów bezpieczeństwa.","Při otevření vektortool.app zaznamenává hosting GitHub Pages (USA) adresu IP z bezpečnostních důvodů.","При открытии vektortool.app хостинг GitHub Pages (США) записывает IP-адрес в целях безопасности.","Під час відкриття vektortool.app хостинг GitHub Pages (США) записує IP-адресу з міркувань безпеки.","Pri otvorení vektortool.app zaznamenáva hosting GitHub Pages (USA) adresu IP z bezpečnostných dôvodov.","При отваряне на vektortool.app хостингът GitHub Pages (САЩ) записва IP адреса от съображения за сигурност.","打开 vektortool.app 时，托管服务 GitHub Pages（美国）会出于安全目的记录 IP 地址。","vektortool.app を開くと、ホスティング事業者の GitHub Pages（米国）がセキュリティ目的で IP アドレスを記録します。"]
 ,["Die Web-Version zählt Aufrufe mit GoatCounter (Server in Finnland und Deutschland), ohne Cookies und ohne Speicherung der IP-Adresse. Zweck: sehen, ob und wie viel Vektortool genutzt wird. Weitere Daten gibt Vektortool nicht weiter.",0,null,"The web version counts visits with GoatCounter (servers in Finland and Germany), without cookies and without storing the IP address. Purpose: to see whether and how much Vektortool is used. Vektortool passes on no other data.","La version web compte les visites avec GoatCounter (serveurs en Finlande et en Allemagne), sans cookies et sans enregistrer l'adresse IP. But : savoir si et dans quelle mesure Vektortool est utilisé. Vektortool ne transmet aucune autre donnée.","La versione web conta le visite con GoatCounter (server in Finlandia e Germania), senza cookie e senza salvare l'indirizzo IP. Scopo: capire se e quanto viene usato Vektortool. Vektortool non trasmette altri dati.","La versió web compta les visites amb GoatCounter (servidors a Finlàndia i Alemanya), sense galetes i sense desar l'adreça IP. Finalitat: saber si s'utilitza Vektortool i quant. Vektortool no transmet cap altra dada.","Versiunea web numără vizitele cu GoatCounter (servere în Finlanda și Germania), fără cookie-uri și fără a stoca adresa IP. Scop: să se vadă dacă și cât este folosit Vektortool. Vektortool nu transmite alte date.","Webversionen tæller besøg med GoatCounter (servere i Finland og Tyskland) uden cookies og uden at gemme IP-adressen. Formål: at se, om og hvor meget Vektortool bruges. Vektortool videregiver ingen andre data.","Nettversjonen teller besøk med GoatCounter (servere i Finland og Tyskland), uten informasjonskapsler og uten å lagre IP-adressen. Formål: å se om og hvor mye Vektortool brukes. Vektortool deler ingen andre data.","Η διαδικτυακή έκδοση μετρά τις επισκέψεις με το GoatCounter (διακομιστές στη Φινλανδία και τη Γερμανία), χωρίς cookies και χωρίς αποθήκευση της διεύθυνσης IP. Σκοπός: να φαίνεται αν και πόσο χρησιμοποιείται το Vektortool. Το Vektortool δεν διαβιβάζει άλλα δεδομένα.","Web sürümü ziyaretleri GoatCounter ile sayar (sunucular Finlandiya ve Almanya'da), çerez kullanmadan ve IP adresini saklamadan. Amaç: Vektortool'un kullanılıp kullanılmadığını ve ne kadar kullanıldığını görmek. Vektortool başka veri aktarmaz.","La versión web cuenta las visitas con GoatCounter (servidores en Finlandia y Alemania), sin cookies y sin guardar la dirección IP. Finalidad: saber si se usa Vektortool y cuánto. Vektortool no transmite otros datos.","A versão web conta as visitas com o GoatCounter (servidores na Finlândia e na Alemanha), sem cookies e sem armazenar o endereço IP. Finalidade: saber se e quanto o Vektortool é usado. O Vektortool não repassa outros dados.","Verkkoversio laskee käynnit GoatCounterilla (palvelimet Suomessa ja Saksassa) ilman evästeitä ja tallentamatta IP-osoitetta. Tarkoitus: nähdä, käytetäänkö Vektortoolia ja kuinka paljon. Vektortool ei luovuta muita tietoja.","A webes változat GoatCounterrel számolja a látogatásokat (szerverek Finnországban és Németországban), sütik nélkül és az IP-cím tárolása nélkül. Cél: látni, hogy használják-e a Vektortoolt, és mennyire. A Vektortool más adatot nem ad tovább.","גרסת האינטרנט סופרת כניסות באמצעות GoatCounter (שרתים בפינלנד ובגרמניה), ללא עוגיות וללא שמירת כתובת ה-IP. המטרה: לראות אם ובאיזו מידה משתמשים ב-Vektortool. Vektortool אינו מעביר נתונים נוספים.","نسخهٔ وب بازدیدها را با GoatCounter (سرورها در فنلاند و آلمان) می‌شمارد، بدون کوکی و بدون ذخیرهٔ نشانی IP. هدف: دیدن اینکه آیا و چقدر از Vektortool استفاده می‌شود. Vektortool دادهٔ دیگری را منتقل نمی‌کند.","वेब संस्करण GoatCounter (फ़िनलैंड और जर्मनी में सर्वर) से विज़िट गिनता है, बिना कुकी के और IP पता सहेजे बिना। उद्देश्य: यह देखना कि Vektortool का उपयोग होता है या नहीं और कितना। Vektortool कोई अन्य डेटा आगे नहीं भेजता।","เวอร์ชันเว็บนับจำนวนการเข้าชมด้วย GoatCounter (เซิร์ฟเวอร์ในฟินแลนด์และเยอรมนี) โดยไม่ใช้คุกกี้และไม่เก็บที่อยู่ IP วัตถุประสงค์: เพื่อดูว่ามีการใช้ Vektortool หรือไม่และมากน้อยเพียงใด Vektortool ไม่ส่งต่อข้อมูลอื่น","Versi web menghitung kunjungan dengan GoatCounter (server di Finlandia dan Jerman), tanpa cookie dan tanpa menyimpan alamat IP. Tujuan: melihat apakah dan seberapa banyak Vektortool digunakan. Vektortool tidak meneruskan data lain.","تحصي النسخة الإلكترونية الزيارات باستخدام GoatCounter (خوادم في فنلندا وألمانيا)، دون ملفات تعريف الارتباط ودون حفظ عنوان IP. الغرض: معرفة ما إذا كان Vektortool مستخدمًا ومدى استخدامه. لا ينقل Vektortool أي بيانات أخرى.","웹 버전은 GoatCounter(핀란드와 독일의 서버)로 방문 수를 세며, 쿠키를 사용하지 않고 IP 주소를 저장하지 않습니다. 목적: Vektortool이 사용되는지, 얼마나 사용되는지 확인하기 위함입니다. Vektortool은 다른 데이터를 전달하지 않습니다.","Phiên bản web đếm lượt truy cập bằng GoatCounter (máy chủ ở Phần Lan và Đức), không dùng cookie và không lưu địa chỉ IP. Mục đích: biết Vektortool có được dùng không và dùng nhiều đến đâu. Vektortool không chuyển tiếp dữ liệu nào khác.","De webversie telt bezoeken met GoatCounter (servers in Finland en Duitsland), zonder cookies en zonder het IP-adres op te slaan. Doel: zien of en hoeveel Vektortool wordt gebruikt. Vektortool geeft geen andere gegevens door.","Webbversionen räknar besök med GoatCounter (servrar i Finland och Tyskland), utan kakor och utan att spara IP-adressen. Syfte: att se om och hur mycket Vektortool används. Vektortool lämnar inte ut några andra uppgifter.","Wersja internetowa liczy odwiedziny za pomocą GoatCounter (serwery w Finlandii i Niemczech), bez plików cookie i bez zapisywania adresu IP. Cel: sprawdzić, czy i jak często Vektortool jest używany. Vektortool nie przekazuje innych danych.","Webová verze počítá návštěvy pomocí GoatCounter (servery ve Finsku a Německu), bez cookies a bez ukládání adresy IP. Účel: zjistit, zda a jak často se Vektortool používá. Vektortool nepředává žádná další data.","Веб-версия считает посещения с помощью GoatCounter (серверы в Финляндии и Германии) без cookie и без сохранения IP-адреса. Цель: видеть, используется ли Vektortool и насколько. Другие данные Vektortool не передаёт.","Вебверсія рахує відвідування за допомогою GoatCounter (сервери у Фінляндії та Німеччині) без cookie і без збереження IP-адреси. Мета: бачити, чи використовується Vektortool і наскільки. Інших даних Vektortool не передає.","Webová verzia počíta návštevy pomocou GoatCounter (servery vo Fínsku a v Nemecku), bez cookies a bez ukladania adresy IP. Účel: zistiť, či a ako často sa Vektortool používa. Vektortool neposiela žiadne ďalšie údaje.","Уеб версията брои посещенията с GoatCounter (сървъри във Финландия и Германия), без бисквитки и без запазване на IP адреса. Цел: да се вижда дали и колко се използва Vektortool. Vektortool не предава други данни.","网页版使用 GoatCounter（服务器位于芬兰和德国）统计访问量，不使用 Cookie，也不保存 IP 地址。目的：了解 Vektortool 是否被使用以及使用程度。Vektortool 不会传送其他数据。","Web 版は GoatCounter（サーバーはフィンランドとドイツ）で訪問数を数えます。Cookie は使わず、IP アドレスも保存しません。目的：Vektortool が使われているか、どの程度使われているかを知るためです。Vektortool はそれ以外のデータを渡しません。"]
 ,["Verantwortlich: Lukas Jordi, Kontakt siehe oben.",0,null,"Responsible: Lukas Jordi, see contact above.","Responsable : Lukas Jordi, voir le contact ci-dessus.","Responsabile: Lukas Jordi, vedi contatto sopra.","Responsable: Lukas Jordi, vegeu el contacte més amunt.","Responsabil: Lukas Jordi, vezi contactul de mai sus.","Ansvarlig: Lukas Jordi, se kontakt ovenfor.","Ansvarlig: Lukas Jordi, se kontakt ovenfor.","Υπεύθυνος: Lukas Jordi, βλ. επικοινωνία παραπάνω.","Sorumlu: Lukas Jordi, iletişim bilgisi yukarıda.","Responsable: Lukas Jordi, ver contacto arriba.","Responsável: Lukas Jordi, veja o contato acima.","Vastuuhenkilö: Lukas Jordi, yhteystiedot yllä.","Felelős: Lukas Jordi, elérhetőség fent.","האחראי: Lukas Jordi, פרטי הקשר למעלה.","مسئول: Lukas Jordi، اطلاعات تماس در بالا.","ज़िम्मेदार: Lukas Jordi, संपर्क ऊपर देखें।","ผู้รับผิดชอบ: Lukas Jordi ดูช่องทางติดต่อด้านบน","Penanggung jawab: Lukas Jordi, lihat kontak di atas.","المسؤول: Lukas Jordi، بيانات الاتصال أعلاه.","책임자: Lukas Jordi, 연락처는 위를 참조하세요.","Người chịu trách nhiệm: Lukas Jordi, xem liên hệ ở trên.","Verantwoordelijk: Lukas Jordi, zie contact hierboven.","Ansvarig: Lukas Jordi, se kontakt ovan.","Odpowiedzialny: Lukas Jordi, kontakt powyżej.","Odpovědná osoba: Lukas Jordi, kontakt viz výše.","Ответственный: Lukas Jordi, контакт см. выше.","Відповідальна особа: Lukas Jordi, контакт див. вище.","Zodpovedná osoba: Lukas Jordi, kontakt pozri vyššie.","Отговорник: Lukas Jordi, вижте контакта по-горе.","负责人：Lukas Jordi，联系方式见上方。","責任者：Lukas Jordi（連絡先は上記）。"]
+,["Zu viele Farbblöcke für PES/PEC (höchstens {n}). Bitte als DST oder EXP exportieren oder das Motiv aufteilen.",0,null,"Too many color blocks for PES/PEC (at most {n}). Please export as DST or EXP, or split the design.","Trop de blocs de couleur pour PES/PEC (au maximum {n}). Exportez en DST ou EXP, ou divisez le motif.","Troppi blocchi di colore per PES/PEC (al massimo {n}). Esporta in DST o EXP oppure dividi il motivo.","Massa blocs de color per a PES/PEC (com a màxim {n}). Exporteu en DST o EXP, o dividiu el motiu.","Prea multe blocuri de culoare pentru PES/PEC (cel mult {n}). Exportați ca DST sau EXP ori împărțiți motivul.","For mange farveblokke til PES/PEC (højst {n}). Eksportér som DST eller EXP, eller del motivet op.","For mange fargeblokker for PES/PEC (høyst {n}). Eksporter som DST eller EXP, eller del opp motivet.","Πάρα πολλά μπλοκ χρωμάτων για PES/PEC (το πολύ {n}). Εξαγάγετε ως DST ή EXP ή χωρίστε το μοτίβο.","PES/PEC için çok fazla renk bloğu (en fazla {n}). DST veya EXP olarak dışa aktarın ya da deseni bölün.","Demasiados bloques de color para PES/PEC (como máximo {n}). Exporta como DST o EXP, o divide el diseño.","Blocos de cor demais para PES/PEC (no máximo {n}). Exporte como DST ou EXP ou divida o desenho.","Liian monta värilohkoa PES/PEC-muotoon (enintään {n}). Vie DST- tai EXP-muodossa tai jaa kuvio osiin.","Túl sok színblokk a PES/PEC formátumhoz (legfeljebb {n}). Exportálja DST vagy EXP formátumban, vagy ossza fel a mintát.","יותר מדי מקטעי צבע עבור PES/PEC (לכל היותר {n}). יש לייצא כ-DST או EXP או לפצל את הדוגמה.","تعداد بلوک‌های رنگ برای PES/PEC زیاد است (حداکثر {n}). لطفاً با قالب DST یا EXP خروجی بگیرید یا طرح را تقسیم کنید.","PES/PEC के लिए बहुत अधिक रंग ब्लॉक (अधिकतम {n})। कृपया DST या EXP के रूप में निर्यात करें या डिज़ाइन को बाँटें।","บล็อกสีมากเกินไปสำหรับ PES/PEC (สูงสุด {n}) โปรดส่งออกเป็น DST หรือ EXP หรือแบ่งลวดลาย","Terlalu banyak blok warna untuk PES/PEC (paling banyak {n}). Ekspor sebagai DST atau EXP, atau bagi desainnya.","عدد كتل الألوان كبير جدًا لصيغة PES/PEC (الحد الأقصى {n}). يُرجى التصدير بصيغة DST أو EXP أو تقسيم التصميم.","PES/PEC에는 색상 블록이 너무 많습니다(최대 {n}개). DST 또는 EXP로 내보내거나 디자인을 나누세요.","Quá nhiều khối màu cho PES/PEC (tối đa {n}). Hãy xuất dưới dạng DST hoặc EXP, hoặc chia nhỏ mẫu thêu.","Te veel kleurblokken voor PES/PEC (hoogstens {n}). Exporteer als DST of EXP, of verdeel het ontwerp.","För många färgblock för PES/PEC (högst {n}). Exportera som DST eller EXP, eller dela upp motivet.","Za dużo bloków kolorów dla PES/PEC (najwyżej {n}). Wyeksportuj jako DST lub EXP albo podziel wzór.","Příliš mnoho barevných bloků pro PES/PEC (nejvýše {n}). Exportujte jako DST nebo EXP, nebo motiv rozdělte.","Слишком много цветовых блоков для PES/PEC (не более {n}). Экспортируйте в DST или EXP либо разделите узор.","Забагато колірних блоків для PES/PEC (не більше {n}). Експортуйте як DST або EXP чи розділіть візерунок.","Príliš veľa farebných blokov pre PES/PEC (najviac {n}). Exportujte ako DST alebo EXP, alebo motív rozdeľte.","Твърде много цветови блокове за PES/PEC (най-много {n}). Експортирайте като DST или EXP или разделете мотива.","PES/PEC 的颜色块过多（最多 {n} 个）。请导出为 DST 或 EXP，或拆分图案。","PES/PEC では色ブロックが多すぎます（最大 {n}）。DST または EXP で書き出すか、デザインを分割してください。"]
  /* [r60-format] Hinweis neuere Projektversion, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-schrift-klein] Laufstich-Schrift: Knopf und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-zahl] Schriftwarnung Mehrzahl mit Zahl hinter dem Text, 31 Sprachen (abgeleitet, nicht muttersprachlich geprüft) */ /* [r58-ladegrenze] Meldung Ladegrenze, 31 Sprachen (nicht muttersprachlich geprüft) */ /* [r58-austausch] Illustrator 72 dpi und Zwischenablage-Hinweis, 31 Sprachen (nicht muttersprachlich geprüft) */
@@ -65228,6 +65419,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-25', t:'VT-20261225-local-r62.2', c:null},
     {d:'2026-12-24', t:'VT-20261224-local-r62.1', c:null},
     {d:'2026-12-23', t:'VT-20261223-local-r62', c:null},
     {d:'2026-12-23', t:'VT-20261223-local-r61.1', c:null},

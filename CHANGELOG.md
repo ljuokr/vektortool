@@ -1,5 +1,61 @@
 # Changelog
 
+## 25 December 2026 — r62.2
+
+Release build `VT-20261225-local-r62.2`, byte-identical to the tested local file
+(SHA-256 `802dc99295194bfb0df7c21a4b1c75d6af111cbb757c5730effd6811cdaa1ac7`).
+r62.2 fixes faults found by looking at results instead of only checking that a file was produced: every tool was operated
+through the interface, and the exported files and screenshots were inspected and measured. Stitch planning is unchanged:
+embroidery files are byte-identical to r62.1, and the stitch cache version stays at 286.
+
+Fixed (faults in r62.1 and earlier):
+- Laser and DXF: the spoked wheel was cut twice at every spoke root (two lines 0.05 mm apart), so the hub fell out. Wheels are
+  now exported as one part with separate closed contours, each line once. Wheels with crossed spokes from older projects are
+  covered as well.
+- "Trace outline" with "Two colors" and "Smooth edges" could add a small loop at a sharp corner. The shape then counted as
+  self-intersecting, the laser dialog saved nothing and the DXF export stopped. The corner is now rebuilt without loop or spike.
+  Only contours with such a loop change, all other tracing results are unchanged.
+- PES and PEC with more than 256 colour blocks were written with a wrong colour count in the header and could not be read
+  correctly. These two formats are now refused above the limit with a message, DST and EXP remain available. Files up to the
+  limit are byte-identical.
+- Line styles with varying width ("Thick→Thin", "Thin→Thick", "Bulbous", "Calligraphy") broke apart at corners into
+  shifted wedges with gaps. They are now joined at corners, very sharp corners are flattened. "Bulbous" had no effect on a
+  straight line of two points and now swells along its length.
+- Radial mirroring with "Axis mirror": the mirrored copies of rectangles, stars, polygons and ellipses were turned the wrong way
+  with 5, 6 and 8 axes, and rectangles, stars and polygons were rotated twice. Copies are now true mirror images, and the guide
+  lines show the actual mirror axes.
+- Align and distribute took groups apart when aligning to the selection, and used the unrotated frame of rotated shapes, so a
+  corner could end up outside the sheet. Groups now move as one unit and rotated shapes are aligned by their visible outline.
+  Unrotated single shapes land exactly where they did before.
+- Keyboard: the info panel now keeps the focus inside while open, Escape closes the embroidery view from every control, and the
+  embroidery view, the tracer and the playback slider have accessible names.
+
+What changes for existing drawings:
+- Lines with one of the four width styles look different at corners. "Calligraphy" is now calculated like a broad nib and gets
+  slanted ends, also on smooth curves.
+- Mirror copies saved in a project stay as they are, including wrongly turned ones. Only newly created mirror groups are
+  different.
+- Project files can be exchanged between r62.1 and r62.2 in both directions.
+
+Known and unchanged, found in the same tests: "Wavy" becomes a tangle on thick lines; text is only moved, not mirrored, by
+radial mirroring; an SVG shape with opacity below 1 is skipped on import (with a message); exporting after importing an
+embroidery file exports the drawing, not the imported file; a DXF with 50,000 lines blocks the page for about a minute.
+
+The new message for PES and PEC is machine-translated into 31 languages and not yet checked by native speakers.
+
+Verification: full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 25 December 2026). All 842
+embroidery files (DST and PES) are byte-identical to r62.1, saved project files are unchanged, and ten designs give byte-identical
+files when calculated twice and with a four times throttled CPU. The timing test of ten satin letters passes in Chrome and
+Firefox. Every commit was reviewed by a session that did not write it, with the diff and with before-and-after pictures in three
+browsers; one commit (focus handling of the info panel) was returned because it broke arrow keys after closing the panel with the
+mouse, and was corrected before release. The sessions that had found the faults tested them again on the corrected build, and
+compared 383 exported files (SVG, DXF, laser, PNG, PDF) and 129 imports of foreign SVG and DXF files with r62.1: all are
+byte-identical except the wheel, the four width styles and the one traced image that were meant to change. Known deviations are
+unchanged: one SVG text layout case per browser (T03), the format label with direction marks in right-to-left languages (T12),
+the travel length of one small tatami text in Firefox (T23) and one backup-download check (T01b) that depends on timing.
+Embroidery has not been checked on a physical machine, laser files not on a physical laser, the touch layout not on a physical
+iPad, and keyboard access not with a real screen reader.
+
 ## 24 December 2026 — r62.1
 
 Release build `VT-20261224-local-r62.1`, byte-identical to the tested local file

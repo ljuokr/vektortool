@@ -12,13 +12,17 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 24 December 2026 release uses the tested `VT-20261224-local-r62.1` build
+The 25 December 2026 release uses the tested `VT-20261225-local-r62.2` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `fe0fee6344043f01df30271b6ffc66e21c27895a1da0cf129687945941c3ae09`).
-r62.1 fixes interface and translation faults found by an independent test of the live site (stroke width slider, texts that
-stayed German, ambiguous translations, lettering stitch buttons, measurements in right-to-left languages) and adds licence and
-privacy information. Stitching is unchanged from r62. Embroidery has not yet been tested on a physical machine.
-r62, released earlier the same day, split satin lettering from 10 mm into satin columns with a new core, added mitres at sharp
+to the tested file; SHA-256 `802dc99295194bfb0df7c21a4b1c75d6af111cbb757c5730effd6811cdaa1ac7`).
+r62.2 fixes faults found by operating every tool through the interface and inspecting the results: the spoked wheel was cut twice
+in laser and DXF files so the hub fell out, tracing an outline could add a loop that blocked the laser export, PES and PEC files
+with more than 256 colour blocks were unreadable, line styles with varying width broke apart at corners, radial mirror copies were
+turned the wrong way, and aligning took groups apart. Stitch planning is unchanged from r62.1. Embroidery has not yet been tested
+on a physical machine.
+r62.1 (24 December 2026) fixed interface and translation faults found by an independent test of the live site and added licence
+and privacy information.
+r62, released the same day, split satin lettering from 10 mm into satin columns with a new core, added mitres at sharp
 satin corners, stitched the outer ring of spiral fills completely, showed the numbers of the exported file in the embroidery view,
 made all controls at least 44 px on touch devices and kept Save visible in right-to-left languages on narrow windows.
 r61.1 repaired fill stitch faults found by random testing, made the undo history use far less memory and fixed six small interface
