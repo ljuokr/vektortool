@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261225-local-r62.2 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261225-local-r62.3 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -61947,9 +61947,12 @@ installBriefToolPreview();
   /* Use the same measured text box as drawing and embroidery. A historical
      character-count estimate changed the rotation centre on the first render. */
   function estW(text, hMm) { return renderW(text, hMm); }
+  /* Beschriftung in der eingebetteten Standardschrift der App. Eine Systemschrift (frueher 'Arial')
+     lehnt _vtAssertTextFonts ab, dann bekam die ganze Karte keine Stiche. */
+  var LABEL_FONT = 'Nunito';
   function renderW(text, hMm, font) {
     if (typeof window._vtTextLayout === 'function') {
-      var label = { text: String(text), fontSize: mm(hMm), fontFamily: font || 'Arial', wFixed: false };
+      var label = { text: String(text), fontSize: mm(hMm), fontFamily: font || LABEL_FONT, wFixed: false };
       return window._vtTextLayout(label).width / mm(1);
     }
     return Math.max(10, String(text).length * mm(hMm) * 0.6 + 4) / mm(1);
@@ -62087,7 +62090,7 @@ installBriefToolPreview();
     var wPx = mm((opts.w != null) ? opts.w : renderW(text, hMm, opts.font));
     var hPx = mm(hMm) * 1.2;
     var s = { type: 'text', text: String(text), x: x, y: y, w: wPx, h: hPx,
-              wFixed: false, fontFamily: opts.font || 'Arial', fontSize: mm(hMm),
+              wFixed: false, fontFamily: opts.font || LABEL_FONT, fontSize: mm(hMm),
               fill: opts.color || '#11324a', fillEnabled: true, textColor: opts.color || '#11324a',
               stroke: 'none', strokeWidth: 0, // Labels must not inherit an unrelated drawing contour.
               rotation: rot };
@@ -65419,6 +65422,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-25', t:'VT-20261225-local-r62.3', c:null},
     {d:'2026-12-25', t:'VT-20261225-local-r62.2', c:null},
     {d:'2026-12-24', t:'VT-20261224-local-r62.1', c:null},
     {d:'2026-12-23', t:'VT-20261223-local-r62', c:null},

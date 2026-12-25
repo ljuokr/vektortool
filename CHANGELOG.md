@@ -1,5 +1,37 @@
 # Changelog
 
+## 25 December 2026 — r62.3
+
+Release build `VT-20261225-local-r62.3`, byte-identical to the tested local file
+(SHA-256 `0c0ebd5d3094e842163b72d76cec52c2acadbe4a80bfc097f5425fea266a87d2`).
+r62.3 fixes one fault and corrects three statements in earlier entries. Stitching is unchanged: embroidery files are
+byte-identical to r62.2, and the stitch cache version stays at 286.
+
+Fixed (fault in r62.2 and earlier, at least since r59):
+- The stitch test card ("Test pattern (test card)" in the embroidery view) showed nothing after it was generated. Its labels
+  were set in Arial, which is not embedded in the app, and the embroidery preview refuses fonts that are not embedded. So no
+  field got stitches, nothing could be exported, and the message "Font Arial is not available" appeared. The labels now use the
+  embedded font Nunito. Without labels the card already worked. Reported by the author himself; no test had operated the card.
+
+Corrections to earlier entries:
+- r62.2 said that every tool was operated through the interface. That went too far. Grid and snapping, smoothing, curve
+  conversion and hatching were not checked, and the test card was listed as checked although only its creation in a new tab
+  had been looked at, not its preview.
+- r62.2 said that every commit was reviewed with before-and-after pictures in three browsers. The wheel export for laser and
+  DXF was reviewed in Chrome only, and the tracing fix in Chrome and Firefox.
+- r62 said that every control is at least 44 px on touch devices. The handles for scaling and rotating on the drawing area
+  are 28 px.
+
+Verification: the fix was reviewed by a session that did not write it, in Chrome, Firefox and WebKit, with all hoop sizes of
+the dialog, one axis only, without labels, and label heights 3 and 12 mm; the exported DST and PES files were drawn with an
+independent decoder. Full regression on the release file in Chrome, WebKit and Firefox (77 test runs, 25 December 2026): all
+842 embroidery files are byte-identical to r62.2, saved project files are unchanged, and ten designs give byte-identical files
+when calculated twice and with a four times throttled CPU. Known deviations are unchanged: one case of SVG text per browser
+(T03; a layout difference in Chrome and Firefox, in WebKit the embroidery preview of partly overflowing text on a path is
+refused), the format label with direction marks in right-to-left languages (T12), the travel length of one small tatami text
+in Firefox (T23) and one backup-download check (T01b) that depends on timing. Embroidery has not been checked on a physical
+machine.
+
 ## 25 December 2026 — r62.2
 
 Release build `VT-20261225-local-r62.2`, byte-identical to the tested local file
