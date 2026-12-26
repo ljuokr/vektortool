@@ -51,7 +51,7 @@ Embroidery view:
 - The section headers say what they act on ("All fills (4)") and how many objects were set individually. A gear opens the
   settings of one object.
 - The section controls no longer overwrite values that were set for a single object. Such objects are skipped, the header
-  counts them ("2 differing"), and "Align" brings them back to the value of the section.
+  counts them ("2 differ"), and "align" brings them back to the value of the section.
 - "Stitch points" distinguishes the layers: needle points of the underlay are small and grey. Before, underlay, top layer and
   edge points were all drawn alike, which made a regular fill look irregular.
 - The space bar on a button of the embroidery view now presses the button instead of starting playback.
