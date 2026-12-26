@@ -12,12 +12,16 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 25 December 2026 release uses the tested `VT-20261225-local-r62.3` build
+The 26 December 2026 release uses the tested `VT-20261226-local-r63` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `0c0ebd5d3094e842163b72d76cec52c2acadbe4a80bfc097f5425fea266a87d2`).
-r62.3 fixes the stitch test card, which showed nothing after it was generated because its labels used a font that is not
-embedded. Stitching is unchanged from r62.2. Embroidery has not yet been tested on a physical machine.
-r62.2, released earlier the same day, fixed faults found by operating the tools through the interface and inspecting the
+to the tested file; SHA-256 `d389cd0e7fb3d7d61a67fd128834f6196a7e47fcb902cbe20f306109eb295481`).
+r63 corrects the order of underlay and fill in embroidery (in some shapes the underlay was stitched on top), collects outlines
+of one colour into fewer colour changes, makes a positive pull compensation work, fixes text that Firefox sometimes stitched
+in a substitute font, and tidies the embroidery view. The stitch test card is translated, and its labels are stitched as
+running-stitch lettering. Embroidery has not yet been tested on a physical machine.
+r62.3, released on 25 December, fixed the stitch test card, which showed nothing after it was generated because its labels
+used a font that is not embedded.
+r62.2, released the same day, fixed faults found by operating the tools through the interface and inspecting the
 results (not every tool was covered, see the changelog): the spoked wheel was cut twice in laser and DXF files so the hub fell
 out, tracing an outline could add a loop that blocked the laser export, PES and PEC files with more than 256 colour blocks were
 unreadable, line styles with varying width broke apart at corners, radial mirror copies were turned the wrong way, and aligning

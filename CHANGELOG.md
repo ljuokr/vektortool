@@ -1,5 +1,106 @@
 # Changelog
 
+## 26 December 2026 — r63
+
+Release build `VT-20261226-local-r63`, byte-identical to the tested local file
+(SHA-256 `d389cd0e7fb3d7d61a67fd128834f6196a7e47fcb902cbe20f306109eb295481`).
+r63 corrects the order of underlay and fill, tidies the embroidery view and fixes a font fault in Firefox. Embroidery files
+differ from r62.3 where a change listed below applies: filled areas next to other objects, designs with several outlines of
+one colour, a positive pull compensation, satin lettering made of a single run, running-stitch lettering and the test card.
+Everything else is stitched as before. The stitch cache version is 287.
+
+Embroidery, fixed:
+- Underlay on top of the fill. In some shapes the underlay of a filled area was stitched after the top layer and would have
+  been visible on the fabric. Route planning turned the whole run of a shape around to shorten the way to the next shape, and
+  underlay and fill are one run. On the standard test card this hit 3 of 16 fields, with a fill angle of 45 degrees all four
+  shapes of a test design, in a mirrored group 14 of 30 parts. The underlay now always comes first. The price is travel only:
+  about 6 % more on the test card and on the mirrored group. Jumps, trims and stitch counts stay the same. Present since r32.
+  Found by an analysis of exported files with ChatGPT.
+- The same for satin lettering that is stitched in a single run: its running stitches under the satin could end up on top.
+  Such a run is no longer turned around.
+- Running-stitch lettering lost the first stitch of every part. Short parts vanished: accents, the hyphen, dots. A zero stayed
+  open. The first stitch is now there, as it already was for running-stitch lines. Present since r56.
+- A very small dot in lettering is stitched as a small cross (0.44 × 0.44 mm) instead of a single dash, so that it holds and
+  stays visible.
+- Text stitched in a substitute font in Firefox. Right after loading the page, Firefox had sometimes not loaded the embedded
+  font yet, and text was then calculated with a system font. The same design gave three different files in ten runs. The font
+  is now loaded before text is calculated, and stitching waits for it, for at most 8 seconds. If loading fails or takes
+  longer, the existing message appears instead of stitches, and a new attempt is possible. Present at least since r26.
+- No export while an imported embroidery file is shown. The export would have written the user's own drawing, not what was on
+  screen. The message names "Recalculate" as the way back.
+
+Embroidery, changed:
+- Fewer colour changes. Outlines of the same colour are collected, as long as nothing that lies above in the drawing ends up
+  below. A mirrored group now has 6 colour blocks instead of 60, a design of 130 circles 2 instead of 260 and can be saved as
+  PES and PEC again. The price is longer travel (85 to 128 % in the large cases) and one trim per saved change. A stitch order
+  set by hand is followed exactly as before.
+- Positive pull compensation now works. A positive value lengthens the rows of the top layer beyond the edge by that value at
+  each end, up to 0.5 mm. The underlay does not grow. Until now positive values were cut to zero. The default stays at
+  −0.10 mm, so designs without a positive value are stitched exactly as in r62.3. There is no extension at a row end whose gap
+  to the next segment is smaller than twice the value, and text with a fill stays limited. The hint next to the field says so.
+  The hoop check and the file dimensions use the stitched size. Which value suits which fabric can only be found with a test
+  stitch.
+
+Embroidery view:
+- The stitch order lists shapes by name ("Rectangle 2", "Text "Lena"") instead of numbers.
+- The sections for fills, lines and text appear only if the design contains such objects.
+- An imported embroidery file is marked "View only", with a button back to the own drawing.
+- Fine controls sit behind "More settings" in each group, collapsed at first. A mark shows how many were changed.
+- "Centre design" and "Fit to hoop". Fitting scales the drawing itself, says so in a message and can be undone in one step. It
+  uses the stitched size and the hoop check of the app, also for the oval hoop.
+- The section headers say what they act on ("All fills (4)") and how many objects were set individually. A gear opens the
+  settings of one object.
+- The section controls no longer overwrite values that were set for a single object. Such objects are skipped, the header
+  counts them ("2 differing"), and "Align" brings them back to the value of the section.
+- "Stitch points" distinguishes the layers: needle points of the underlay are small and grey. Before, underlay, top layer and
+  edge points were all drawn alike, which made a regular fill look irregular.
+- The space bar on a button of the embroidery view now presses the button instead of starting playback.
+
+Stitch test card:
+- The dialog is translated into all 31 languages. The stitched labels follow the language of the interface for the 19
+  languages in Latin script and Vietnamese, with umlauts and accents. For the twelve other languages they are in English.
+- Values with a decimal comma are read correctly ("2,5, 3,0, 3,5, 4,0" gives four columns).
+- An empty or invalid value field is reported at once and "Generate" is disabled.
+- A long title is no longer shrunk below 3 mm. If it still does not fit, it is shortened.
+- The labels are stitched in running-stitch lettering and from 4 mm height. With the standard values the card no longer
+  triggers its own warning about small lettering.
+- The dialog is wider, long axis names in the selection list are no longer cut off.
+- The sentence comparing the card to a laser test matrix is removed.
+
+Other:
+- Borders of input fields have a contrast of at least 3:1.
+- The line style "Wavy" no longer grows with the stroke width above 4.
+- SVG import keeps shapes that have an opacity. They are drawn opaque and the message counts them.
+- Opening a file of 300 kB or more shows a loading indicator.
+
+Known and open:
+- With text that has a fill, a positive pull compensation stays without effect. The field shows the value entered and the hint
+  says "limited".
+- In "3D thread" the underlay threads are drawn above the top threads where the fill is loose. The view draws in the order of
+  the file. This concerns the picture only and was so before.
+- If the language is switched while the test card dialog is open, the selection list keeps the old language until the dialog
+  is opened again.
+- DXF export still stops when the drawing contains text.
+- The new help texts were translated by machine and not checked by native speakers.
+- Embroidery has not been checked on a physical machine.
+
+Verification: every change was reviewed by a session that did not write it, with exported DST and PES files read by an
+independent decoder. Findings were fixed and checked again. Full regression on the release file in Chrome, WebKit and Firefox
+(77 test runs, 26 December 2026): of 1770 compared files 132 differ from r62.3 and 6 are new. The 132 are embroidery files of
+designs with fills next to other objects (38 files each in Chrome and WebKit in the material test, the gecko in Chrome and
+Firefox, two traced motifs, one fill with outline) and of the seven designs with a pull compensation of +0.2 mm in all three
+browsers. The 6 new files belong to the import case with opacity, which was refused before. As a cross-check the nine
+stitch tests were repeated with the r63 stitch changes switched off: all their embroidery files are byte-identical to r62.3.
+Saved project files are unchanged, and ten designs give byte-identical files when calculated twice and with a four times
+throttled CPU. Three checks of the regression now fail on purpose and will be adapted: the import of partly transparent
+colours (was: refused), "no stitch outside the shape" with positive pull compensation, and a fixed reference file for one
+fill with outline. Known deviations are unchanged: one case of SVG text per browser (T03), the format label with direction
+marks in right-to-left languages (T12), the travel length of one small tatami text in Firefox (T23) and one backup-download
+check (T01b) that depends on timing. A smoke test operated 362 controls of the interface in Chrome and found no fault. The
+fill controls of the embroidery view, which it does not reach, were operated separately and behave as in r62.3. Not checked:
+the section controls with individually set objects in WebKit, the smoke test in Firefox and WebKit, and embroidery on a
+physical machine.
+
 ## 25 December 2026 — r62.3
 
 Release build `VT-20261225-local-r62.3`, byte-identical to the tested local file
