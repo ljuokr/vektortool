@@ -12,13 +12,16 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 26 December 2026 release uses the tested `VT-20261226-local-r63` build
+The 28 December 2026 release uses the tested `VT-20261226-local-r63.1` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `d389cd0e7fb3d7d61a67fd128834f6196a7e47fcb902cbe20f306109eb295481`).
-r63 corrects the order of underlay and fill in embroidery (in some shapes the underlay was stitched on top), collects outlines
-of one colour into fewer colour changes, makes a positive pull compensation work, fixes text that Firefox sometimes stitched
-in a substitute font, and tidies the embroidery view. The stitch test card is translated, and its labels are stitched as
-running-stitch lettering. Embroidery has not yet been tested on a physical machine.
+to the tested file; SHA-256 `bea24a1162a0d6614fabfc7e345fc2a212d377309608b78868653ea1dd66c15f`).
+r63.1 fixes three faults found by independent tests of r63 and of its candidates: a slit in a filled area was stitched shut when
+a positive pull compensation was exactly half as wide as the slit, the user's own drawing could be changed unseen while an
+imported embroidery file was shown, and connecting stitches were sewn across open gaps inside a filled area.
+r63, released on 26 December, corrects the order of underlay and fill in embroidery (in some shapes the underlay was
+stitched on top), collects outlines of one colour into fewer colour changes, makes a positive pull compensation work, fixes text
+that Firefox sometimes stitched in a substitute font, and tidies the embroidery view. The stitch test card is translated, and
+its labels are stitched as running-stitch lettering. Embroidery has not yet been tested on a physical machine.
 r62.3, released on 25 December, fixed the stitch test card, which showed nothing after it was generated because its labels
 used a font that is not embedded.
 r62.2, released the same day, fixed faults found by operating the tools through the interface and inspecting the

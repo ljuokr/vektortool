@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261226-local-r63 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261226-local-r63.1 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -17493,6 +17493,13 @@ function _nudgeSelection(dx, dy) {
   if (typeof updateRightPanel === 'function') updateRightPanel();
 }
 
+/* [r63.1] Ansichtsmodus einer importierten Stickdatei («Nur ansehen») gerade aktiv? Nur bei offenem Stickfenster: die Klasse am body
+   bleibt stehen, wenn das Fenster im Ansichtsmodus geschlossen wird, der Editor darf dann nicht gesperrt sein. */
+function _vtNurAnsehenAktiv() {
+  var dm = document.getElementById('dstvModal');
+  return !!dm && dm.classList.contains('open') && document.body.classList.contains('dstv-nur-ansehen') && !window._vtR631NurAnsehenAus;
+}
+window._vtNurAnsehenAktiv = _vtNurAnsehenAktiv;
 /* ---- KEYBOARD ---- */
 /* [uxfix v1] B07: liegt gerade ein blockierendes Modal über dem Editor? */
 function _vtBlockingModalOpen() {
@@ -17561,6 +17568,9 @@ function _vtStitchHistoryShortcut(e, inInput) {
   var key = e.key.toLowerCase(), isRedo = key === 'y' || (key === 'z' && e.shiftKey);
   if (key !== 'z' && key !== 'y') return false;
   e.preventDefault(); e.stopPropagation();
+  /* [r63.1] P1.2: Im Ansichtsmodus einer importierten Stickdatei («Nur ansehen») gehört das Kürzel niemandem. Rückgängig und
+     Wiederherstellen änderten sonst die eigene Zeichnung hinter der Ansicht (zweimal Rückgängig nach einem SVG-Import: alle Formen weg). */
+  if (document.body.classList.contains('dstv-nur-ansehen') && !window._vtR631NurAnsehenAus) return true;
   if (_r60Feld) _r60Ae.blur(); /* [r60-undo-leer] offene Eingabe zuerst übernehmen (change), dann Rückgängig */
   if (isRedo ? !redoStack.length : !undoStack.length) return true;
   if (window._dstvCancelPendingPreview) window._dstvCancelPendingPreview('history');
@@ -21651,6 +21661,8 @@ async function _pasteViaAsyncClipboard(syncImageFile, allowInternal) {
 
 // --- Paste from external apps (Inkscape, Illustrator, etc.) ---
 document.addEventListener('paste', function(e) {
+  /* [r63.1] Durchsicht F1: Im Ansichtsmodus einer importierten Stickdatei fügte Einfügen eine Form in die eigene Zeichnung ein, ohne dass die Ansicht etwas zeigte */
+  if (window._vtNurAnsehenAktiv && window._vtNurAnsehenAktiv() && !_vtClipboardFocusInField()) { e.preventDefault(); return; }
   var tag = document.activeElement ? document.activeElement.tagName : '';
   if (tag === 'SELECT' || _vtClipboardFocusInField()) { /* [uxfix v1] B09: auch contenteditable; [fokus-ininput v1] Regler nicht */
     /* Eigene kopierte Form nicht als SVG-Quelltext in Text- oder Zahlenfelder einfügen */
@@ -36175,12 +36187,31 @@ function _silApplyExclusion() {
   document.addEventListener('drop', function(e) {
     _dropCounter = 0;
     if (_dropOverlayEl) _dropOverlayEl.style.display = 'none';
+    /* [r63.2] O-207: Den Ablege-Hinweis des Stickfensters («DST hier ablegen») bei jedem Ablegen abräumen. Nimmt diese Behandlung
+       ein SVG oder ein Bild an, hält sie das Ereignis vor dem Stickfenster an, und dessen eigener Drop-Handler kam nie zum Abräumen. */
+    document.body.classList.remove('dstv-dropzone-active');
     /* If tracer is open and drop target is inside tracer swatches, let it through */
     if (_tracerIsOpen() && e.target && e.target.closest && e.target.closest('.tracer-color-group,.tracer-swatches')) {
       return; /* don't intercept — swatch drag&drop handles it */
     }
     e.preventDefault();
     var dt = e.dataTransfer;
+    /* [r63.1] Durchsicht F1: Im Ansichtsmodus einer importierten Stickdatei nimmt die Seite nur Stickdateien an (die zeigt das Stickfenster
+       selbst). SVG, Bilder und Text landeten sonst in der eigenen Zeichnung hinter der Ansicht. */
+    if (window._vtNurAnsehenAktiv && window._vtNurAnsehenAktiv()) {
+      var _naFs = dt && dt.files ? Array.prototype.slice.call(dt.files) : []; /* Durchsicht F9: jede Datei prüfen, nicht nur die erste (Stickdatei und SVG zusammen abgelegt) */
+      /* Zweite Durchsicht K1 (O-200): Die Abweisung hält das Ereignis vor dem Stickfenster an, dessen eigener Ablege-Hinweis
+         («DST hier ablegen») blieb darum stehen. Seit r63.2 räumt ihn der Anfang dieser Behandlung immer ab (O-207). */
+      if (!_naFs.length || !_naFs.every(function (f) { return /\.(dst|pes|exp|pec)$/i.test(f.name || ''); })) {
+        /* [r63.2] O-202: Die Abweisung sagt, was hier geht. Vorher geschah nichts Sichtbares. */
+        if (window._vtToast) window._vtToast(window.t('Hier lassen sich nur Stickdateien anzeigen: DST, PES, EXP, PEC.'));
+        e.stopPropagation(); return;
+      }
+      /* Zweite Durchsicht K2 (O-201): Lauter Stickdateien gehören dem Stickfenster, es lädt sie in seiner eigenen Behandlung. Hier ist
+         damit Schluss. Sonst las die Weiche unten trotzdem einen mitgelieferten SVG-Text oder den SVG-Typ einer Datei mit
+         Stickdatei-Namen und legte eine Form in die eigene Zeichnung. */
+      return;
+    }
     /* 0. SVG file drop (Inkscape, browser, desktop): import vector directly
        instead of routing through the raster tracer. */
     function _handleSvgFile(svgFile) {
@@ -39119,7 +39150,7 @@ function _r60KeyAnhang(shape, st, params) {
     if (tr && (tr.enabled === false || tr.thresholdMM !== DST_TRIM_DEFAULT_MM)) a += '|trim:' + (tr.enabled === false ? 'aus' : tr.thresholdMM);
     if (window._stitchGlobal && window._stitchGlobal.deComb === false) a += '|dc0';
     if (window._vtR61MikroAus) a += '|r61m0'; /* [r61-mikro] Testschalter */
-    if (!window._vtR63ZugAussenAus && Number(params.pullCompensation) > 0 && shape.type !== 'text') a += '|r63z'; /* [r63-zug] positiver Zugausgleich wirkt (seit r63 Standard). window._vtR63ZugAussenAus: Kappung auf 0 wie r62.3 */
+    if (!window._vtR63ZugAussenAus && Number(params.pullCompensation) > 0 && shape.type !== 'text') a += (window._vtR631SchlitzAus ? '|r63z' : '|r631z') + (window._vtR631VerbindungAus ? '' : '|r631v'); /* [r63.1-verbindung] Stiche mit positivem Zugausgleich ändern sich an Lücken und Kerben (Verbindungen ausserhalb der Fläche), eigener Zusatz */ /* [r63.1] eigener Schlüssel, weil sich Stiche mit positivem Zugausgleich an schmalen Lücken ändern (P1.1), gespeicherte r63-Stiche gelten dafür nicht mehr */ /* [r63-zug] positiver Zugausgleich wirkt (seit r63 Standard). window._vtR63ZugAussenAus: Kappung auf 0 wie r62.3 */
     if (window._vtR62MikroAlt || Number(window._vtR62MikroTol) > 0) a += '|r62m:' + (window._vtR62MikroAlt ? 'alt' : Number(window._vtR62MikroTol)); /* [r62-mikro] Testschalter */
     if (window._vtR61WegAus) a += '|r61w0'; /* [r61-spirale-weg] Testschalter */
     if (window._vtR61DeckelAus) a += '|r61d0'; /* [r61-deckel] Testschalter */
@@ -44266,6 +44297,7 @@ function _calcFillStitchV7(shape, opts) {
     /* [r63-zug] Lücke zur Nachbarstrecke derselben Reihe (Loch, Einschnitt): die Verlängerung je Ende höchstens bis zur halben Lücke,
        damit sich Reihen in einem Loch schmaler als der doppelte Wert nicht überlappen. Nur bei wirksamem positivem Zugausgleich. */
     if (pullComp > 0 && !window._vtR63ZugAussenAus && !(shape && shape.type === 'text')) {
+      if (shape) (window._vtR631Reihe = window._vtR631Reihe || new WeakMap()).set(shape, { x: dirX, y: dirY }); /* [r63.1-verbindung] Reihenrichtung für die Schlussprüfung: Überstand nur entlang der Reihe */
       var _r63rows = {};
       for (var _r63i = 0; _r63i < allSegments.length; _r63i++) { var _r63s = allSegments[_r63i]; if (!(_r63s.row >= 0) || _r63s._directStitch) continue;
         var _r63a = _r63s.sx * dirX + _r63s.sy * dirY, _r63b = _r63s.ex * dirX + _r63s.ey * dirY; _r63s._r63lo = Math.min(_r63a, _r63b); _r63s._r63hi = Math.max(_r63a, _r63b); _r63s._r63gLo = Infinity; _r63s._r63gHi = Infinity;
@@ -44314,7 +44346,8 @@ function _calcFillStitchV7(shape, opts) {
           }
           var _r63eS = effectivePull, _r63eE = effectivePull; /* [r63-zug] je Ende höchstens die halbe Lücke zur Nachbarstrecke */
           if (effectivePull > 0 && seg._r63lo != null) { var _r63ts = start.x * dirX + start.y * dirY, _r63sLo = Math.abs(_r63ts - seg._r63lo) <= Math.abs(_r63ts - seg._r63hi);
-            var _r63gS = _r63sLo ? seg._r63gLo : seg._r63gHi, _r63gE = _r63sLo ? seg._r63gHi : seg._r63gLo; _r63eS = _r63gS < 2 * effectivePull ? 0 : effectivePull; _r63eE = _r63gE < 2 * effectivePull ? 0 : effectivePull; } /* Durchsicht F1: Lücke kleiner als der doppelte Wert = kein Überstand an diesem Ende, sonst trafen sich zwei Enden am selben Ort und die Entstapelung verwarf eines */
+            var _r63gS = _r63sLo ? seg._r63gLo : seg._r63gHi, _r63gE = _r63sLo ? seg._r63gHi : seg._r63gLo; var _r631f = window._vtR631SchlitzAus ? 0 : _mm2px(0.2) - 1e-6; /* [r63.1] P1.1: Nach der Verlängerung beider Enden müssen 0,2 mm frei bleiben (Stickdateien runden auf 0,1 mm). Bei Lücke = doppelter Wert trafen sich beide Enden auf der Mittellinie, der Schlitz schloss sich und die Entstapelung verwarf Endpunkte einer Seite. Altes Verhalten mit window._vtR631SchlitzAus */
+            _r63eS = _r63gS < 2 * effectivePull + _r631f ? 0 : effectivePull; _r63eE = _r63gE < 2 * effectivePull + _r631f ? 0 : effectivePull; } /* Durchsicht F1: Lücke kleiner als der doppelte Wert = kein Überstand an diesem Ende, sonst trafen sich zwei Enden am selben Ort und die Entstapelung verwarf eines */
           start = { x: start.x - pnx * _r63eS, y: start.y - pny * _r63eS };
           end = { x: end.x + pnx * _r63eE, y: end.y + pny * _r63eE };
         }
@@ -46707,7 +46740,37 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
      mit eigenem Zugausgleich <= 0 auf und bekommen keine Toleranz. */
   var _r63zMM=(opts&&Number.isFinite(opts.pullCompensation))?opts.pullCompensation:Number(shape.stitch&&shape.stitch.params&&shape.stitch.params.pullCompensation)||0;
   var _r63zTol=(!window._vtR63ZugAussenAus&&_r63zMM>0&&shape.type!=='text'&&shape.stitch&&shape.stitch.type==='fill')?_mm2px(Math.min(_r63zMM,0.5)+0.01):0; /* Durchsicht K2: höchstens der wirksame Überstand (Obergrenze 0,5 mm) */
-  if(_r63zTol>0){ var _r63in=inside; inside=function(x,y){ if(_r63in(x,y)) return true; var gx=Math.floor(x/cell),gy=Math.floor(y/cell);
+  /* [r63.1-verbindung] O-209, O-204, O-194: Die Toleranz unten gilt für jeden Punkt neben der Kontur. Eine Lücke schmaler als der doppelte Wert
+     zählt damit ganz als Material, und Verbindungs-, Reise- und Unterlagestiche laufen quer darüber oder über eine Kerbe (Ringspalt 0,6 mm bei
+     +0,30: Stich von der Insel zum Aussenring, bei 0 Grad dazu Reisestiche über die Lochecken). Gebraucht wird der Überstand nur für das
+     Reihenende selbst und für die Wende zwischen zwei überstehenden Reihenenden. Kennt die Prüfung die Reihenrichtung der Deckschicht
+     (window._vtR631Reihe, von der Füllung gesetzt), bleibt inside() darum streng, und ein Abschnitt ausserhalb der Fläche ist nur zulässig, wenn er
+     an einem Stichende liegt, das im Überstand steht (höchstens Wert + 0,01 mm entlang der Reihe vom Material entfernt), und wenn kein Punkt des
+     Abschnitts weiter vom Material absteht als dieses Ende (plus 0,05 mm für die Sehne an gewölbten Kanten). Ein Abschnitt zwischen zwei
+     Konturschnitten (Stich verlässt die Fläche und betritt sie wieder) ist nie zulässig. Alles andere läuft wie ohne Zugausgleich: biegen,
+     innen umleiten, sonst Sprung. Verhalten des Ausgangsstands mit window._vtR631VerbindungAus. */
+  var _v1=null;
+  if(_r63zTol>0&&!window._vtR631VerbindungAus&&window._vtR631Reihe){var _v1r=window._vtR631Reihe.get(shape);if(_v1r&&Number.isFinite(_v1r.x)&&Number.isFinite(_v1r.y))_v1={x:_v1r.x,y:_v1r.y};}
+  function v1Zurueck(x,y,sg){var n=Math.max(2,Math.ceil(_r63zTol/_mm2px(0.02)));for(var k=1;k<=n;k++){var t=_r63zTol*k/n;if(inside(x+sg*_v1.x*t,y+sg*_v1.y*t))return t;}return -1;} /* Weg zurück entlang der Reihe bis ins Material, -1 = keiner */
+  function v1Punkt(x,y){if(inside(x,y))return {innen:true,m:-1,p:-1};var a=v1Zurueck(x,y,-1),b=v1Zurueck(x,y,1);return (a<0&&b<0)?null:{innen:false,m:a,p:b};} /* m, p = Überstand, wenn das Material in Richtung -Reihe oder +Reihe liegt (-1 = dort keines), null = ausserhalb */
+  /* Ist ein Stichende ein Reihenende (der Stich davor, danach oder der Stich selbst läuft in Reihenrichtung), steht fest, auf welcher Seite sein Material
+     liegt. Dann zählt nur diese Seite: Ein Reiseweg darf von einem Reihenende, das in eine enge Lücke ragt, nicht zur Gegenseite weiterlaufen. */
+  function v1Reihe(ux,uy){var l=Math.hypot(ux,uy);if(l<epsilon)return 0;if(Math.abs(ux*_v1.y-uy*_v1.x)/l>1e-3)return 0;return (ux*_v1.x+uy*_v1.y)>0?1:-1;}
+  function v1Eng(info,s1,s2){if(!info||info.innen||(!s1&&!s2))return info;return {innen:false,m:(s1<0||s2<0)?info.m:-1,p:(s1>0||s2>0)?info.p:-1};}
+  var v1cx=null; /* Enden des Stichs, den die Hauptschleife gerade prüft, mit eingeengter Seite. segInside, Biegen und Umleiten nehmen sie von hier. */
+  function v1Info(x,y){if(v1cx){if(x===v1cx.qx&&y===v1cx.qy)return v1cx.qi;if(x===v1cx.px&&y===v1cx.py)return v1cx.pi;}return v1Punkt(x,y);}
+  function v1Abschnitt(ax,ay,dx,dy,len,lo,hi,pa,pb){
+    if(lo>0&&hi<1)return false;
+    var n=Math.max(1,Math.ceil(len*(hi-lo)/_mm2px(0.05))),bogen=_mm2px(0.05);
+    for(var sg=-1;sg<=1;sg+=2){var ea=(pa&&!pa.innen)?(sg<0?pa.m:pa.p):-1,eb=(pb&&!pb.innen)?(sg<0?pb.m:pb.p):-1,e; /* Material auf derselben Seite der Reihe wie am Stichende. Liegen beide Seiten in Reichweite (Lücke enger als die Regel der Füllung erlaubt), genügt eine. */
+      if(lo<=0&&hi>=1){if(ea<0||eb<0)continue;e=Math.max(ea,eb);}
+      else if(lo<=0){if(ea<0)continue;e=ea;}
+      else{if(eb<0)continue;e=eb;}
+      var ok=true;
+      for(var k=1;k<=n&&ok;k++){var t=lo+(hi-lo)*(k-0.5)/n,x=ax+dx*t,y=ay+dy*t;if(inside(x,y))continue;var z=v1Zurueck(x,y,sg);if(z<0||z>e+bogen)ok=false;}
+      if(ok)return true;}
+    return false;}
+  if(_r63zTol>0&&!_v1){ var _r63in=inside; inside=function(x,y){ if(_r63in(x,y)) return true; var gx=Math.floor(x/cell),gy=Math.floor(y/cell);
       for(var ox=-1;ox<=1;ox++)for(var oy=-1;oy<=1;oy++){ var c=grid.get((gx+ox)+','+(gy+oy))||[]; for(var k=0;k<c.length;k++){ var e=edges[c[k]],l2=e.dx*e.dx+e.dy*e.dy,t=l2?((x-e.a.x)*e.dx+(y-e.a.y)*e.dy)/l2:0; t=t<0?0:t>1?1:t;
         if(Math.hypot(x-(e.a.x+e.dx*t),y-(e.a.y+e.dy*t))<=_r63zTol) return true; } }
       return false; }; }
@@ -46730,7 +46793,7 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
      segInside prüft jede Teilstrecke exakt wie unten (Schnittpunkte mit der Kontur, Mitte jedes
      Abschnitts innen). Gelingt das nicht, bleibt es beim Sprung. */
   function segInside(ax,ay,bx,by){
-    var sdx=bx-ax,sdy=by-ay,sL=Math.hypot(sdx,sdy);if(sL<epsilon)return inside(ax,ay);
+    var sdx=bx-ax,sdy=by-ay,sL=Math.hypot(sdx,sdy);if(sL<epsilon)return _v1?!!v1Info(ax,ay):inside(ax,ay);
     var cs=[0,1],sn=new Set(),slx=Math.floor(Math.min(ax,bx)/cell),srx=Math.floor(Math.max(ax,bx)/cell),sty=Math.floor(Math.min(ay,by)/cell),sby=Math.floor(Math.max(ay,by)/cell);
     for(var sgy=sty;sgy<=sby;sgy++)for(var sgx=slx;sgx<=srx;sgx++){
       var cand=grid.get(sgx+','+sgy)||[];
@@ -46743,7 +46806,11 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
       }
     }
     cs.sort(function(a,b){return a-b;});
-    for(var sk=1;sk<cs.length;sk++){var slo=cs[sk-1],shi=cs[sk];if(shi-slo<1e-12)continue;var sm=(slo+shi)/2;if(!inside(ax+sdx*sm,ay+sdy*sm))return false;}
+    var v1a,v1b,v1g=false; /* [r63.1-verbindung] */
+    for(var sk=1;sk<cs.length;sk++){var slo=cs[sk-1],shi=cs[sk];if(shi-slo<1e-12)continue;var sm=(slo+shi)/2;if(inside(ax+sdx*sm,ay+sdy*sm))continue;
+      if(!_v1)return false;
+      if(!v1g){v1a=v1Info(ax,ay);v1b=v1Info(bx,by);v1g=true;}
+      if(!v1Abschnitt(ax,ay,sdx,sdy,sL,slo,shi,v1a,v1b))return false;}
     return true;
   }
   /* [r32] Innen umleiten, wenn Biegen nicht reicht (Stich quer ueber eine Bucht oder ein Loch): Konturweg
@@ -46752,7 +46819,7 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
      ueber fertige Reihen laeuft. Hoechstens viermal so lang wie die direkte Strecke oder 12 mm mehr. */
   var routeRouter=null,routeMarked=1;
   function routeInside(q,p){
-    if(!inside(q.x,q.y)||!inside(p.x,p.y))return null;
+    if(_v1?(!v1Info(q.x,q.y)||!v1Info(p.x,p.y)):(!inside(q.x,q.y)||!inside(p.x,p.y)))return null; /* [r63.1-verbindung] Enden dürfen im Überstand stehen */
     var L0=Math.hypot(p.x-q.x,p.y-q.y),cand=[];
     try{var ow=_outlineTravelStitches(shape,{x:q.x,y:q.y},{x:p.x,y:p.y},geom);if(ow&&ow.length)cand.push(ow);}catch(e1){}
     try{if(!routeRouter)routeRouter=_buildInteriorTravelRouter(function(x,y){return inside(x,y);},outline);
@@ -46777,7 +46844,7 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
     return best;
   }
   function bendInside(q,p){
-    if(!inside(q.x,q.y)||!inside(p.x,p.y))return null;
+    if(_v1?(!v1Info(q.x,q.y)||!v1Info(p.x,p.y)):(!inside(q.x,q.y)||!inside(p.x,p.y)))return null; /* [r63.1-verbindung] */
     var bdx=p.x-q.x,bdy=p.y-q.y,bL=Math.hypot(bdx,bdy);if(bL<epsilon)return null;
     var bnx=-bdy/bL,bny=bdx/bL,offs=[0.1,0.2,0.3,0.45,0.6];
     for(var boi=0;boi<offs.length;boi++){
@@ -46808,7 +46875,7 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
   }
   for(var pi=1;pi<pts.length;pi++){
     if(pi%256===0){_vtStitchWorkCheck();yield 'material-segments';} /* [r53-grenze] */
-    var p=pts[pi],q=pts[pi-1];
+    var p=pts[pi],q=pts[pi-1];v1cx=null;
     if(![p.x,p.y,q.x,q.y].every(Number.isFinite))throw new Error('Nicht-endlicher Stichpunkt.');
     /* [r35 K6] Satin-/Laengstext: Sprungfolge bis 10 mm, deren Start und Landepunkt im selben Material liegen, durch einen
        Innenweg ersetzen (routeInside: Konturweg oder Router, der Gesticktes meidet, jede Teilstrecke exakt geprueft).
@@ -46842,10 +46909,11 @@ function* _fillFinalizeMaterialSteps(shape, pts, opts) {
         }
       }
     }
-    cuts.sort(function(a,b){return a-b;});var intervals=[],bad=false;
+    cuts.sort(function(a,b){return a-b;});var intervals=[],bad=false,v1q,v1p,v1h=false; /* [r63.1-verbindung] */
     for(var ci=1;ci<cuts.length;ci++){
       var lo=cuts[ci-1],hi=cuts[ci];if(hi-lo<1e-12)continue;
       var mid=(lo+hi)/2,material=inside(q.x+dx*mid,q.y+dy*mid),last=intervals[intervals.length-1];
+      if(!material&&_v1){if(!v1h){var v1r2=v1Reihe(dx,dy),v1r1=(pi>=2&&!q.jump)?v1Reihe(q.x-pts[pi-2].x,q.y-pts[pi-2].y):0,v1r3=(pi+1<pts.length&&!pts[pi+1].jump)?v1Reihe(pts[pi+1].x-p.x,pts[pi+1].y-p.y):0;v1q=v1Eng(v1Punkt(q.x,q.y),-v1r1,v1r2);v1p=v1Eng(v1Punkt(p.x,p.y),-v1r2,v1r3);v1cx={qx:q.x,qy:q.y,qi:v1q,px:p.x,py:p.y,pi:v1p};v1h=true;}material=v1Abschnitt(q.x,q.y,dx,dy,len,lo,hi,v1q,v1p);} /* Überstand am Reihenende und Wende zwischen zwei überstehenden Enden */
       if(last&&last.material===material)last.hi=hi;else intervals.push({lo:lo,hi:hi,material:material});
       if(!material)bad=true;
     }
@@ -47052,6 +47120,89 @@ function _r59LaufText(s) {
 function _r59LaufAngebot(s) {
   return !!(s && s.type === 'text' && !(s.onPath && s.pathId) && _px2mm(s.fontSize || 0) >= 3 && !_vtTextSatinDirectionError(s));
 }
+/* [r63.1-verbindung] O-209, O-194: Der Export näht einen Sprung unter 3 mm innerhalb einer Form als Stich (M1, M1b). Die Schlussprüfung
+   setzt den Sprung aber gerade dort, wo die gerade Verbindung die Fläche verlässt (Weg von einer Teilfläche zur anderen über einen Spalt,
+   über ein Loch, über eine Kerbe). So lag in der Datei wieder ein Nähsegment quer über der offenen Stelle (Ringspalt 0,6 mm, Schlitz 0,59 mm
+   bei 45 Grad, auch ohne Zugausgleich). Liefert true, wenn die gerade Verbindung zwischen zwei Teilstücken derselben Füllform die Fläche um
+   mehr als eine halbe Fadenbreite verlässt (Proben alle 0,05 mm, ein Punkt ausserhalb und weiter als 0,175 mm von der Kontur). Dann bleibt
+   der Sprung ein Sprung, mit Schnitt nach den bestehenden Regeln. Eine Lücke schmaler als der Faden (unter 0,35 mm) gilt nicht als offen:
+   Dort deckt der Faden die Lücke ohnehin, und jede Reihe bekäme sonst einen Sprung (Schlitz 0,3 mm: 80 Sprünge in einer Form).
+   Verbindungen zwischen zwei Formen und Text sind nicht betroffen. Verhalten des Ausgangsstands mit window._vtR631VerbindungAus. */
+/* [r63.1-tempo] Kantenindex für die Probe «höchstens tol neben der Kontur». _r63ZugNah geht für jeden Probenpunkt alle Kanten der Kontur durch.
+   An nachgezeichneten Fotos (Konturen mit Tausenden Kanten, Tausende Verbindungen) kostete das im Export mehrere Sekunden (Bergfoto: 9,9 auf
+   13,7 s Stickberechnung). Hier steht jede Kante in den Rasterzellen (2 mm), die ihr um tol erweitertes Umrechteck berührt. Geprüft werden nur
+   die Kanten der Zelle des Punkts, mit derselben Rechnung je Kante wie in _r63ZugNah. Das Ergebnis ist darum dasselbe. Der Index hängt an der
+   Kontur (WeakMap) und wird neu gebaut, wenn Länge, Toleranz oder die Stichprobe der Punkte nicht mehr passen. */
+var _r631NahIndex = new WeakMap();
+function _r631Nah(outline, x, y, tol) {
+  if (!outline) return false;
+  var n = outline.length, ix = _r631NahIndex.get(outline), m = outline[n >> 1], z = outline[n - 1], o = outline[0];
+  if (!ix || ix.n !== n || ix.tol !== tol || ix.ox !== o.x || ix.oy !== o.y || ix.mx !== m.x || ix.my !== m.y || ix.zx !== z.x || ix.zy !== z.y) {
+    var c = _mm2px(2), zellen = new Map(), gross = [], ok = true;
+    for (var i = 1; i < n && ok; i++) { if (outline[i]._subpathBreak) continue; var a = outline[i - 1], b = outline[i];
+      if (!(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(b.x) && Number.isFinite(b.y))) { ok = false; break; }
+      var x0 = Math.floor((Math.min(a.x, b.x) - tol) / c), x1 = Math.floor((Math.max(a.x, b.x) + tol) / c), y0 = Math.floor((Math.min(a.y, b.y) - tol) / c), y1 = Math.floor((Math.max(a.y, b.y) + tol) / c);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) { gross.push(i); continue; }
+      for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var k = gx * 100003 + gy, l = zellen.get(k); if (l) l.push(i); else zellen.set(k, [i]); } }
+    ix = { n: n, tol: tol, ox: o.x, oy: o.y, mx: m.x, my: m.y, zx: z.x, zy: z.y, c: c, zellen: ok ? zellen : null, gross: gross };
+    _r631NahIndex.set(outline, ix);
+  }
+  if (!ix.zellen || !Number.isFinite(x) || !Number.isFinite(y)) return _r63ZugNah(outline, x, y, tol);
+  function kante(i) { var a = outline[i - 1], b = outline[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? ((x - a.x) * dx + (y - a.y) * dy) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(x - a.x - dx * t, y - a.y - dy * t) <= tol; }
+  var l = ix.zellen.get(Math.floor(x / ix.c) * 100003 + Math.floor(y / ix.c)), j;
+  if (l) for (j = 0; j < l.length; j++) if (kante(l[j])) return true;
+  for (j = 0; j < ix.gross.length; j++) if (kante(ix.gross[j])) return true;
+  return false;
+}
+/* [r63.1-tempo] Geometrie und Innen-Test der Form für die Proben im Export. Der Export fragt für jede Verbindung dieselbe Form ab, bisher wurde
+   dafür jedes Mal die Geometrie aufgelöst und der Pfad für den Innen-Test neu gesetzt. Jetzt bleibt die letzte Form stehen, solange derselbe
+   Export läuft (der Export setzt _r631GeoLetzt am Anfang zurück), die Geometrie der Form dieselbe ist und der Innen-Test noch auf diese Form
+   zeigt (Trefferindex und Pfadzustand unverändert). Sonst wird wie bisher aufgelöst. Liefert { geom, hasSVG } oder null. */
+var _r631GeoLetzt = null;
+function _r631Geo(shape) {
+  var g = _r631GeoLetzt;
+  if (g && g.shape === shape && shape._stitchFillGeomCache === g.geom) {
+    if (!g.hasSVG) return g;
+    var st = _fillPathState;
+    if (_ensureFillPathHelper().indexedHit === g.hit && st.d === g.d && st.rotation === g.rot && st.cx === g.cx && st.cy === g.cy) return g;
+  }
+  var geom = _stitchResolveFillGeometry(shape);
+  if (!geom || !geom.outline || geom.outline.length < 3) { _r631GeoLetzt = null; return null; }
+  var hasSVG = !!(geom.hasSVGPath && _setupFillPath(shape));
+  g = { shape: shape, geom: geom, hasSVG: hasSVG, hit: null, d: null, rot: 0, cx: 0, cy: 0 };
+  if (hasSVG) { g.hit = _ensureFillPathHelper().indexedHit; g.d = _fillPathState.d; g.rot = _fillPathState.rotation; g.cx = _fillPathState.cx; g.cy = _fillPathState.cy; }
+  _r631GeoLetzt = (shape._stitchFillGeomCache === geom) ? g : null;
+  return g;
+}
+function _r631VerbindungOffen(shape, ri, ax, ay, bx, by) {
+  if (window._vtR631VerbindungAus || !(ri > 0) || !shape || shape.type === 'text' || !shape.stitch || shape.stitch.type !== 'fill') return false;
+  if (![ax, ay, bx, by].every(Number.isFinite)) return false;
+  var geo = null; try { geo = _r631Geo(shape); } catch (e) { return false; }
+  if (!geo) return false;
+  var geom = geo.geom, hasSVG = geo.hasSVG, L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / _mm2px(0.05))), tol = _mm2px(0.175);
+  for (var k = 1; k < n; k++) { var x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n;
+    if (!_r631Nah(geom.outline, x, y, tol) && !_fillPointInsideShape(shape, x, y, hasSVG, geom.outline, geom.nEdges)) return true; } /* [r63.1-tempo] zuerst die billige Probe, das Ergebnis der Und-Verknüpfung bleibt */
+  return false;
+}
+/* [r63.1-schnitt] Knickpunkt für eine offene Verbindung: Mitte der Verbindung, 0,1 bis 0,6 mm zur Seite versetzt (dieselben Stufen wie bendInside der
+   Schlussprüfung). Der Punkt muss in der Fläche liegen, und keine der beiden Teilstrecken darf offen sein: Sie verlassen die Fläche höchstens um
+   eine halbe Fadenbreite (0,175 mm), dasselbe Mass wie in _r631VerbindungOffen. Das trifft Verbindungen, die nur eine Ecke der Kontur schneiden
+   (Kerbe, Ecke eines Lochs). Liefert {x, y} in Pixeln oder null. */
+function _r631VerbindungBiegen(shape, ax, ay, bx, by) {
+  if (window._vtR631VerbindungAus || window._vtR631SchnittAus || !shape || ![ax, ay, bx, by].every(Number.isFinite)) return null;
+  var geo = null; try { geo = _r631Geo(shape); } catch (e) { return null; }
+  if (!geo) return null;
+  var geom = geo.geom, hasSVG = geo.hasSVG, L = Math.hypot(bx - ax, by - ay), tol = _mm2px(0.175), offs = [0.1, 0.2, 0.3, 0.45, 0.6];
+  if (!(L > 1e-6)) return null;
+  function innen(x, y) { return _fillPointInsideShape(shape, x, y, hasSVG, geom.outline, geom.nEdges); }
+  function strecke(x0, y0, x1, y1) { var l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.ceil(l / _mm2px(0.05)));
+    for (var k = 1; k < n; k++) { var x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; if (!_r631Nah(geom.outline, x, y, tol) && !innen(x, y)) return false; } return true; } /* [r63.1-tempo] */
+  var nx = -(by - ay) / L, ny = (bx - ax) / L;
+  for (var oi = 0; oi < offs.length; oi++) for (var sg = -1; sg <= 1; sg += 2) { var d = _mm2px(offs[oi]) * sg, mx = (ax + bx) / 2 + nx * d, my = (ay + by) / 2 + ny * d;
+    if (innen(mx, my) && strecke(ax, ay, mx, my) && strecke(mx, my, bx, by)) return { x: mx, y: my }; }
+  return null;
+}
 /* [r59-schrift-klein] Verbindungsstich im Export (Lücke unter 3 mm) nur, wenn er unsichtbar ist: die gerade Linie vom letzten Stich zum
    nächsten Anfang kreuzt keinen Stich desselben Textes und liegt auf ganzer Länge höchstens 0,15 mm (halbe Fadenbreite) neben einem
    eigenen Stich. Sonst bleibt der Sprung (lässt sich abschneiden): bei Laufstich wäre jeder Verbindungsstich ein sichtbarer Strich, ein
@@ -47175,6 +47326,7 @@ function _calcFillStitch(shape, opts) {
 }
 function* _calcFillStitchSteps(shape, opts) {
   try {
+    if (window._vtR631Reihe && shape && !(opts && opts.unifyWithUnderlay === false)) window._vtR631Reihe.delete(shape); /* [r63.1-verbindung] die Reihenrichtung gilt nur für die Rechnung, die sie setzt (nicht für Konturfüllung oder Text) */
     if (shape && shape.type === 'text' && !shape._vtTextAsFill) {
       var _tstitch = shape.textStitch || 'tatami';
       /* [VT-TEXT-LAENGS v2] Satin UND Laengs laufen ueber die rail-basierte Engine -> beide
@@ -50588,6 +50740,14 @@ function _stitchLockGroupMembers(shape) {
 function _stitchUpdateOrder() {
   var container = document.getElementById('stitchOrder');
   if (!container) return;
+  /* [r63.1] P1.2 «Nur ansehen» (importierte Stickdatei): Die Liste gehört zur eigenen Zeichnung. Zahnrad, Augen, Schloss und
+     Umsortieren änderten sie hinter der Ansicht. Solange die Ansicht gilt, bleibt die Liste leer: keine Bedienelemente, keine
+     Ereignisbindungen. Kopf und Liste blendet das CSS aus (body.dstv-nur-ansehen). Altes Verhalten mit window._vtR631NurAnsehenAus */
+  if (document.body.classList.contains('dstv-nur-ansehen') && !window._vtR631NurAnsehenAus) {
+    container.innerHTML = '';
+    var _naNote = document.getElementById('stitchHiddenNote'); if (_naNote) _naNote.style.display = 'none';
+    return;
+  }
   /* v44: Liste zeigt die ECHTE Stickreihenfolge (_stitchOrderedShapes), NICHT
      mehr die lock-gruppierte. Das Schloss markiert nur die Parameter-Gruppe
      und darf die Reihenfolge nicht umsortieren (User-Wunsch).
@@ -51044,6 +51204,7 @@ function _stitchGearOutside(e) {
 
 function _stitchOpenGearPopover(sid, anchorEl, pending) {
   _stitchGearClose();
+  if (document.body.classList.contains('dstv-nur-ansehen') && !window._vtR631NurAnsehenAus) return; /* [r63.1] P1.2: im Ansichtsmodus keine Einstellungen der eigenen Zeichnung, gleich von welchem Aufrufer */
   var sh = (window.shapes || []).find(function (x) { return x.id === sid; });
   if (!sh) return;
   var st = _ensureStitch(sh);
@@ -52443,6 +52604,7 @@ function _vtStichplan(skipDownload) {
   }
   /* Pixel-Position des letzten Stiches für Coverage-Tests verfolgen */
   var lastStitchPxX = 0, lastStitchPxY = 0;
+  _r631GeoLetzt = null; /* [r63.1-tempo] die gemerkte Form gilt nur innerhalb eines Exports */
   var _r61Deckung = _vtPlanDeckung(exportShapes), _m1cCovered = _r61Deckung.m1c, _r56SpaeterGedeckt = _r61Deckung.spaeter;
   _vtPlanRichtungen(exportShapes);
   _vtPlanNahtDrehen(exportShapes);
@@ -52519,8 +52681,34 @@ function _vtStichplan(skipDownload) {
         if (window._vtR62M1Erst && !window._trimAnyStitch) {
           for (var _r62i = 0; _r62i < dstPts.length; _r62i++) { if (!dstPts[_r62i].jump && !dstPts[_r62i].colorChange) { window._trimAnyStitch = true; break; } }
         }
+        /* [r63.1-verbindung] Verbindung über eine offene Stelle der eigenen Form: kein gerader Stich. Variante 2 ([r63.1-schnitt]): Gibt es einen
+           Knick innerhalb der Fläche (bis 0,6 mm zur Seite, wie die Schlussprüfung bei Stichen biegt), wird über ihn genäht. Sonst wird geschnitten
+           und vernäht, auch unter 2 mm: Ein kurzer Sprung ohne Schnitt wäre auf der Maschine derselbe Faden über der Lücke wie der Stich.
+           window._vtR631SchnittAus = Variante 1 (Sprung bleibt Sprung, Schnitt erst nach den alten Regeln). */
+        /* [r63.1-tempo] Die Probe «offen» und die Knicksuche kosten je Verbindung Hunderte Innen-Tests. Gerechnet wird nur noch, wo das Ergebnis die
+           Datei ändern kann: «offen» wirkt auf den Stich (nur unter der Nähgrenze von 3 mm, 1 mm mit _vtM1bOff) und auf den Schnitt (nur unter der
+           Schnittschwelle, darüber wird ohnehin geschnitten: _r631Schnitt verlangt dieselben Bedingungen wie der Schnitt ab der Schwelle). Der Knick
+           wirkt nur über die Zeile zu F1. Für alle anderen Verbindungen bleibt _r631Of falsch, an der Datei ändert das nichts. */
+        var _r631Lim = window._vtM1bOff ? 1 : 3, _r631TS = window._dstTrimSettings || { enabled: true, thresholdMM: DST_TRIM_DEFAULT_MM };
+        var _r631Noetig = jumpDistMM < _r631Lim || (!!_r631TS.enabled && !window._vtR631SchnittAus && !(jumpDistMM >= _r631TS.thresholdMM));
+        var _r631Of = havePos && _r631Noetig && _r631VerbindungOffen(es.shape, ri, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y);
+        /* [r63.1-schnitt] Durchsicht Kandidat 3, F2: Liegt eine andere Form darüber, ist ihre Fläche aus der Geometrie dieser Form ausgestanzt. Die Stelle
+           sieht dann offen aus, obwohl die obere Form sie später überstickt (Gesicht mit Augen: 1 auf 2 Schnitte). Decken Stiche SPÄTERER Formen die
+           Verbindung (dieselbe Probe wie bei den Schnitten, hier nur gegen Formen nach dieser), gilt sie nicht als offen und läuft wie im Ausgangsstand.
+           Stiche der eigenen Form zählen nicht: Über einer echten Lücke deckt nur der Überstand der Deckreihen. */
+        if (_r631Of && _r56SpaeterGedeckt(lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y, esi + 1, 0)) _r631Of = false;
+        var _r631Bg = null; /* [r63.1-tempo] der Knick wird erst in der Zeile zu F1 gesucht, wenn alle anderen Bedingungen stehen */
         var m1Stich = !window._vtM1Off && !(_r59L && window._vtR59LaufSprung) && havePos && window._trimAnyStitch === true && (ri > 0 || sameColor) && jumpDistMM < (window._vtM1bOff ? 1 : 3) /* [M1, M1b] */
+          && !_r631Of
           && (_r59L ? _r59VerbindungFrei(es.shape, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y) : (jumpDistMM < 1 || window._vtM1cOff || _m1cCovered(es.color, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y))); /* [M1c] [r59-schrift-klein] Laufstich-Text: Stich nur ohne Kreuzung */
+        /* [r63.1-schnitt] Durchsicht Kandidat 3, F1: Ist für eine offene Verbindung ein Knick innerhalb der Fläche gefunden, wird über ihn genäht, auch wenn
+           eine der alten M1-Bedingungen fehlt. Vorher verwarf die Zeile oben den Knick beim ersten Übergang des Exports (window._trimAnyStitch noch nicht
+           nachgeführt, r62-b6) und ab 1 mm, wenn die gerade Linie nicht über Stichen derselben Farbe liegt (M1c, an einer offenen Stelle meist so), und es
+           wurde geschnitten (Stern 8 Standard 0 auf 1 Schnitt, Gecko 1 auf 3). M1c fragt nach der geraden Linie, genäht wird aber der Knick. Es bleiben:
+           unter 3 mm (1 mm mit _vtM1bOff), schon ein Stich genäht, M1 nicht abgeschaltet. */
+        if (_r631Of && !window._vtR631SchnittAus && !window._vtM1Off && !(_r59L && window._vtR59LaufSprung) && havePos && jumpDistMM < (window._vtM1bOff ? 1 : 3)
+            && (window._trimAnyStitch === true || dstPts.some(function (q) { return !q.jump && !q.colorChange; }))) {
+          _r631Bg = _r631VerbindungBiegen(es.shape, lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y); if (_r631Bg) m1Stich = true; }
         /* IMMER in window._dstLastJumpReport sammeln (unabhängig vom Flag).
            Der DST-Viewer rendert die Top-N Jumps direkt in der Sidebar. */
         try {
@@ -52573,7 +52761,8 @@ function _vtStichplan(skipDownload) {
           && (ri > 0 || sameColor) && alreadyStitched && !_r53NachFW && jumpDistMM >= 2.0 && jumpDistMM <= (window._vtR58UnterMax > 0 ? window._vtR58UnterMax : 25)
           && _r56SpaeterGedeckt(lastStitchPxX, lastStitchPxY, firstPx.x, firstPx.y, esi, ri, { anteil: 0.95, farbe: es.color, luecke: _mm2px(0.5) });
         if (_r58Unter) _r56Offen = false;
-        if (((trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) || _r56Offen || (window._vtR59LaufSchnitt > 0 && es.shape && _r59LaufText(es.shape) && alreadyStitched && !_r53NachFW && jumpDistMM >= window._vtR59LaufSchnitt) /* [r59-schrift-klein] */) && !_r58Unter) {
+        var _r631Schnitt = _r631Of && !m1Stich && !window._vtR631SchnittAus && trimSet.enabled && alreadyStitched && !_r53NachFW; /* [r63.1-schnitt] offene Verbindung ohne Knick innen: Schnitt in jeder Länge. Keine Ausnahme für «später gedeckt»: Über einer offenen Stelle der eigenen Form deckt nur der Überstand der Deckreihen, und der reicht nicht über die ganze Lücke. */
+        if (((trimSet.enabled && jumpDistMM >= trimSet.thresholdMM && alreadyStitched && !_r53NachFW) || _r56Offen || _r631Schnitt || (window._vtR59LaufSchnitt > 0 && es.shape && _r59LaufText(es.shape) && alreadyStitched && !_r53NachFW && jumpDistMM >= window._vtR59LaufSchnitt) /* [r59-schrift-klein] */) && !_r58Unter) {
           finishThreadSection();
           for (var trI = 0; trI < 3; trI++) {
             dstPts.push({ x: curDstX, y: curDstY, jump: true });
@@ -52582,7 +52771,8 @@ function _vtStichplan(skipDownload) {
         if (_r58Unter) { var _r58n = Math.max(1, Math.ceil(jumpDistMM / 2.5)); /* [r58-fotos-3] gerade Stiche bis 2,5 mm */
           for (var _r58u = 1; _r58u < _r58n; _r58u++) dstPts.push({ x: Math.round(curDstX + dxJ * _r58u / _r58n), y: Math.round(curDstY + dyJ * _r58u / _r58n) });
           dstPts.push({ x: firstQ.x, y: firstQ.y }); }
-        else dstPts.push(m1Stich ? { x: firstQ.x, y: firstQ.y } : { x: firstQ.x, y: firstQ.y, jump: true });
+        else { if (m1Stich && _r631Bg) { var _r631Q = _dstQuantizeRunDirect([_r631Bg], centerPxX, centerPxY)[0]; if (_r631Q && !sameDstCoord(_r631Q.x, _r631Q.y, curDstX, curDstY) && !sameDstCoord(_r631Q.x, _r631Q.y, firstQ.x, firstQ.y)) dstPts.push({ x: _r631Q.x, y: _r631Q.y }); } /* [r63.1-schnitt] Knick innerhalb der Fläche */
+          dstPts.push(m1Stich ? { x: firstQ.x, y: firstQ.y } : { x: firstQ.x, y: firstQ.y, jump: true }); }
         /* [r56-satin-4] Wie Ink/Stitch: nach dem Sprung an den Anfang einer offenen Linie (Laufstich, Bohnenstich, Satinband,
            offene Satinlinie) dort einstechen, als Stich der Laenge null. Bisher lag der erste Einstich erst beim naechsten
            Punkt. Geschlossene Laeufe, Flaechen und Text bleiben wie bisher. */
@@ -54609,7 +54799,13 @@ window.__LINEA_DEBUG__ = {
      Bearbeitungsabschnitte sind ausgeblendet (CSS über body.dstv-nur-ansehen), und «Zur eigenen Zeichnung» führt über
      denselben Weg wie «Neu berechnen» zurück. Ohne eigene Formen zeigt die Ansicht danach den Leerzustand. */
   function _dstvNurAnsehen(an) {
+    var _naWar = document.body.classList.contains('dstv-nur-ansehen');
     document.body.classList.toggle('dstv-nur-ansehen', !!an);
+    /* [r63.1] Durchsicht F2: Die Rahmenwahl setzt das Blattformat der eigenen Zeichnung. Im Ansichtsmodus ist sie gesperrt. */
+    var _naHoop = document.getElementById('stitchHoop'); if (_naHoop && !window._vtR631NurAnsehenAus) _naHoop.disabled = !!an;
+    if (_naWar !== !!an) { /* [r63.1] P1.2: beim Wechsel ein offenes Zahnrad-Fenster schliessen und die Stickreihenfolge neu aufbauen (im Ansichtsmodus leer) */
+      try { if (typeof window._stitchGearClose === 'function') window._stitchGearClose(); if (typeof window._stitchUpdateOrder === 'function') window._stitchUpdateOrder(); } catch (eNa) { console.warn('[vt:swallowed]', eNa); }
+    }
     var fn = document.getElementById('dstvFilename'), ort = document.getElementById('dstvView'); if (!fn || !ort) return;
     var box = document.getElementById('dstvNurAnsehen');
     if (!box) {
@@ -54617,12 +54813,15 @@ window.__LINEA_DEBUG__ = {
       box.innerHTML = '<span class="dstv-na-etikett">Nur ansehen</span><button type="button" id="dstvZurZeichnung" class="dstv-na-knopf">Zur eigenen Zeichnung</button>';
       ort.insertBefore(box, ort.firstChild); /* Befund F1: in der Vorschaufläche statt in der zweizeiligen Kopfleiste, dort wurde es abgeschnitten */
       box.querySelector('button').addEventListener('click', function () {
-        var eigene = (window.shapes || []).some(function (x) { return x && x.type !== 'stitchdata'; });
-        if (eigene) { window._dstvReloadFromLinea(); return; }
-        _dstvState.externalFile = false; window._dstvExternalFile = false; _dstvState.parsed = null; _dstvNurAnsehen(false);
-        var leer = document.getElementById('dstvEmpty'); if (leer) leer.style.display = '';
-        fn.textContent = window.t('Eigenes Design (noch nicht als Datei gespeichert)');
-        try { _dstvRender(); } catch (e) {}
+        /* [r63.1] P2: Massgebend ist, ob die eigene Zeichnung etwas Stickbares hat, nicht ob sie Formen hat. Ohne Stickbares blieb
+           die Statistik der importierten Datei stehen (Zähler, Stichzahl, Masse), und waren alle Formen ausgeblendet, führte der Knopf
+           gar nicht zurück («Externe Datei bleibt angezeigt»). Jetzt: Ansicht leeren, Statistik zurücksetzen und den üblichen
+           Leerzustand der Neuberechnung zeigen (Titel und Hinweis je nach Grund, Zähler 0 / 0, Wiedergabe gesperrt). */
+        var eigene = _dstvEditorPreviewCandidates(window.shapes || []).eligible;
+        if (eigene || window._vtR631NurAnsehenAus) { window._dstvReloadFromLinea(); return; }
+        _dstvState.externalFile = false; window._dstvExternalFile = false; _dstvState.parsed = null; _dstvState.filename = ''; _dstvNurAnsehen(false);
+        try { _dstvUpdateSide(); } catch (e) { console.warn('[vt:swallowed]', e); }
+        window._dstvReloadFromLinea();
       });
     }
     box.style.display = an ? '' : 'none';
@@ -56020,14 +56219,24 @@ window.__LINEA_DEBUG__ = {
   function _dstvLoadExternalFile(file) {
     if (!file) return;
     var request = ++_dstvFileReadVersion;
-    if (window._dstvCancelPendingPreview) window._dstvCancelPendingPreview('external-file');
+    /* [r63.2] O-208: Erst lesen und prüfen, dann die Ansicht anfassen. Vorher wurde die Vorschau schon vor dem Lesen als veraltet
+       markiert. Nach einem Lesefehler stand darum «Vorschau nicht aktualisiert» über der unveränderten vorherigen Datei. Der Abbruch
+       direkt vor dem Laden genügt, er entwertet auch eine noch laufende eigene Berechnung. */
     return file.arrayBuffer().then(function (buf) {
       if (request !== _dstvFileReadVersion || !document.getElementById('dstvModal').classList.contains('open')) return;
+      var gelesen;
+      try {
+        gelesen = _dstvParseAny(buf, file.name);
+        /* Eine leere Datei lasen der EXP- und der PEC-Leser ohne Fehler, die Ansicht zeigte dann «1 / 1» */
+        if (!gelesen.stats.stitches) throw new Error('Die Datei enthält keine Stiche.');
+      } catch (e) { alert(window.t('Datei konnte nicht gelesen werden:')+' '+window.t(e.message)); return; } /* hier wird gelesen, nicht exportiert (vorher «DST-Export fehlgeschlagen:») */
       if (window._dstvCancelPendingPreview) window._dstvCancelPendingPreview('external-file-ready');
       _dstvState.fitDone = false;
-      _dstvLoadBuf(buf, file.name);
+      _dstvLoadBuf(buf, file.name, { gelesen: gelesen });
     }).catch(function (e) {
-      if (request === _dstvFileReadVersion) alert(window.t('Datei konnte nicht gelesen werden:')+' '+window.t(e.message));
+      /* Der Browser selbst konnte die Datei nicht lesen (zum Beispiel ein Ordner). Sein Fehlertext ist englisch, darum nur die eigene Meldung. */
+      console.warn('[vt:swallowed]', e);
+      if (request === _dstvFileReadVersion) alert(window.t('Datei konnte nicht gelesen werden.'));
     });
   }
   function _dstvLoadBuf(buf, filename, loadOptions) {
@@ -56042,7 +56251,7 @@ window.__LINEA_DEBUG__ = {
         /* DST-Saetze ohne Endmarke und Farbwechsel: Grundlage der Laufzeit wie bisher (ein Satz je Maschinentakt) */
         if (planSaetze > 0) planAnzeige.stats.saetze = planSaetze - 1 - planAnzeige.stats.colorChanges;
         parsed = { header: planKopf, records: planAnzeige.records, stats: planAnzeige.stats };
-      } else parsed = _dstvParseAny(buf, filename);   /* [stick-import-formats v1] DST/PES/EXP/PEC */
+      } else parsed = (loadOptions && loadOptions.gelesen) || _dstvParseAny(buf, filename);   /* [stick-import-formats v1] DST/PES/EXP/PEC, [r63.2] eine abgelegte oder gewählte Datei ist schon gelesen und geprüft */
     } catch (e) { alert(window.t('DST-Fehler:')+' '+window.t(e.message)); return false; }
     _dstvState.parsed = parsed;
     _dstvState.filename = filename;
@@ -56442,6 +56651,7 @@ window.__LINEA_DEBUG__ = {
           if (_e2play) { _e2play.textContent = '▶'; _e2play.disabled = true; }
           var _e2sc = document.getElementById('dstvScrubCounter');
           if (_e2sc) _e2sc.textContent = '0 / 0';
+          _dstvUpdateSide(); /* [r63.1] P2: auch Stichzahl, Masse und Farben zurücksetzen, sonst stand die Statistik der vorigen Stickerei neben dem Zähler 0 / 0 */
           if (typeof _dstvRender === 'function') _dstvRender();
         } catch (eHL3) { console.warn('[vt:swallowed]', eHL3); }
       }
@@ -56626,6 +56836,7 @@ window.__LINEA_DEBUG__ = {
     document.getElementById('dstvFileInput').addEventListener('change', function(e) {
       var f = e.target.files[0];
       if (!f) return;
+      e.target.value = ''; /* [r63.1] Auswahl leeren: Sonst meldet der Browser keine Änderung, wenn dieselbe Stickdatei nach «Zur eigenen Zeichnung» noch einmal gewählt wird, und der Import tat nichts */
       _dstvLoadExternalFile(f);
     });
     /* [r63 S F1] Zeigt die Ansicht eine importierte Stickdatei, exportierte «Exportieren zum Sticken» still die eigene Zeichnung
@@ -56888,8 +57099,17 @@ window.__LINEA_DEBUG__ = {
     });
     modal.addEventListener('drop', function(e) {
       e.preventDefault(); document.body.classList.remove('dstv-dropzone-active');
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) _dstvLoadExternalFile(f);
+      /* [r63.2] O-203: Nur Dateien mit Stickendung gehen an den Leser, dieselben vier wie in der Dateiwahl und in der Sperre des
+         Ansichtsmodus. Eine Textdatei oder DXF lief sonst in den EXP-Leser («Unvollständiger EXP-Stich»), eine Stickdatei ohne
+         Endung wurde hier geladen und im Ansichtsmodus abgewiesen (O-202). Die Ansicht zeigt eine Datei. Weitere werden genannt
+         statt still verworfen. */
+      var dateien = e.dataTransfer && e.dataTransfer.files ? Array.prototype.slice.call(e.dataTransfer.files) : [];
+      if (!dateien.length) return;
+      var stick = dateien.filter(function (d) { return /\.(dst|pes|exp|pec)$/i.test(d.name || ''); });
+      if (!stick.length) { if (window._vtToast) window._vtToast(window.t('Hier lassen sich nur Stickdateien anzeigen: DST, PES, EXP, PEC.')); return; }
+      var rest = dateien.filter(function (d) { return d !== stick[0]; });
+      if (rest.length && window._vtToast) window._vtToast(window.t('Es wird eine Stickdatei aufs Mal angezeigt. Nicht geladen:') + ' ' + rest.map(function (d) { return d.name; }).join(', '));
+      _dstvLoadExternalFile(stick[0]);
     });
 
     /* Keyboard: ESC to close, Space to play/pause, R to reset view. Only when modal open. */
@@ -56897,6 +57117,10 @@ window.__LINEA_DEBUG__ = {
       if (!modal.classList.contains('open')) return;
       /* [r62.2-fix] Z27: Escape auch auf Häkchen, Optionsfeld, Regler und Auswahlliste (Tastaturnutzer landen beim Tabben
          dort, Escape blieb wirkungslos). Texteingaben behalten Escape für sich. Eine offene native Liste fängt Escape selbst ab. */
+      /* [r63.1] Rücktaste ausserhalb von Texteingaben hat in der Stickansicht keine Aufgabe. In Browsern, die sie als «Zurück» deuten
+         (WebKit ohne Safari-Voreinstellung), verliess sie die App. Auch auf Häkchen, Regler und Auswahlliste (Durchsicht F3). */
+      if (e.key === 'Backspace') { var _bsT = e.target, _bsText = !!_bsT && (_bsT.isContentEditable || _bsT.tagName === 'TEXTAREA' || (_bsT.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|color|file)$/.test(_bsT.type || '')));
+        if (!_bsText) e.preventDefault(); return; }
       var _vtEscOk = e.key === 'Escape' && (e.target.tagName === 'SELECT' || /^(checkbox|radio|range|button|submit|color)$/.test(e.target.type || ''));
       if ((e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && !_vtEscOk) return;
       if (e.key === 'Escape') {
@@ -65227,6 +65451,14 @@ installBriefToolPreview();
  /* [r63-offen-ansicht] Nacharbeit U1: abweichende Formen am Abschnittskopf, 31 Sprachen (nicht muttersprachlich geprüft) */
 ,["Alle Objekte dieses Abschnitts auf die Werte der Regler setzen",0,null,"Set all objects in this section to the slider values","Appliquer les valeurs des curseurs à tous les objets de cette section","Imposta tutti gli oggetti di questa sezione sui valori dei cursori","Posa tots els objectes d'aquesta secció als valors dels controls","Setează toate obiectele din această secțiune la valorile glisoarelor","Sæt alle objekter i denne sektion til skydernes værdier","Sett alle objekter i denne delen til verdiene på glidebryterne","Ορισμός όλων των αντικειμένων αυτής της ενότητας στις τιμές των ρυθμιστικών","Bu bölümdeki tüm nesneleri kaydırıcı değerlerine ayarla","Ajustar todos los objetos de esta sección a los valores de los controles","Ajustar todos os objetos desta seção aos valores dos controles deslizantes","Aseta kaikki tämän osion kohteet liukusäätimien arvoihin","E szakasz összes objektumának beállítása a csúszkák értékeire","הגדר את כל האובייקטים במקטע זה לערכי המחוונים","همهٔ اشیای این بخش را روی مقادیر لغزنده‌ها تنظیم کن","इस भाग के सभी ऑब्जेक्ट को स्लाइडर के मानों पर सेट करें","ตั้งวัตถุทั้งหมดในส่วนนี้เป็นค่าของแถบเลื่อน","Atur semua objek di bagian ini ke nilai penggeser","ضبط كل عناصر هذا القسم على قيم المنزلقات","이 구역의 모든 개체를 슬라이더 값으로 설정","Đặt mọi đối tượng trong phần này theo giá trị của thanh trượt","Alle objecten in dit deel op de waarden van de schuifregelaars zetten","Ställ alla objekt i detta avsnitt på reglagens värden","Ustaw wszystkie obiekty tej sekcji na wartości suwaków","Nastavit všechny objekty této sekce na hodnoty posuvníků","Установить для всех объектов этого раздела значения ползунков","Встановити для всіх об’єктів цього розділу значення повзунків","Nastaviť všetky objekty tejto sekcie na hodnoty posuvníkov","Задай на всички обекти в този раздел стойностите на плъзгачите","将本部分所有对象设为滑块的值","このセクションのすべてのオブジェクトをスライダーの値にする"]
 ,["{n} abweichend",0,null,"{n} differ","{n} différent(s)","{n} diversi","{n} diferents","{n} diferite","{n} afviger","{n} avviker","{n} διαφέρουν","{n} farklı","{n} distintos","{n} diferentes","{n} poikkeaa","{n} eltérő","{n} שונים","{n} متفاوت","{n} भिन्न","ต่างกัน {n} รายการ","{n} berbeda","مختلفة: {n}","다른 값 {n}개","{n} khác","{n} afwijkend","{n} avviker","Odmienne: {n}","Odlišné: {n}","Отличаются: {n}","Відрізняються: {n}","Odlišné: {n}","Различни: {n}","{n} 个不同","異なる値 {n} 件"]
+ /* [r63.2-ablage] O-202 und O-203: Meldung, wenn die Stickansicht eine abgelegte Datei abweist, 31 Sprachen (nicht muttersprachlich geprüft) */
+,["Hier lassen sich nur Stickdateien anzeigen: DST, PES, EXP, PEC.",0,null,"Only embroidery files can be shown here: DST, PES, EXP, PEC.","Seuls les fichiers de broderie peuvent être affichés ici : DST, PES, EXP, PEC.","Qui si possono visualizzare solo file di ricamo: DST, PES, EXP, PEC.","Aquí només es poden mostrar fitxers de brodat: DST, PES, EXP, PEC.","Aici pot fi afișate doar fișiere de broderie: DST, PES, EXP, PEC.","Her kan kun broderifiler vises: DST, PES, EXP, PEC.","Her kan bare broderifiler vises: DST, PES, EXP, PEC.","Εδώ εμφανίζονται μόνο αρχεία κεντήματος: DST, PES, EXP, PEC.","Burada yalnızca nakış dosyaları görüntülenebilir: DST, PES, EXP, PEC.","Aquí solo se pueden mostrar archivos de bordado: DST, PES, EXP, PEC.","Aqui só é possível exibir arquivos de bordado: DST, PES, EXP, PEC.","Tässä voi näyttää vain kirjontatiedostoja: DST, PES, EXP, PEC.","Itt csak hímzésfájlok jeleníthetők meg: DST, PES, EXP, PEC.","כאן ניתן להציג רק קובצי רקמה: DST, PES, EXP, PEC.","اینجا فقط فایل‌های گلدوزی نمایش داده می‌شوند: DST، PES، EXP، PEC.","यहाँ केवल कढ़ाई फ़ाइलें दिखाई जा सकती हैं: DST, PES, EXP, PEC.","ที่นี่แสดงได้เฉพาะไฟล์ปัก: DST, PES, EXP, PEC","Di sini hanya file bordir yang dapat ditampilkan: DST, PES, EXP, PEC.","يمكن هنا عرض ملفات التطريز فقط: DST وPES وEXP وPEC.","여기에는 자수 파일만 표시할 수 있습니다: DST, PES, EXP, PEC.","Ở đây chỉ hiển thị được tệp thêu: DST, PES, EXP, PEC.","Hier kunnen alleen borduurbestanden worden getoond: DST, PES, EXP, PEC.","Här kan bara broderifiler visas: DST, PES, EXP, PEC.","Tutaj można wyświetlić tylko pliki haftu: DST, PES, EXP, PEC.","Zde lze zobrazit pouze soubory výšivky: DST, PES, EXP, PEC.","Здесь можно показать только файлы вышивки: DST, PES, EXP, PEC.","Тут можна показати лише файли вишивки: DST, PES, EXP, PEC.","Tu sa dajú zobraziť iba súbory výšivky: DST, PES, EXP, PEC.","Тук могат да се показват само файлове за бродерия: DST, PES, EXP, PEC.","此处只能显示刺绣文件：DST、PES、EXP、PEC。","ここに表示できるのは刺繍ファイルのみです：DST、PES、EXP、PEC。"]
+ /* [r63.2-ablage] O-203: Hinweis auf weitere abgelegte Dateien, 31 Sprachen (nicht muttersprachlich geprüft) */
+,["Es wird eine Stickdatei aufs Mal angezeigt. Nicht geladen:",0,null,"One embroidery file is shown at a time. Not loaded:","Un seul fichier de broderie est affiché à la fois. Non chargé :","Viene visualizzato un file di ricamo alla volta. Non caricato:","Es mostra un fitxer de brodat cada vegada. No carregat:","Se afișează un singur fișier de broderie odată. Neîncărcat:","Der vises én broderifil ad gangen. Ikke indlæst:","Det vises én broderifil om gangen. Ikke lastet inn:","Εμφανίζεται ένα αρχείο κεντήματος κάθε φορά. Δεν φορτώθηκε:","Bir seferde bir nakış dosyası görüntülenir. Yüklenmedi:","Se muestra un archivo de bordado a la vez. No cargado:","É exibido um arquivo de bordado de cada vez. Não carregado:","Kerrallaan näytetään yksi kirjontatiedosto. Ei ladattu:","Egyszerre egy hímzésfájl jelenik meg. Nincs betöltve:","מוצג קובץ רקמה אחד בכל פעם. לא נטען:","هر بار فقط یک فایل گلدوزی نمایش داده می‌شود. بارگذاری نشد:","एक बार में एक ही कढ़ाई फ़ाइल दिखाई जाती है। लोड नहीं हुआ:","แสดงไฟล์ปักได้ครั้งละหนึ่งไฟล์ ไม่ได้โหลด:","Hanya satu file bordir yang ditampilkan sekaligus. Tidak dimuat:","يُعرض ملف تطريز واحد في كل مرة. لم يتم التحميل:","자수 파일은 한 번에 하나만 표시됩니다. 불러오지 않음:","Mỗi lần chỉ hiển thị một tệp thêu. Chưa tải:","Er wordt één borduurbestand tegelijk getoond. Niet geladen:","En broderifil visas i taget. Inte inläst:","Wyświetlany jest jeden plik haftu naraz. Nie wczytano:","Zobrazuje se vždy jen jeden soubor výšivky. Nenačteno:","Одновременно показывается один файл вышивки. Не загружено:","Одночасно показується один файл вишивки. Не завантажено:","Naraz sa zobrazuje len jeden súbor výšivky. Nenačítané:","Показва се по един файл за бродерия. Не е заредено:","一次只显示一个刺绣文件。未载入：","刺繍ファイルは一度に 1 つだけ表示されます。読み込まれなかったもの:"]
+ /* [r63.2-ablage] O-208: Meldung für eine Stickdatei ohne Stiche, 31 Sprachen (nicht muttersprachlich geprüft) */
+,["Die Datei enthält keine Stiche.",0,null,"The file contains no stitches.","Le fichier ne contient aucun point.","Il file non contiene punti.","El fitxer no conté cap puntada.","Fișierul nu conține nicio cusătură.","Filen indeholder ingen sting.","Filen inneholder ingen sting.","Το αρχείο δεν περιέχει βελονιές.","Dosyada hiç dikiş yok.","El archivo no contiene puntadas.","O arquivo não contém pontos.","Tiedostossa ei ole pistoja.","A fájl nem tartalmaz öltéseket.","הקובץ אינו מכיל תפרים.","این فایل هیچ کوکی ندارد.","फ़ाइल में कोई टाँका नहीं है।","ไฟล์นี้ไม่มีฝีเข็ม","File tidak berisi tusukan.","الملف لا يحتوي على أي غرز.","파일에 스티치가 없습니다.","Tệp không chứa mũi thêu nào.","Het bestand bevat geen steken.","Filen innehåller inga stygn.","Plik nie zawiera ściegów.","Soubor neobsahuje žádné stehy.","Файл не содержит стежков.","Файл не містить стібків.","Súbor neobsahuje žiadne stehy.","Файлът не съдържа бодове.","文件不包含针迹。","ファイルにステッチがありません。"]
+ /* [r63.2-ablage] O-208: Lesefehler «DST-Datei zu kurz» war nie übersetzt, 31 Sprachen (nicht muttersprachlich geprüft) */
+,["DST-Datei zu kurz",0,null,"DST file too short","Fichier DST trop court","File DST troppo corto","Fitxer DST massa curt","Fișier DST prea scurt","DST-filen er for kort","DST-filen er for kort","Το αρχείο DST είναι πολύ μικρό","DST dosyası çok kısa","Archivo DST demasiado corto","Arquivo DST curto demais","DST-tiedosto on liian lyhyt","A DST-fájl túl rövid","קובץ ה-DST קצר מדי","فایل DST بیش از حد کوتاه است","DST फ़ाइल बहुत छोटी है","ไฟล์ DST สั้นเกินไป","File DST terlalu pendek","ملف DST قصير جدًا","DST 파일이 너무 짧습니다","Tệp DST quá ngắn","DST-bestand te kort","DST-filen är för kort","Plik DST jest za krótki","Soubor DST je příliš krátký","Файл DST слишком короткий","Файл DST закороткий","Súbor DST je príliš krátky","DST файлът е твърде кратък","DST 文件过短","DST ファイルが短すぎます"]
  /* [r60-format] Hinweis neuere Projektversion, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-schrift-klein] Laufstich-Schrift: Knopf und Hilfe, 31 Sprachen (nicht muttersprachlich geprüft) */
  /* [r58-zahl] Schriftwarnung Mehrzahl mit Zahl hinter dem Text, 31 Sprachen (abgeleitet, nicht muttersprachlich geprüft) */ /* [r58-ladegrenze] Meldung Ladegrenze, 31 Sprachen (nicht muttersprachlich geprüft) */ /* [r58-austausch] Illustrator 72 dpi und Zwischenablage-Hinweis, 31 Sprachen (nicht muttersprachlich geprüft) */
@@ -66232,6 +66464,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-26', t:'VT-20261226-local-r63.1', c:null},
     {d:'2026-12-26', t:'VT-20261226-local-r63', c:null},
     {d:'2026-12-25', t:'VT-20261225-local-r62.3', c:null},
     {d:'2026-12-25', t:'VT-20261225-local-r62.2', c:null},
@@ -72241,6 +72474,8 @@ body button.vt-cardlink:focus-visible, body #infoBtn:focus-visible,
 #dstvNurAnsehen .dstv-na-knopf{min-height:32px;padding:2px 10px;border:1px solid var(--dstv-primary,#3f7191);border-radius:var(--radius-xs);background:var(--white);color:var(--dstv-primary,#3f7191);font-weight:700;font-size:var(--fs-xs);cursor:pointer;}
 #dstvNurAnsehen .dstv-na-knopf:focus-visible{outline:2px solid var(--ac);outline-offset:2px;}
 body.dstv-nur-ansehen #dgpAreaSection,body.dstv-nur-ansehen #dgpLineSection,body.dstv-nur-ansehen #dgpTextSection,body.dstv-nur-ansehen #dstvResetView{display:none !important;}
+/* [r63.1] P1.2: Die Stickreihenfolge gehört zur eigenen Zeichnung und ist im Ansichtsmodus ausgeblendet (die Liste selbst bleibt leer, siehe _stitchUpdateOrder) */
+body.dstv-nur-ansehen #stitchOrderTitle,body.dstv-nur-ansehen #stitchOrder,body.dstv-nur-ansehen #stitchHiddenNote{display:none !important;}
 @media (pointer:coarse){#dstvNurAnsehen .dstv-na-knopf{min-height:44px;}}
 /* [r63 stickansicht] Punkt 4: «Weitere Einstellungen» je Gruppe. Verborgene Zeilen mit display:none (nicht im Tab-Kreis),
    Knopf über die ganze Zeile des Rasters. Zahl in Braun #8a4b00 auf Weiss 6,6:1. Punkt 6: Wirkungsbereich im Kopf,

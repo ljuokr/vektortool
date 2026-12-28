@@ -1,5 +1,77 @@
 # Changelog
 
+## 28 December 2026 — r63.1
+
+Release build `VT-20261226-local-r63.1`, byte-identical to the tested local file
+(SHA-256 `bea24a1162a0d6614fabfc7e345fc2a212d377309608b78868653ea1dd66c15f`).
+r63.1 fixes two faults that a test of r63 with ChatGPT found, a third that a second independent check (Codex) found in the
+first candidate, and several smaller ones found while fixing them. Embroidery files differ from r63 in two cases. First, filled
+areas with a positive pull compensation that have a narrow gap, slit, hole or inward corner (a heart, a star, the toes of a
+gecko): there the row ends and the connecting stitches between them move. Second, with any pull compensation, places where a
+connecting stitch used to be sewn across an open gap: there the thread now takes a small detour inside the area or is trimmed.
+Shapes without gaps, holes or notches are stitched as before. The stitch cache version stays 287.
+
+Embroidery, fixed:
+- A slit closed with a positive pull compensation. If a gap inside a filled area was exactly twice as wide as the value (for
+  example 0.6 mm at +0.30 mm), both sides were extended until they met in the middle. The slit was stitched shut, and one side
+  became irregular because end points on the same spot were dropped. A row end is now only extended if at least 0.2 mm stay
+  free afterwards, measured along the stitch row (with slanted rows the clearance across the slit is smaller, about 0.17 mm at
+  45 degrees). Otherwise that end stays where it is. The outer edge grows as before. Present since r63.
+
+- Connecting stitches were sewn across open gaps inside a filled area: across a 0.6 mm wide ring gap between an island and
+  the area around it, diagonally across the corners of holes, across the notch of a star. Two causes. With a positive pull
+  compensation, the final check treated every point up to the value beside the outline as material, for all stitches and not
+  only for the row ends. Without it, the check correctly set a jump, but the export sewed every jump shorter than 3 mm inside
+  one shape as a stitch. Now only the extended row ends and the turns between them may lie outside the area. A connection that
+  would leave the area by more than half a thread width (0.175 mm) is sewn with a small detour inside the area, or else trimmed and tied
+  off. A connection that a shape stitched later covers stays as it was. Present since r63 with a positive value, longer without.
+
+Embroidery view, "View only" (an imported embroidery file is shown):
+- The stitch order of the user's own drawing stayed operable while an imported file was shown. Settings, visibility and order
+  of the own shapes could be changed without the change being visible. The list is now hidden in this state, and an open
+  settings popover closes when a file is imported.
+- Undo and redo, pasting, dropping a drawing onto the window and the hoop selection changed the own drawing in the same state.
+  They are blocked while an imported file is shown. Dropping another embroidery file still shows that file. Anything else is
+  rejected as a whole, including text or a drawing that comes along with an embroidery file.
+- "Back to my drawing" with an empty sheet, or with all shapes hidden, kept counter and statistics of the imported file, or
+  did not lead back at all. The view is now reset to the empty state.
+- The same embroidery file could not be imported twice in a row. The second attempt did nothing.
+- The Backspace key no longer leaves the embroidery view in browsers that treat it as "back".
+
+Dropping files onto the embroidery view:
+- A rejected drop now says what can be shown here (DST, PES, EXP, PEC). The dashed "drop here" hint no longer stays visible.
+- A text file or DXF dropped onto the embroidery view ended in "DST export failed". Files that are not embroidery files are now
+  turned away before the reader. A read error is called a read error, and the view keeps showing what it showed before.
+- Of several embroidery files dropped at once, the first is shown and the others are named. An embroidery file without
+  stitches is reported. A file without a file extension is no longer accepted in the embroidery view.
+
+Known limits:
+- New: more thread trims where connecting stitches used to cross something. Simple motifs are hardly affected (65 trims
+  instead of 61 over 42 test cases, gecko and star at default settings as before). Traced photos get about 15 percent more
+  trims (4092 to 4704 over the ten test images, the stitch count rises by 0.4 percent), lettering one or two per text. Counted
+  on three photos, 197 of 257 new trims replace a thread that used to lie across an already stitched area of another colour,
+  16 one across bare fabric, and 42 are unnecessary because a later area covers the place anyway. Shapes with many narrow
+  notches are hit hardest: an extreme needle-shaped star in a random test went from about 14 jumps to 35 to 41. A narrower rule
+  for the unnecessary trims and a route along the edge inside the area are prepared for r63.2.
+- Gaps narrower than the thread (0.35 mm) are still sewn over.
+- The extension at a gap is all or nothing: a row end is extended by the full value or not at all.
+- The rule for row ends applies to gaps inside one filled area. Two separate filled areas that lie closer together than twice
+  the pull compensation still meet. Connecting stitches between two separate shapes of one colour are still sewn below 3 mm.
+- The contour fill style with a positive pull compensation is not corrected.
+
+Checked: fixed tests for all three faults (slits of 0.40 to 0.90 mm at 0 and 45 degrees and mirrored, attempts to change the own
+drawing in "View only", the way back without stitchable shapes, connecting stitches at a ring gap, slits and a star measured in
+the exported file) in Chrome, Firefox and WebKit, each with a counter-check that the test fails on the old behaviour. Six
+independent reviews by non-authors, one of which measured 111 embroidery files of 20 motifs with its own reader. Two further AI
+models (ChatGPT, Codex) checked the candidates; Codex measured the files with its own reader and its finding is the third fault
+above. PES, PEC and EXP carry the same stitches, jumps and trims as the DST file. A project saved with r63 is recalculated.
+Not checked: real Safari, a stitch-out on a machine.
+
+The full regression in Chrome, Firefox and WebKit against r63 (78 test runs, none failed): 1605 exported files are identical,
+160 differ as intended, all in tests with traced images, the gecko, the stitch matrix, lettering and islands, each listed with
+its reason. The fill fuzz test reports two new severe findings of its jump rule, both at the needle-shaped stars named above.
+The time to calculate the stitches of a traced photo is the same as in r63 within measuring accuracy.
+
 ## 26 December 2026 — r63
 
 Release build `VT-20261226-local-r63`, byte-identical to the tested local file
