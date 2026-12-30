@@ -12,12 +12,24 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 28 December 2026 release uses the tested `VT-20261226-local-r63.1` build
+The 30 December 2026 release uses the tested `VT-20261228-local-r63.2` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `bea24a1162a0d6614fabfc7e345fc2a212d377309608b78868653ea1dd66c15f`).
-r63.1 fixes three faults found by independent tests of r63 and of its candidates: a slit in a filled area was stitched shut when
-a positive pull compensation was exactly half as wide as the slit, the user's own drawing could be changed unseen while an
-imported embroidery file was shown, and connecting stitches were sewn across open gaps inside a filled area.
+to the tested file; SHA-256 `eaac430613bffcdeb25cd25beaf5781b5dc8b779913b9caee86d2cf99fe86caa`).
+r63.2 fixes faults found by reviews of the embroidery core, of loading and import, of the translations and of accessibility.
+In embroidery, spoked wheels and gears were stitched as a disc, rectangles with a radius and stars with rounding got sharp
+corners, the grid of a rectangle was left out, imported paths with crossing subpaths lost area, and an outline that was
+widened later was stitched shut as an area. Every wheel and every gear with a bore hole is now stitched differently, also in
+existing projects. Connecting stitches need fewer thread trims: a connection that a later filled area covers is no longer
+trimmed, and a short connection across an open place is sewn along the edge inside the area. In the regression the 13 changed
+files of traced images have 202 trims fewer (4588 to 4386), and files with traced images, lettering and motifs of several
+colours change. The sewn path along the edge is partly visible and has not been stitched out on a machine. Automatic saving
+could store a state that did not load again, and a font name in a project file could trigger a request to a foreign server.
+Translations are corrected and completed in all 31 languages (by AI models, not checked by native speakers), and controls get
+contrast, names and states for assistive technology, while keyboard operation is unchanged.
+r63.1, released on 28 December, fixed three faults found by independent tests of r63 and of its candidates: a slit in a filled
+area was stitched shut when a positive pull compensation was exactly half as wide as the slit, the user's own drawing could be
+changed unseen while an imported embroidery file was shown, and connecting stitches were sewn across open gaps inside a filled
+area.
 r63, released on 26 December, corrects the order of underlay and fill in embroidery (in some shapes the underlay was
 stitched on top), collects outlines of one colour into fewer colour changes, makes a positive pull compensation work, fixes text
 that Firefox sometimes stitched in a substitute font, and tidies the embroidery view. The stitch test card is translated, and

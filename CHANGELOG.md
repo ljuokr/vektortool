@@ -1,5 +1,285 @@
 # Changelog
 
+## 30 December 2026 — r63.2
+
+Release build `VT-20261228-local-r63.2`, byte-identical to the tested local file
+(SHA-256 `eaac430613bffcdeb25cd25beaf5781b5dc8b779913b9caee86d2cf99fe86caa`).
+r63.2 fixes faults found by four reviews of the r63.1 candidates: of the embroidery core, of loading and import, of the
+translations and of accessibility. It also brings the two rules for connecting stitches that r63.1 announced. Some shapes are
+now stitched the way they are drawn, connecting stitches need fewer thread trims, a damaged or prepared file no longer costs a
+saved drawing, wrong and missing translations are corrected, and controls get contrast, names and states for assistive
+technology. Embroidery files differ from r63.1 in more cases than in the last releases. Every spoked wheel and every gear with
+a bore hole (the default) is stitched differently, also in existing projects, and so are a filled area that lies under one and
+the finishing outline of a shape inside a bore or a spoke window. A rectangle with a radius and a star with rounding follow the
+rounded drawing. A rectangle with a grid and a visible outline gets its grid lines. An imported path whose subpaths cross each
+other keeps its area. An outline that became wide only after it was drawn is stitched as a band, also in a saved project. The
+rules for connecting stitches change files with traced images, lettering, motifs of several colours and filled areas with
+notches, holes or gaps: usually a few stitches and trims, in single shapes the whole stitch order. In the full regression 1706
+output files are identical to r63.1 and 122 embroidery files differ, see the last paragraph. The stitch cache version stays 287
+and the project format number stays 1. The shapes named here get a new cache key and are recalculated. So are all other filled
+shapes except text and except a rectangle or an ellipse with nothing on top, and imported paths with several subpaths, with the
+same result where no connection changes and nothing crosses.
+
+Embroidery, fixed:
+- Spoked wheel and gear were stitched as a disc. Embroidery only read the outer outline. A filled wheel became a full disc
+  without spokes, a filled gear had no bore hole, and as an outline only the outer circle was stitched. Rim, spokes, hub, axle
+  hole and bore are now stitched as drawn. A 50 mm wheel as a fill: 1540 of 3351 needle points lay outside the drawn material,
+  now 0 of 3366. The same wheel as a thin outline: 72 needle points in one run before, now 296 in three runs with two trims
+  (the outer circle, one connected run for inner rim, spokes and hub, and the axle hole). As a wide outline of 1.06 mm the
+  spoke flanks are sewn in one pass and end bluntly at the bands of hub and rim, with three trims. If the material of a wheel
+  or gear cannot be calculated, the shape is reported as failed and the export is blocked. No drawing that causes this is
+  known. Laser SVG and DXF were already right and are unchanged. The price is more stitches, more trims and a longer
+  calculation, see the known limits.
+- A filled area under a wheel or gear was punched out as a full disc, so bare fabric showed through the spoke windows and the
+  bore. It is now left out only where the wheel has material. On a 70 × 70 mm rectangle the visible but empty area went from
+  1125 to 0 mm² under a wheel and from 78 to 0 mm² under a gear.
+- The finishing outline "Free edges" was left out without a message for a shape that lies free inside the bore of a gear or a
+  spoke window of a wheel, because the wheel counted as a full disc. A 6 × 6 mm rectangle in the bore now gets the same
+  finishing outline as one that stands alone.
+- A rectangle with a radius was stitched with sharp corners, as a fill, as an outline, as a satin band and in an outline of
+  another colour. At 30 × 20 mm with the radius slider at 30 the corner stood 3.2 mm beyond the drawn shape (155 of 1089 needle
+  points of the fill more than 0.3 mm outside, now 0 of 1005). A rectangle with a line effect is drawn with square corners and
+  is still stitched that way.
+- A star with rounding was stitched with sharp points that reached beyond the rounded drawing. The fill of the test star
+  measured 37.4 × 35.4 mm and now 32.0 × 30.6 mm (98 of 1160 needle points outside the drawing, now 0 of 1076).
+- The grid of a rectangle (columns and rows) was drawn but not stitched. With a visible outline, each inner grid line is now
+  its own open run in the stitch of the outline, with a jump in between. A 30 × 20 mm rectangle with a 3 × 3 grid has 129
+  needle points instead of 49. A filled rectangle with a grid and without an outline is unchanged. Found when a second AI model
+  read the embroidery review against the source code.
+- An imported path with two subpaths that partly overlap lost area. The second part was missing in the preview and in the file,
+  without a message, and depending on where the shape lay on the sheet. In a calculation test over 400 positions only 140 were
+  right with the fill rule nonzero and none with evenodd. Now all 400 are right with both rules. A notch cut by a subpath that
+  reaches over the edge is no longer stitched shut. A path of 200 overlapping circles, of which almost all were missing (84
+  needle points), now has 14 077. Larger groups of crossing subpaths with mixed direction are stitched as well: the outline of
+  a stamp with 60 notches had 2024 of 2040 mm² empty and now none, lettering of 14 overlapping arcs with an inner space 160 of
+  330 mm². Shapes from the image tracer skip the new step and are stitched as before.
+- An outline was stitched shut as an area. If an outline was thin at first (running stitch) or the shape had a fill, and the
+  outline was widened or the fill removed later, the shape became satin without being marked as a band. A closed outline was
+  then filled completely (3521 needle points instead of 843, 2215 of them inside the shape), an open line got a width of 2.5 mm
+  instead of its stroke width. The state was saved with the project. The band now follows the change, and a project saved in
+  this state is corrected when it is calculated after loading (3547 to 843 needle points). A band width that was set for a
+  single open line in its own settings is kept.
+- The slider for the stitch length of "All filled areas" under "More settings" also changed closed satin outlines, which the
+  section does not count. A satin outline went from 843 to 170 needle points. The sliders of this section now write only into
+  shapes with a fill stitch. A value that the slider had already written into such an outline is not taken over as the row
+  spacing when the outline becomes a band. The band gets the default of 0.4 mm (604 needle points in the test, like a freshly
+  drawn outline, where r63.1 filled the area with 489). Values up to 1.2 mm and values set for the single shape are kept.
+- The cache key of a closed satin area did not contain the row spacing and the underlay values that this state reads. The
+  change alters no stitches, and with the correction above the state no longer arises.
+
+Embroidery, thread trims:
+- Since r63.1 a connecting stitch that would cross an open place takes a small detour inside the area or is trimmed. Two rules
+  take a part of these trims away again. First, a connection is no longer counted as open when a filled area that is stitched
+  later covers every open part of it. Only filled areas with rows at most 0.6 mm apart count. An outline, a single line and
+  lettering sewn as a running stitch do not cover a thread. Second, a connection of 0.3 to 10 mm that would cross an open
+  place is sewn along the outline, 0.2 mm inside the area, where such a path stays inside the area and is short. Otherwise it
+  is trimmed as before.
+- The older rule that leaves a connection alone when a shape stitched later covers it now counts filled areas only, like the
+  new one. Where only an outline or a line lay over the gap, the trim that was missing is back.
+- In numbers, from the full regression against r63.1: the 13 changed files of traced images have 202 trims fewer (4588 to
+  4386) and 0.08 percent fewer stitches. Three photos in Chrome have 1220 trims instead of 1326. Of the 257 trims that r63.1
+  added on these photos, 106 are gone again. Lettering has one trim fewer and two stitches more in each of the seven test
+  files. Two test cases with four colours go from 12 to 9 and from 13 to 10 trims. Gecko and stars change by single stitches.
+  A test file with six colours and a 0.3 mm slit now has 10 trims in all three browsers, where r63.1 gave 11 in Chrome and 9
+  in Firefox and WebKit. No changed file changes its size.
+
+Loading and import, fixed:
+- Automatic saving stored states that loading then refused. The status said "Saved in this browser", the next start showed an
+  empty canvas. One trigger needed no foreign file: a window less than about 155 px high with the sheet format "Maximum" made
+  the zoom negative. The zoom now has a lower limit, loading repairs view and style values that are not valid numbers, and
+  states that were already saved this way open again. The unrepaired state is kept once under "Show saved versions". An older
+  fault, reproduced in r63.
+- Before a state is saved automatically, sheet size, position, size and points of every shape are checked. If a value is not a
+  finite number, the last valid state stays in place, the current one is kept as the state of this tab, and "Save notice"
+  appears. After a reload the app offers "Restore previous tab version", also in a new window after the old one was closed.
+  Before, the valid state was overwritten and the next start showed nothing. A curve handle that is not a finite number does
+  not stop saving and does not cost the shape.
+- Loading drops a single damaged shape instead of refusing the whole project. A shape with an invalid number in position, size
+  or points is left out and named ("1 shape(s) skipped: Rectangle"), the others stay. The state with the dropped shape gets its
+  own entry under "Show saved versions", which later starts do not overwrite.
+- A font name in a project file could make the browser request an image from a foreign server as soon as the text tool was
+  chosen or a text shape was clicked. Such a request carries the IP address and the time, no drawing data. Attempts to run a
+  script this way failed. A font name with a line break could lay the text input field over the whole interface and stop the
+  redraw. Font names and colours from files are no longer built into HTML or CSS unescaped, and line breaks in font names are
+  removed when loading. The prepared file now causes no request. An older fault, reproduced in r63.
+- An SVG with a style rule named like a built-in property (`<style>constructor{…}`) overwrote built-in functions. Every redraw
+  failed, and what was drawn afterwards was lost until the page was reloaded. Such names are now ordinary names.
+- A control character in a text (U+000B, which comes from Word through the clipboard) made the outputs unusable: the graphic
+  SVG was written invalid without a notice, saving a project failed with "Invalid SVG/XML", and PNG gave neither a file nor a
+  message. Such characters are now cleaned when typing, pasting and loading. U+000B and U+000C become a line break, half of a
+  character pair (a lone surrogate) becomes the replacement character.
+- A project file with a very large identifier (2^53) made new shapes share one identifier, so that selecting, deleting and
+  grouping hit all of them at once. Identifiers that are too large, double or not a number are now assigned anew when loading,
+  also those of canvases. Groups stay together.
+- A project file with a shape type named like a built-in property (`valueOf`, `__proto__`) stopped the redraw. A project with
+  an unknown shape type is now refused with a message, the file and the saved state stay untouched. If the project carries a
+  higher format number, the notice about a newer version appears as well. The consequence: a project from a future version with
+  a new kind of shape is refused, where it was loaded with an invisible shape before.
+- An ordinary SVG with 33 dash lengths was imported and shown as saved, but the state did not load again, and saving a project
+  failed. Import and loading now share one limit of 128 values and shorten longer lists. An SVG with more than 64 dash lengths
+  is now imported dashed instead of solid.
+- An extreme number in a position field (−1e200), followed by a line drawn near that shape, produced points that are not
+  numbers. The state was shown as saved and did not load again. Position and size fields accept at most 1 000 000 mm, and
+  snapping no longer returns such a point.
+- A custom font with a file name of more than 200 characters did not come back after a reload. States saved with such a name
+  now load with the font. A font file keeps its name when it is added (up to 255 characters, tested with 154, 250 and 251), so
+  a text whose font is missing finds it again when the same file is uploaded.
+- "Save this version" in the save notice gave no file when the drawing contained text in a font that is not loaded. It now
+  downloads the raw state as a `.linea` file.
+
+Languages:
+- Seven message templates matched sentences they were not meant for. Any German text without its own entry that ended in the
+  German word for "saved." was translated in part. In English the hint for the round box was a German sentence ending in
+  "saved.". The templates now match only the kind of value they are meant for.
+- The button "Page" in the align field shared its entry with the flank of a line style and was translated as a flank in 24 of
+  31 languages (English "Side"). It has its own entry now.
+- Texts that could not be translated are translated: the hint "Drop DST here" in the embroidery view, the last sentence of the
+  tooltip "Two colors", the titles of the formats PES and EXP, and the sheet name of the stitch test card.
+- 56 new entries for German texts that had none and stayed German in all 31 languages, among them the hint for the round box,
+  the settings of gear and wheel, the context menu of the layers, the tooltips for a multiple selection, the pattern generator
+  for fabric and the box generator. The layer menu measures its width on the translated text and stays inside the window.
+- 96 of 120 corrections of meaning rated high are built in, each supported by two independent readings by AI models, and 26
+  further ones that one model proposed and the review of the change read. Examples: "Reset local data" read as "restore" in
+  several languages, "automatic saving" in Hindi read as savings of money in eight messages, and the hoop of the test card
+  could be read as a workshop in Persian. In the existing entries 126 translations changed.
+- The empty undo window said "No gradient" in all 31 languages. It now says that there is no history.
+- The information window has a new line "Switzerland · private, non-commercial project".
+
+Accessibility (first part of a review against WCAG 2.1 AA, only attributes and colour values):
+- Contrast. 13 measured places were below the threshold and are above it now. The smallest value for text is 4.83:1. The
+  slider tracks of the embroidery view went from 1.38:1 to 3.52:1. The others are the labels of the statistics and the empty
+  state of the embroidery view, the green check lines, the key hints in the context menu, the close cross and the hoop hint of
+  the test card, the eye in the image tracer, the grid symbol, and "Selection" when a single object is selected.
+- Names. Controls without an accessible name have one: four lists in the line style window, three sliders in the mirror
+  settings, the hoop list, two checkboxes in the settings of an object, the fields of "Custom canvas", and twelve value fields
+  of the embroidery view that all had the same name. In the accessibility tree of Chrome the editor had 27 to 75 nodes without a
+  name per tested state and now has 0 to 7, the embroidery view 29 to 37 and now 0 to 1.
+- States. Toggles report whether they are pressed: "2D lines" and "3D thread", the font buttons, the colour lock in the stitch
+  order, eye and lock of the layers, and the tiles of the line style window. "Snap" without a grid and "Selection" with a
+  single object are reported as disabled. Symbol graphics inside buttons are hidden from assistive technology.
+- Roles and status messages. The embroidery preview is an image with a name and a description (size, stitches, jumps, colours,
+  run time). The warning area of the embroidery view and the size hint of the test card are status regions. The warning is set
+  again only when its text changes, not with every recalculation. The drawing area is the main landmark, and the entries of the
+  language list carry their language.
+- Five close crosses measure 24 × 24 px (before 10 to 12 px wide). The close crosses of the information window and of the
+  changes window follow the writing direction, so that in Arabic, Hebrew and Persian they do not cover the title.
+- Visible changes: darker slider tracks in the embroidery view, a stronger grid symbol, a dashed border around "Selection"
+  with a single object, darker green check lines, and close crosses a few pixels further in.
+
+Known limits:
+- Wheels need more stitches and trims than the disc of r63.1. With default values a filled wheel has one trim (between
+  underlay and top layer), a wheel as a thin outline two, as a wide outline three, and a filled wheel with an outline of
+  another colour three (thin) or four (wide). In the wheels as a thin outline that were measured (3, 6 and 12 spokes, 8
+  crossed spokes, 8 to 80 mm) no jump stays uncut. A filled area under a wheel is stitched from window to window: under the
+  default wheel it has four trims and two jumps of 1.8 and 2.4 mm without a trim.
+- Motifs with many filled wheels take several times longer to calculate than in r63.1, where each wheel was a disc: 60 wheels
+  on one area about 16 s instead of 3.4 s, 12 wheels 4.5 s instead of 1.3 s (one computer, Chrome, three runs each).
+- Wheels with wide spokes. The connected runs are built for spokes that meet the hub almost on its circle. As a thin outline,
+  a short piece of the hub circle next to each spoke corner is replaced by the straight line to the corner. The drawn line
+  then lies up to 0.48 mm beside the stitched path on a 50 mm wheel with spoke width 8 and 0.77 mm on an 80 mm wheel, against
+  0.06 mm with the default width of 2 (calculated, not measured in an exported file). As a wide outline, the connected pass is
+  not used from spoke width 4 on a 50 mm wheel (5 at 35 mm, 3 at 120 mm, and with the default width on wheels of about 200 mm
+  and more, all calculated). Every drawn outline is then its own band, the bands lie double at the spoke ends, and the 50 mm
+  wheel has 9 trims instead of 3. A wide outline of another colour around such a filled wheel follows the spoke windows, and
+  the drawn line across the spoke at hub and rim is missing. The fill of a wheel also covers the wedge between the straight
+  root edge of a spoke and the hub circle: 0.06 mm deep with the default width, up to 0.96 mm at spoke width 8 on a 50 mm
+  wheel (calculated). Measured, such a wheel has thread up to 0.44 mm beside the drawing.
+- Very small wheels stitch coarsely as a fill. At 8 mm diameter the spokes are 0.27 mm wide, a thread runs through the axle
+  hole, 2 of 297 needle points lie 0.5 to 1 mm beside the drawn material, and the file has three trims. At 15 mm diameter the
+  measurement shows no deviation. As a thin outline the 8 mm wheel has one trim.
+- With a pull compensation of exactly 0, fills with curved inward edges get many stitches of 0.14 to 0.28 mm: 170 in a wheel
+  with 6 spokes, 48 in a rounded star. With the default of −0.10 mm there are 20 and 1. The fill behaves the same way for
+  imported shapes with such edges in r63.1 (86 in a ring). Wheels and rounded stars are new shapes of this kind.
+- A wide outline of another colour around a filled gear is the one of r63.1 again, sewn in the other direction, with its small
+  loops at single tooth corners. One of its 5306 needle points lies between 0.3 and 0.4 mm outside the drawing. A satin band
+  around the teeth of a gear has gaps at several teeth, as before.
+- The sewn path along the edge is partly visible. In a review, 17 percent of its length on 220 files of drawn shapes and 50
+  percent on three photos were not covered by later stitches. These pieces lie as a running stitch on the area that is already
+  stitched, in the same colour, at most 0.6 mm from the edge, the longest 4.8 and 8.8 mm. Whether they show on fabric needs a
+  stitch-out. The path can also change more than one connection: the fill chooses its start corner by the cost of the jumps,
+  so a single shape can be stitched in another order.
+- Thread trims, further: single short jumps without a trim are new (0.7 mm in three gecko cases, 0.6 and 0.4 mm in two test
+  shapes of a review, none over an open place). Where only an outline, a line or lettering sewn as a running stitch lies over
+  a gap, there is one trim more than before (in 5 of 18 test cases with a thin outline over a ring gap). With a second random
+  seed of the fill fuzz test one of the two severe findings at needle-shaped stars remains (29 jumps). Lettering sewn as a
+  running stitch still punches its letters out of a filled area below, so the thread runs in an empty lane (70 percent of its
+  length in one test, the same in r63.1). For the jumps between the runs of a wheel or gear outline any line stitched later
+  still counts as a cover (read in the source, not measured). The other limits that the r63.1 entry names for connecting
+  stitches were not worked on.
+- A closed outline that was already a band in r63.1 and carries a stitch length written by the slider for all filled areas
+  keeps its wide zigzag (136 needle points in the test), and so does one from a project saved with r55 or older, until the row
+  spacing of the band is set.
+- Still drawn but not stitched: the decorations "Nested", "Sectors" and "Herringbone" inside shapes, arrow heads (only the
+  shaft is stitched), and double lines (one run on the centre line). Line effects such as "Wavy" are stitched as a straight
+  line.
+- Crossing subpaths: overlaps that are nowhere 0.3 mm deep and a single subpath that crosses itself (a figure of eight, a
+  pentagram) are stitched as before. Groups of more than 12 crossing subpaths with mixed direction are corrected up to a fixed
+  amount of calculation. Above it they stay as before, for example a flower with 64 petals and a reversed centre or a grid of
+  400 mixed circles. Single regular arrangements below the limit also stay wrong, because the clipping library fails on them
+  (21 of 400 regular grids and flowers in a review). Ten such shapes on top of each other, each above the limit, block the
+  page for 1.3 s instead of 0.3 s. Traced shapes are left out. The path of 200 overlapping circles takes about 1 s to calculate
+  (0.49 s before, with almost all circles missing). For imported paths with many subpaths and no crossing, the new step adds 5
+  to 30 percent to one function of the calculation (measured outside the browser).
+- Two further findings of the embroidery review are examples of what is not fixed: the option of the test card to trim the
+  thread after each field has no effect, and the satin pull compensation has no effect on bands up to 1.0 mm wide.
+- A shape with invalid numbers is missing after loading. Its raw state is kept as an entry under "Show saved versions", and
+  when a file is opened the file itself is that state. A drawing with such a shape is not saved automatically until the shape
+  is deleted or corrected, and the message does not name the cause. An invalid sheet size becomes A4 landscape without a
+  message. If two windows each put an invalid state aside, only the younger one is offered for restoring. The older one stays
+  in the list of saved versions. Not fixed from the second review of loading: the message about a skipped shape can repeat at
+  every start while an old state with a damaged shape lies in the older browser storage, and the save notice stays after an
+  invalid first shape is deleted.
+- Saving a project still fails when the drawing contains text in a font that is not loaded.
+- Not fixed from the import review: a deeply nested SVG still freezes the page (3000 nested groups: 24 s in Chrome), a project
+  file can set a sheet size without an upper limit, and embroidery files are read without a size limit.
+- Languages: 24 of the 120 high corrections are not built in because no wording was supported by both readings. The pattern
+  names of the pattern generator stay German in all languages. "apply to all" takes two lines in English, Greek, Russian,
+  Japanese and Hebrew. The 56 new entries and the new line of the information window have one translation and no second
+  reading. No translation was checked by a native speaker.
+- Accessibility: none of the seven findings rated high is fixed. The settings of a selected shape still cannot be reached with
+  the Tab key, the stitch order can only be dragged with the mouse, the context menu cannot be operated with the keyboard, and
+  the stitch settings are not visible at 200 % zoom in a small window. The tiles of the line style window now have the role of
+  a button but still cannot be reached with the keyboard. Focus handling in the dialogs is unchanged. A few of the new names
+  stay German in other languages, like the visible text next to them.
+
+Checked: every set of changes was reviewed by a session that did not write it, with its own test cases. That holds for the five
+original sets, for the corrections made after these reviews, for the rework of wheel and gear, for the two rules for
+connecting stitches and for the merge into the release build. The findings were fixed or are listed above. A second AI model
+read the reviews of the embroidery core and of loading and import against the source code. It gave no verdict on the release
+build. Two earlier candidates were rejected. In the first, a filled gear with an outline of another colour was stitched worse
+than in r63.1. In the second, the sewn path along the edge had no effect after the merge, which the full regression showed
+because expected changes were missing. The review of the merge measured ten cases at the release build in which a wheel lies
+over or under a filled area: no thread of the wheel more than 0.3 mm outside the drawing except at wide spokes, and none of
+the 52 jumps without a trim lies free, all run over stitched area. At the release build the fixed tests of the five sets
+pass: 17 of 17 and 223 of 223 checks of the embroidery changes in Chrome, and 79 of 79 language checks, 37 of 37 accessibility
+checks and 37 of 37 loading checks, with nine projects from older versions, in Chrome, Firefox and WebKit. On r63.1, 225 of
+these 393 checks failed in Chrome with the first version of the tests. The tests for slits and connecting stitches from r63.1
+pass in all three browsers (13 of 13 and 21 of 21). The embroidery files of the stitch matrix, the slit test and the
+connection test (84, 7 and 10 files) are byte-identical to the reviewed build of the two rules for connecting stitches. Of
+the 62 embroidery files of the fixed cases for the shape changes, 57 are byte-identical to the reviewed build of the wheel
+rework. The other five are wheel files that the two rules change (two have fewer trims, two have one uncut jump fewer, one
+differs in single stitches), and with the rules switched off they are byte-identical as well. Laser SVG and DXF of these cases are identical to the last candidate before the released r63.1
+file (57 and 57 files). The numbers for wheel, gear, stacked shapes, larger groups of crossing subpaths, the row spacing of
+the band and the close crosses were measured again at the release build in Chrome, the close crosses also in WebKit. The
+stitch path fuzz test (3000 shapes) reports no new severe finding against its reference. The fill fuzz test against r63.1
+reports none with two random seeds of 600 areas each and with its 20 fixed cases, and the two severe findings of its jump
+rule from r63.1 are gone with the first seed.
+Not checked: real Safari, a screen reader, touch devices, a stitch-out on a machine. At the release build the two embroidery
+tests ran in Chrome only, and all wheel measurements are from Chrome and from DST files. The visibility of the sewn path, the
+loading corrections of the second review and the 400 positions of crossing subpaths were measured at the builds of their
+authors or reviewers, not at the release build. PES, PEC and EXP carried the same stitches as DST in the comparisons of two
+reviews at earlier builds (8 cases and 180 comparisons). A project with a wheel and a gear saved with r63.1 was loaded at the
+build of the wheel rework, not at the release build. Mirroring a wheel through the interface was not checked. No own case
+covers a project with a wheel, a rounded rectangle and crossing subpaths that is saved, loaded and stitched. The Spanish
+stitch test card, whose stitched title for the underlay spacing is longer after a corrected translation, was not exported.
+
+The full regression in Chrome, Firefox and WebKit against r63.1 (94 test runs, 1 hour 11 minutes, none failed, 14 known
+deviations of older tests): 1706 output files are identical, 6 differ only in a time stamp, and 122 embroidery files differ as
+intended, all through the rules for connecting stitches, in tests with traced images, the gecko, the stitch matrix, lettering,
+the slit case and the connection cases, each listed with its reason. Wheels, rounded shapes, grids and crossing subpaths are
+not part of this file comparison, because their tests are new and have no reference in r63.1. No test that runs longer than
+10 s took more than 1.5 times as long as with r63.1.
+
 ## 28 December 2026 — r63.1
 
 Release build `VT-20261226-local-r63.1`, byte-identical to the tested local file
