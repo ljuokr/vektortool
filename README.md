@@ -12,20 +12,32 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 30 December 2026 release uses the tested `VT-20261228-local-r63.2` build
+The 31 December 2026 release uses the tested `VT-20261230-local-r63.3` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `eaac430613bffcdeb25cd25beaf5781b5dc8b779913b9caee86d2cf99fe86caa`).
-r63.2 fixes faults found by reviews of the embroidery core, of loading and import, of the translations and of accessibility.
-In embroidery, spoked wheels and gears were stitched as a disc, rectangles with a radius and stars with rounding got sharp
-corners, the grid of a rectangle was left out, imported paths with crossing subpaths lost area, and an outline that was
-widened later was stitched shut as an area. Every wheel and every gear with a bore hole is now stitched differently, also in
-existing projects. Connecting stitches need fewer thread trims: a connection that a later filled area covers is no longer
-trimmed, and a short connection across an open place is sewn along the edge inside the area. In the regression the 13 changed
-files of traced images have 202 trims fewer (4588 to 4386), and files with traced images, lettering and motifs of several
-colours change. The sewn path along the edge is partly visible and has not been stitched out on a machine. Automatic saving
-could store a state that did not load again, and a font name in a project file could trigger a request to a foreign server.
-Translations are corrected and completed in all 31 languages (by AI models, not checked by native speakers), and controls get
-contrast, names and states for assistive technology, while keyboard operation is unchanged.
+to the tested file; SHA-256 `d1626d2cab2ed43a0cd0300720f6fe1cb6e9e22f8a35282308a78dead09312db`).
+r63.3 fixes faults found by reviews of the laser and drawing export, of the editor core, of the image tracer and of the
+embroidery file formats, and makes the accessibility findings rated high operable with the keyboard. For the laser, a
+perforation from an imported SVG was cut through, edges of different length were cut twice, and shapes with 64 or more holes
+were refused. In the editor, open lines rotated twice as far as dragged, curves were deformed when rotated or flipped, and
+text on a path disappeared with its path. In embroidery, the underlay of a filled area was stitched on top of the finished
+layer where two parts of the area touch (366 mm in 24 of 408 test shapes, now none), a closed satin outline could lose the
+band on its closing edge, and a positive pull compensation now leaves 0.2 mm free at narrow gaps instead of switching between
+no extension and the full one.
+A spoked wheel with wide spokes as a wide outline has 3 thread trims again instead of 9.
+Embroidery files change in these cases, in tracings of semi-transparent images or with smoothing, and in the colour list of
+PES and PEC, where different colours no longer share a Brother thread number. Single shapes with touching parts need more
+thread trims than before. The embroidery view shows a hint when shapes are stitched differently from how they are drawn. The
+image tracer keeps the colours of semi-transparent areas and traces white logos on a transparent ground. The settings of a
+shape, the stitch order, the context menu, the line style tiles and the textures can be operated with the keyboard, and the
+stitch settings scroll at 200 % zoom in windows up to 520 px high. 804 translation cells are corrected in all 31 languages
+(by AI models, not checked by native speakers). On touch devices a quick short drag at the rotation handle over a small
+neighbouring shape now selects that shape instead of rotating. Nothing in this release has been tested on an embroidery
+machine, on a laser, in real Safari, on a touch device or with a screen reader.
+r63.2, released on 30 December, fixed faults found by reviews of the embroidery core, of loading and import, of the
+translations and of accessibility: spoked wheels and gears were stitched as a disc, rectangles with a radius and stars with
+rounding got sharp corners, imported paths with crossing subpaths lost area, automatic saving could store a state that did not
+load again, and a font name in a project file could trigger a request to a foreign server. It also reduced the thread trims of
+connecting stitches.
 r63.1, released on 28 December, fixed three faults found by independent tests of r63 and of its candidates: a slit in a filled
 area was stitched shut when a positive pull compensation was exactly half as wide as the slit, the user's own drawing could be
 changed unseen while an imported embroidery file was shown, and connecting stitches were sewn across open gaps inside a filled

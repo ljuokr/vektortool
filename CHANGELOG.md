@@ -1,5 +1,424 @@
 # Changelog
 
+## 31 December 2026 — r63.3
+
+Release build `VT-20261230-local-r63.3`, byte-identical to the tested local file
+(SHA-256 `d1626d2cab2ed43a0cd0300720f6fe1cb6e9e22f8a35282308a78dead09312db`).
+r63.3 fixes faults found by reviews of the laser and drawing export, of the editor core, of the image tracer and of the
+embroidery file formats. It corrects three older faults in the embroidery core, makes the seven accessibility findings rated
+high operable with the keyboard (five fully, two in part), brings a second round of translation corrections and adds hints in
+the embroidery view. Embroidery files of drawn shapes differ from r63.2 in a few defined cases. With default settings these
+are a filled area whose parts touch in a point or along a short edge (an hourglass, a checkerboard, a chain of diamonds), a
+closed satin outline with an acute corner at its start point (mostly outlines 0.8 to under 1.4 mm wide), an imported open
+line that ends on its own start, and a satin corner that got a mitre or not depending on its intermediate points.
+A spoked wheel with a wide outline or a wide edge of another colour is stitched differently as well, clearly so with wide
+spokes and by two stitches with default values, and so is a wheel with wide spokes as a thin outline.
+With a positive pull compensation
+(the default is −0.10 mm) every filled area can change, also one without a gap. Tracings of semi-transparent images in colour
+mode and tracings with "Smooth edges" come out differently, and so do the embroidery and laser files made from them. In PES and
+PEC files only the colour list changes, and only where two different colours had the same Brother thread number. An open line,
+a freehand line or a spiral that is rotated from now on is stitched where it is drawn, and a shape converted to a path keeps
+its embroidery settings instead of getting the defaults. Laser SVG and DXF change where a fault is fixed: perforation, double
+cuts, curves with a dragged start handle, shapes with many holes and text in the DXF. Drawings from older versions load
+unchanged, with three exceptions that look different after loading because line and fill now agree: a closed curve with a
+dragged start handle, a rotated shape with a line effect and a closed curve with a line effect. Measured in Chrome at the
+merged build against r63.2: 26 test motifs (11 texts as fills, 14 SVG files, the stitch test card) and three traced photos are
+byte-identical as DST, 78 of the 84 files of the stitch matrix are identical and the other six belong to the three cases with
+a positive pull compensation, and in the slit test and the connection test 2 of 7 and 5 of 10 files are identical, where all
+changes come from the pull compensation that these tests set. The full regression is in the last paragraph. The stitch cache
+version goes from 287 to 288, so every shape is recalculated once.
+
+Embroidery, fixed:
+- The underlay of a filled area was stitched on top of the finished top layer where two parts of the area touch in a point or
+  along a short edge. The top layer ran through both parts without a jump, and the underlay of the second part followed
+  afterwards, visible as stitches lying across the finished area. The underlay of each part now comes before its top layer. In
+  408 test shapes with touching parts, 286 of them with an underlay, 24 shapes had 366 mm of underlay on a finished top layer
+  in r63.2 and none has any now. In the exported file the order could also be reversed for a whole part (2 of these shapes, now
+  0). Ordinary motifs were not affected: the 26 test motifs and three traced photos are byte-identical. An older fault, also
+  in r63.1. The price is more thread trims in single shapes, see the known limits.
+- A part of such an area could stay without a top layer while another part got it twice. In two test shapes 89 and 90 percent
+  of one part had no top layer in r63.2, now 0 percent in both.
+- With a positive pull compensation the row ends at a narrow gap (a slit, a wedge, a notch, the gap of a ring) were either not
+  extended at all or extended in full. At +0.30 mm a slit of 0.79 mm got no extension and a slit of 0.80 mm the full one, so
+  the edge of a fill stepped where a gap changed its width. Each row end is now extended as far as the gap allows while 0.2 mm
+  stay free, measured across the gap, also with slanted rows. Slits of 0.40 to 0.79 mm at +0.30 mm, which stood in the file in
+  full width, now have 0.2 mm free. In 34 test cases with 140 shapes the number of such steps between neighbouring rows fell
+  from 148 to 29 (measured at the build of the change). At the merged build, in 457 comb shapes with slits no row is sewn
+  across a slit any more in the needle points (81 rows in 26 shapes in r63.2), and in 450 shapes with gaps 2 instead of 5.
+  Row ends that were dropped where an edge lies exactly on the stitch grid are back: the length of missing rows fell from 933
+  to 557 mm in the 450 shapes. Without a positive pull compensation nothing changes (0 of 204 and 0 of 200 test shapes).
+- A closed satin outline lost the band on its closing edge. The edge from the last point back to the first was stitched as a
+  thin line instead of a zigzag band when the outline was 0.8 to under 1.4 mm wide (4 or 5 px), had few points and had an
+  acute corner at its first and at its last point, and at wider outlines where an acute corner gets no mitre. A triangle of
+  30 mm with a 1 mm outline had edges 1.0, 1.03 and 0.03 mm wide and now has 1.0 mm on the narrowest (thread 342 to 459 mm).
+  A flat segment of a circle with a 2 mm outline had no band on its chord and now has 2.0 mm. A star with a 4 px outline had
+  one edge of 0.52 mm and now has 1.01 to 1.09 mm on all ten. The default outline of 1 px is a running stitch and was not
+  affected. An older fault, present since r56.
+- An open line that ends on its own start lost the band of its last edge, which kept only the underlay. This is what an
+  imported SVG path of a closed shape without the closing command gives. The last edge was 0.08 to 0.09 mm wide with a 2 mm
+  band and is now 2.0 mm (thread 501 to 682 mm). An older fault, present since r56.
+- The same satin corner was stitched with a mitre or with a tapered tip, depending on intermediate points on its legs or on
+  the drawing direction. A corner of 57 degrees with a 2.5 mm band had 397 mm of thread and no mitre with five points and
+  455 mm with three points, and now has 458 and 455 mm. Present since r62, when the mitre became the default.
+- Outlines without these features are stitched as before. In the test of these three corrections a rectangle with a 1 mm
+  outline, corners of 60 and 52 degrees and a triangle with a tip of 55 degrees are byte-identical to r63.2 as DST.
+
+- Spoked wheel as a wide outline with wide spokes. Since r63.2 the connected pass was not used from spoke width 4 on a 50 mm
+  wheel. Every drawn outline was its own band, the bands lay double at the spoke ends, and the wheel had 9 trims. The pass is
+  now built from the real geometry of the joint, with short satin wedges where a wide spoke meets hub and rim. Wheels of 50
+  and 80 mm with spoke width 4 and 8 and a 1.06 mm outline have 3 trims instead of 9 and fewer stitches (50 mm, spoke width 8:
+  3688 to 3343). Over 54 wheels with a satin outline in a review the trims fell from 350 to 146 and the stitches under 0.3 mm
+  from 710 to 411. A wide outline of another colour around a filled wheel with wide spokes now gets the lines of hub and rim
+  across the spokes, which r63.2 left out.
+- Spoked wheel as a thin outline with wide spokes. The connected run replaced a piece of the hub circle next to each spoke
+  corner by a straight line, so the thread left the drawn line (calculated in r63.2 as up to 0.77 mm on an 80 mm wheel with
+  spoke width 8, now measured there: 10.8 mm of thread more than 0.15 mm beside the drawing and 2.07 mm² of drawn line
+  without thread). The run now changes over in the middle of the root edge of each spoke. On that wheel no thread lies beside
+  the drawing and no drawn line stays open, with two trims as before.
+- What else changes for wheels: a wheel with default values and a wide outline or a wide edge of another colour has two
+  stitches fewer and the same trims (50 mm, 1.06 mm outline: 3131 to 3129 stitches, 3 trims). The default wheel of 120 mm as
+  a thin outline has 603 stitches instead of 606. Default wheels of 50 and 80 mm as a thin outline, filled wheels and gears
+  are byte-identical to r63.2.
+
+Embroidery view:
+- New hint when the drawing uses something that embroidery does not read: "Some shapes are stitched differently from how they
+  are drawn, or not at all, for example line styles, arrowheads, textures and images." A tick next to it marks the shapes
+  concerned. The hint appears for line styles, parallel lines, dash patterns of imported paths, arrowheads, the decorations
+  inside shapes, textures, an image next to shapes, an outline from 0.8 mm that is stitched as a running stitch (spiral,
+  closed imported path), an outline of the fill colour from 1 mm on a filled area, and an open line with a fill. It is a
+  notice only and changes no stitches. Before, nothing pointed to these differences until the design was on the machine. A
+  survey of 133 cases that compared the drawing with the exported DST found 71 stitched as drawn, 33 in part and 29 not. The
+  hint appeared in 56 of the 133 cases (measured at an earlier build with a longer wording).
+- "Runtime" promised more than is calculated (stitches divided by 800 per minute). The label is now "Runtime without thread
+  trims and color changes". Size and runtime stand on one line, in Arabic, Hebrew and Persian in the right order.
+- The stitch order list shows one row per shape and did not say that outlines are collected by colour and stitched at
+  another place. A line above the list now says so when it applies: "Outlines are grouped by color and stitched later." After
+  the order was changed by hand and a colour occurs in more than one block: "Custom order: colors are not grouped."
+- A design larger than 100 × 100 mm with no hoop chosen was only checked against the sheet. A notice above the playback bar
+  now says "The design is larger than 100 × 100 mm. Check that it fits your hoop." with the button "Choose hoop …". It does
+  not appear when a hoop or a machine format is chosen or an imported file is shown.
+- "Export embroidery file" started without any shape that would be stitched and gave no file. The export is now locked in
+  this state, with the buttons "Back to drawing" or "Show all again" (one undo step).
+- "Randomize stitch points" rolled a new random value every time it was switched on, so each time gave another file, and the
+  new value stayed after switching off: one of five test motifs (lettering with the stitch type "Lengthwise") was stitched
+  differently afterwards. Switching on now uses the
+  value stored with the drawing, on and off gives the file from before, and on is repeatable.
+- The name of the user's own drawing in the embroidery view said that it was not saved as a file, also after saving. It is
+  now "Your own drawing".
+
+Embroidery files (PES, PEC, DST, EXP) and the file viewer:
+- Different colours with the same Brother thread number. Similar colours fell on the same number, so the display of the
+  machine showed the same thread twice and the thread change could not be told. Each colour now gets its own number. A design
+  with the colours `#ff0000 #d32f2f #00ff00 #7fff00 #ffffff #eeeeee #0a55a3` had the numbers 5 5 14 14 29 29 2 and now has
+  5 28 37 14 29 42 2. With 255 colours 63 different numbers are used instead of 45. Only the colour list of PES and PEC
+  changes. The stitches, DST and EXP stay as they are, and files without such a clash are byte-identical.
+- A design with exactly 256 colour blocks wrote the value FF into the colour count of the PEC header, which readers take for
+  "no colours". PES and PEC are now refused from 256 colour blocks with the message "Too many color blocks for PES/PEC (at
+  most 255). Please export as DST or EXP, or split the design." DST and EXP are written.
+- The DST header said `CO:000` for 1000 colour changes. It now says `CO:999`, the field has three digits.
+- The viewer read truncated PES and PEC files without a message, in part with invalid coordinates or with the preview images
+  as stitches. They are now refused with a message and the previous view stays. A file that only lacks its preview images is
+  shown. In a calculation test the test file cut at 3725 places gave 1141 silently wrong results for PES and 1668 for PEC, and
+  now none. The viewer reads the stitches up to the first end mark. If the length field of the file does not point there, the
+  file is shown only when the preview images follow completely and the colour changes match the colour count. A file with a
+  length field of 0 or 16 and no end mark, which r63.2 read with the preview images as stitches, is refused, and a complete
+  file whose length field is too small by one or by five bytes is read (27 of 27 test files as expected, 472 real PES and PEC
+  files read as before).
+- The viewer counted fewer stitches in an EXP file than in the same design in the other formats. The test design now shows
+  6500 stitches in all four formats.
+- The viewer showed PES and PEC in arbitrary colours although the thread numbers are in the header. It now shows the thread
+  colours.
+- The colour list of the viewer is limited to 300 rows, the overview still gives the full number. A file with 100 000 colours
+  of one stitch each blocked the page for 7.8 s in r63.2 and now loads in 0.17 s.
+
+Image tracer:
+- Semi-transparent areas ran into one colour, with stripes across the picture and missing parts. A translucent area now keeps
+  its own colour, calculated on white, and only the soft edge towards transparency takes the colour of the nearest solid
+  place. Below half opacity a pixel counts as empty. The test image with translucent dice has 52 paths instead of 27 and all
+  pips, a logo with 70 percent opacity gives 3 colours instead of 1. A picture of red at 50 percent next to blue gives two
+  colours with 50.0 and 50.0 percent of the area, where r63.2 took the red as opaque and added 0.8 percent of a mixed colour
+  at the border. Opaque pictures are traced as before.
+- "Smooth edges" produced needles and bumps where a short piece of a contour lay next to a long one. A curve handle is now at
+  most a third as long as its own piece. In the laser test with two colours a spike of 4.1 mm at the end of a bar is gone, the
+  smoothed contours have 17 to 40 percent fewer points and far fewer kinks over 30 degrees (103 to 28 on a heart, 183 to 71 on
+  a circle), with the same area within 0.3 percent. The largest deviation from the pixel edge on the mandala test image at
+  strength 1.5 fell from 17.22 to 2.93 px (calculated outside the browser). Every tracing with smoothing above 0 changes, for
+  outline and laser. Without smoothing the outlines are the same.
+- A picture file that cannot be read or is larger than 40 MB. The demo picture appeared with "Apply" active, or the previous
+  picture stayed without a message. Now the preview, the status line and a message say "The image file is larger than 40 MB
+  and is not loaded." or "The image file could not be read.", and "Apply" and "As image" are locked. A valid picture loads
+  normally afterwards.
+- A white logo on a transparent ground gave "No result" in outline mode and could not be applied in colour mode. A picture
+  whose visible part is all light is now traced as the motif: the two test logos give one contour each, and a white ring with
+  a dark blended edge gives one path where r63.2 gave 328 crumbs. While the threshold slider is moved, the preview marks the
+  logo and not the ground. This changes other pictures as well, see the known limits.
+
+Laser and export:
+- A perforation from an imported SVG (a dashed line) was cut through. The drawing showed the dashes, but laser SVG, DXF and
+  "SVG for laser" contained one continuous cut, without a notice, so the part fell apart. Every dash is now its own cut: a fold
+  line of 60 mm with dashes of 2 mm gives 15 cuts instead of 1. A filled shape with a dash pattern is cut only at the dashes.
+- A closed curve with a dragged start handle. The line ran up to 7.32 mm beside the edge of the fill, and the laser cut both
+  ways (2 contours, 292.1 mm). Line and fill now agree (1 contour, 208.67 mm).
+- A rotated shape with a line effect. The line was not rotated with the fill (13.7 mm beside it on a rectangle, 10.0 mm on an
+  ellipse), on the drawing area, in the graphic SVG and so in PNG and PDF. The line now lies on the edge of the fill.
+- A closed curve with a line effect became a polygon, fill and line up to 17.1 mm beside the drawn curve, while embroidery
+  stitched it round. It now stays round. At seven test shapes the line lies at most 0.0031 mm beside the edge of the fill.
+- A filled shape with 64 or more holes was refused for the laser. Up to about 1000 holes now work (1000 holes: 1001 contours,
+  1100 holes are refused with a message). Rings without an area, which gave cuts of length 0, are dropped.
+- Laser: edges of different length that lie on each other were cut twice (60 mm in a T joint). Now 0 mm.
+- DXF: a filled path with a line stood twice in the file, on the line layer and on the area layer (176.62 and 225.39 mm
+  double in two tests). Now once, within one shape.
+- The DXF export stopped when the drawing contained text. Text is now written as outlines on the area layer. "Hallo" gives 7
+  closed paths with 3120 points and no text object. The confirmation names the accuracy ("sampling at most 0.033 mm").
+- The DXF import rounded to three decimals of the unit of the file. A plate of 123.4 × 67.8 mm from a file in metres arrived
+  as 122.555 × 67.754 mm. It now arrives as 123.400 × 67.800 mm from files in millimetres, centimetres, inches, feet and
+  metres.
+- The DXF import turned large arcs into coarse polygons. A quarter circle with a radius of 1000 mm had 24 points and now has
+  177, with a deviation of 0.01 mm.
+- A DXF with blocks only gave a general message. The import now says "Blocks (INSERT) are not resolved. Use “Explode” in the
+  CAD source."
+- "SVG for laser" took 43.6 and 38.8 s in two measurements with 3000 shapes and now 0.12 and 0.08 s, with identical files.
+- Very dense contours fell apart in the laser export: a circle of 6 mm with 3000 points became 8 open pieces and is now one
+  closed contour.
+- These are older faults. The 361 export files of the review were byte-identical between r63.1 and r63.2.
+
+Editor:
+- Open lines, freehand lines and spirals rotated twice as far as the handle was dragged (30 degrees gave 60), so motifs of
+  an area and a line fell apart when rotated, and embroidery stitched what was shown. They now rotate as far as dragged
+  (distance to the target for a line at 30 degrees: 57.5 px to 0, at 3.78 px per mm). Lines with a calligraphy stroke or a
+  texture rotate as a whole.
+- A rotated line from an older project jumped the first time it was scaled, flipped or duplicated. Dragging a corner handle
+  by 1 px moved a line by 22.69 px in r63.2 and by 1.39 px now. Flipping no longer moves the centre of the frame, and Ctrl+D
+  sets the copy at the same offset in both directions.
+- Curves with handles were deformed when rotated, flipped or scaled, because the handles did not go with the points (rotating
+  a curve by 90 degrees: 103.3 px to 0).
+- Dragging a node of a rectangle with a grid, sectors or rings pulled all inner lines onto that node. They stay in place.
+- Text on a path disappeared with its path. When the path was converted, dragged at a node or deleted in the layers panel,
+  the text became invisible but stayed in the layer list. It now follows the new outline, or becomes ordinary text at the
+  same place when the path is deleted.
+- A copy of text on a path stayed attached to the original: both texts lay on each other, the copied shape was empty, and
+  deleting the original removed both. Each copy now has its own text, by all four ways of copying, also onto another canvas.
+- After a segment was deleted, the two parts still belonged together: dragging a node of one distorted the other, and a click
+  selected both.
+- After a mirror pair was moved, dragging a node made the copy jump back to the old axis (a node at 679.9 instead of
+  839.9 px).
+- Copies of connected lines pulled the original along (its common point moved by 150 px). Inserting or deleting a node
+  shifted connections to the wrong node.
+- A rotated star or polygon with an odd number of corners stood upside down after "Flip horizontally".
+- Pasting with mirroring switched on lost the rotation and created duplicates (four shapes instead of two, each two on top
+  of each other, which the laser cuts twice).
+- "Convert to path", and dragging a node, which converts as well, lost the group, the name, the texture and the embroidery
+  settings, and a star with a rotation jumped (36.9 px). All of these are kept now.
+- A selection frame took only one member of a group, and moving then tore the group apart. It takes the whole group.
+- Tab or Ctrl+A pressed while dragging made shapes jump (a shape jumped from 600, 400 to 220, 220 under the mouse). Both
+  keys, and the new Enter key, have no effect during a drag.
+- The texture sliders wrote one undo step per intermediate value (20 values, 20 steps) and could fill the history. One
+  change is one step.
+- Small points: "Clear all" reports the number of deleted shapes and how to undo. The paint bucket says "Whole page filled."
+  when the click hit no shape. Inserting a shape that would create 1000 or more mirror copies asks first. A shape set to line
+  style "None" without symbol and fill gets the message "Without a line, symbol or fill, the shape is invisible." Making the
+  canvas smaller reports shapes that end up outside ("Shapes fully or partly outside the canvas: 2"). The "Radius" slider of
+  the rectangle counts in millimetres like the fields next to it (value 8 drew a rounding of 6.35 mm and now draws 8.0 mm).
+  With several rectangles selected it goes by the visible rounding: equal roundings are set to the slider value, different
+  ones move by the same amount in millimetres, whichever shape was selected first.
+  Dimension fields accept at most 11 890 mm (before, 99 999 mm were accepted). The spacing slider of text on a circle ends
+  where the text is still readable (at 61 and 49 on a 50 mm circle instead of 80 with a tangle). After the embroidery view,
+  the laser dialog or the tracer is closed, the arrow keys move the selected shape again.
+- Touch: the hit area of the eight selection handles and of the rotation handle is 44 × 44 px instead of 28 × 28 px, the
+  visible handles stay as they are. A small shape next to a selected one can still be chosen by a tap.
+
+Keyboard and accessibility (second part of the review against WCAG 2.1 AA, the seven findings rated high):
+- Settings of a selected shape. Tab still walks through the shapes on the drawing area. Enter on the drawing area now puts the
+  focus into the first field of the settings panel with its content selected, and Enter or Escape in a field lead back. The
+  shortcut window names the key.
+- Stitch order. Each row has the buttons "Stitch earlier" and "Stitch later". Enter moves the row by one place, the focus
+  stays on the button of the same row, and Ctrl/Cmd+Z takes the move back. Dragging with the mouse works as before.
+- Context menu. The menu key and Shift+F10 open it for the selection with the focus on the first entry. Arrow keys, Home,
+  End, Enter, Space, a submenu with arrow right and left, and Escape or Tab to close work, in the menu of the drawing area and
+  in the layer menu. All 21 entries carry a role, the 7 locked ones are reported as disabled.
+- Line style window. All 28 tiles for line pattern, arrow ends and body type can be reached with Tab and chosen with Enter or
+  Space (0 of 28 before).
+- Textures of the colour palette. All 20 textures are buttons with a name and a state, Enter or Space sets one (0 of 20
+  before). On touch devices they are 44 × 44 px instead of 32 × 32 px, and the texture window stays inside a phone window.
+- Tabs, layers, tracer. Tab leads from the active tab to "Close tab". In the layers panel the name of a row is a button:
+  Enter selects, F2 renames, the menu key opens the layer menu, Escape closes the panel. Delete on the name of a row that is
+  not selected does nothing. In the tracer the "+" of a colour is a button and the focus stays after a colour is chosen.
+- Embroidery view at 200 % zoom. In a window up to 520 px high the whole settings area now scrolls. At 640 × 360 px (200 % of
+  1280 × 720) the settings were 0 px high and 3 of 14 controls could be brought into view. Now the area is 337 px high and all
+  14 can be reached, the export button included. Windows higher than 520 px are laid out as before.
+- The keyboard test of these points passes 50 of 50 checks in Chrome and 49 of 50 in WebKit at the merged build (the one
+  miss is the focus frame on buttons after Option+Tab in WebKit, which also concerns an older button).
+
+Translations:
+- 804 cells in 343 rows of the language table are corrected, in all 31 languages. They come from a review of the
+  translations and were built in where a second, independent reading agreed in substance. A further reading of the 806
+  cells of the correction set (two dropped out in the merge) rated 781 as good, 18 as equivalent to the old text, 5 as
+  uncertain and 2 as wrong or worse. These two (Catalan, Hindi) were reworded afterwards. All readings are by AI models. Of
+  the 24 corrections rated high that r63.2 left open, 17 are built in.
+- Examples. A label that means a loose fill read as a narrow shape in eight languages. The thread trim read as trimming an
+  edge in eight northern and central European languages. In Hungarian the contour fill, the stroke and the outline all had
+  the same word. In Arabic the texture had, at one place, the word that also means motif. In English, "Capture colors" is
+  now "Detect colors", "Tie-off" is "Lock stitches" and "Trace silhouette" is "Trace outline".
+- 14 further cells quote a control by a name that the corrections changed and are brought in line with it, for example four
+  Hungarian texts about the satin underlay and a Greek tooltip.
+- 22 new texts of this release are translated into all 31 languages.
+- The stitched label of the stitch test card changes in Italian and Portuguese (row spacing, underlay spacing).
+
+Known limits:
+- Touching parts of a fill. Single shapes need more thread trims, because the thread used to run on without a trim while the
+  underlay was sewn on top. Of the 408 test shapes 14 have more trims and 26 fewer (310 to 301 in total), the worst go from 1
+  to 4 and from 0 to 2. Short jumps under 1 mm are more frequent (jump sequences 671 to 723, those from 1 mm 521 to 485). In
+  the exported file single rows cross the notch next to the touching point (6 shapes, one stitch of at most 0.5 mm each). A
+  loop shape with +0.4 mm gets 230 mm of travel stitches under its top layer instead of 18 mm, with two trims fewer. Underlay on top of a
+  finished layer remains in small amounts where the cause is another one: an island inside a hole (30.4 of 753 mm in one
+  shape) and combs, the same as in r63.2. With many touching fields and a positive pull compensation the calculation takes
+  longer: 200 squares with +0.3 mm at 45 degrees 1.48 s instead of 0.94 s, and a checkerboard of 72 squares has 71 trims
+  instead of 63 (one computer, Chrome, two runs each). A row of the top layer can be missing next to a touching point: where
+  the gap between two parts is narrower than the sampling step of the rows (0.37 mm), a row runs across both parts and is
+  left out, and only the underlay shows there (two rows across two diamonds of a chain in one test, and 15 to 18 of the 408
+  test shapes have such a gap, depending on the position on the sheet). This is an older fault, the same in r63.2, found in
+  the pictures after the regression. A correction exists and is not part of this release: a review accepted it only with
+  conditions that are not met yet (overlapping shapes, gaps below 0.1 mm, notches in a single shape).
+- Positive pull compensation. Gaps of 0.40 to 0.79 mm at +0.30 mm now stand in the file with 0.2 mm free, which is narrower
+  than a thread. Whether they stay open on fabric needs a stitch-out. A slit of 0.35 mm, exactly a thread wide, was sewn shut
+  in 4 rows of the exported file in one test shape where r63.2 had none, because the remaining jump of 0.25 mm is sewn as a
+  short connection. Over all comb shapes the rows across a slit in the exported file fell from 225 to 159. Two separate shapes
+  0.6 mm apart still touch in the file at +0.30 mm and overlap at +0.50 mm (measured at an earlier build, not worked on).
+  Values above +0.50 mm act like +0.50 mm. A traced photo with +0.3 mm on all areas ends with "Calculation limit reached" and
+  a locked export on two of three test photos, the same as in r63.2. The third takes 9.6 s instead of 8.7 s.
+- Satin outlines of shapes that are narrower than their band (thin wedges, needles, small triangles) can get less thread than
+  before. In a random test outside the browser 48 of 3857 outlines have more than 20 percent less thread. A second random
+  test that seeks shapes of this kind reports six severe findings where r63.2 had one, its extreme case is a needle of 69 mm
+  with a 4 mm outline (2196 to 353 mm of thread). The cause, narrow parallel edges whose bands are narrowed on both sides, is not fixed:
+  a hairpin of 20 mm with 0.3 mm between its legs and a 4 mm band gets two bands of 0.3 mm (140 mm of thread instead of about
+  430, calculated). The thread of an outline still depends on its start point and direction in some shapes: a triangle of 25 × 1 mm with a 4 mm
+  band gets 364, 275 or 352 mm of thread depending on the corner it starts at, the same as in r63.2. The slanted rungs
+  on the closing edge of a rectangle, a house shape or a half circle are left as they were. In the same random test 645 of
+  3857 outlines differ from r63.2.
+- Wheels with wide spokes. The satin wedges leave splinters without thread: up to 0.068 mm² at six of 15 measured wheels, in
+  a review up to 0.27 mm² per wheel at usual band widths (largest single spot 0.02 mm²). At strongly curved wide spokes the
+  corners of the wedges stand up to 0.5 mm beyond the drawn line (24 strongly curved spokes: 11.8 mm of thread more than
+  0.3 mm outside the drawing). Stitches under 0.3 mm increase at 5 of 127 wheels (5 to 28 at 24 crossed spokes) and decrease
+  at 63. Three wheels have one trim more. The bands still overlap at the joint, calculated up to 0.75 mm deep with a 2.12 mm
+  band on an 80 mm wheel with spoke width 8 (not measured on stitches, the target of 0.3 mm is not reached), and the wedges
+  have no underlay. A wheel whose spokes are wider than its hub is stitched as in r63.2, every outline its own band, with the
+  trims of r63.2. All wheel numbers are from DST files in Chrome.
+- The hint about shapes that are stitched differently checks whether such a drawing means is set. It does not measure, so it
+  also appears where the stitched result hardly differs (a dashed line of 0.26 mm). An image alone gets no hint, the
+  embroidery view is empty then. The tick marks nothing for an image. The faults behind the hint are not fixed: still drawn
+  but not stitched are the decorations inside shapes, arrowheads, double lines and line effects, a texture is stitched as a
+  full area, a spiral always as a running stitch, an open line with a fill only as a line, and a wide outline in the fill
+  colour is missing.
+- Embroidery view. "Show all again" leaves shapes hidden that are hidden in the layers panel, without saying so. The notice
+  for designs over 100 × 100 mm goes by dimensions: a sheet format with the dimensions of a hoop, such as the square of
+  200 mm, counts as a hoop. There is no visible way to another random scatter any more, switching the option off and on gave
+  one before. The counts of hidden areas stay German after a language change while the view is open, as before.
+- Embroidery files. From 64 different colours the 63 threads do not suffice, and numbers repeat, also directly after each
+  other (255 colours: 4 places, before 6). The thread name on the machine can surprise: `#eeeeee` next to white becomes
+  "Flesh Pink", because the palette has no second light grey. A PES or PEC file with a wrong length field and without preview
+  images is refused. The shortened colour list of the viewer does not say that it is shortened. The thread colours of the viewer were checked by their values, not on the
+  picture.
+- Image tracer. The changed tracings of semi-transparent test images need more thread trims in three of four cases (17 to
+  24, 35 to 57, 14 to 22, measured at the build of the change), partly from parts that were missing before. A white card or
+  an app icon with transparent corners now brings its whole white area in colour mode, which is a large additional fill in
+  embroidery. The eye in the colour list hides it. A white opaque sign with dark translucent writing gives the sign with the
+  writing as holes in outline mode, where r63.2 gave the writing alone. White lines of 2 px with a dark blended edge stay
+  crumbs (344 in the test), a single opaque dark pixel prevents the recognition of a white logo, and of a white logo with a
+  strong shadow the shadow is traced. A file that is too large also removes the previous picture and a colour grouping made by
+  hand. In WebKit a test picture with a soft shadow gives 6 paths instead of 4.
+- Laser and export. The perforation covers dash patterns of imported paths. The dashed line styles of the app itself are
+  still refused by laser and DXF, and "SVG for laser" writes only the dash attribute for them. In the DXF a filled shape with
+  a dash pattern loses its contour on the area layer. The general DXF removes double edges only within one shape: the common
+  edge of two rectangles stands twice (40.2 mm double in a test), the laser dialog cuts it once. A filled open path whose end
+  lies 0.05 mm or more beside its start gets a cut of that length (0.06 mm in the test). More than 20 000 dashes are skipped
+  by the laser with a message. Curves that were only clicked shift by 0.15 to 0.27 mm when they are closed (not fixed). At a
+  closed curve with a line effect, short arcs in large shapes lie up to 0.070 mm beside the fill edge. DXF with text: a text
+  box up to about 163 × 163 mm works, a text of 227 × 100 mm still stops the export with a message, and for text on a ring
+  the advice in the message does not help. The laser dialog and the laser SVG keep their older, smaller limit. Not worked on:
+  parts of the same colour with a common edge are not separated for the laser, a shape inside a shape of the same colour
+  disappears, and white areas on colour are not cut out.
+- Editor. On touch devices a quick short drag at the rotation handle (under 12 px and under 300 ms) directly over a small
+  unselected shape (under 44 × 44 px on screen) selects that shape instead of rotating. r63.2 rotated there. Nothing is
+  changed or lost, and a slower or longer drag rotates. This is the price for small shapes staying selectable by a tap under
+  the larger hit areas. Not fixed: deleting a node and the arrow keys act on one side of a mirror pair only, pasting with
+  mirroring has no offset, "Smooth" and simplifying do not move connections along, and a text that already lost its path in
+  an older project stays invisible and can only be deleted in the layers panel. A rotated line from an older project gets no
+  connection at its visible end, and in a multiple selection the width field shows a wrong value for it (52.9 instead of
+  61.4 mm). A rectangle saved with radius value 8 keeps its shape and shows 6.3 mm. Text on a star still tangles at the end of
+  the spacing slider. The question before many mirror copies is a dialog of the browser. Text on the path of a mirror copy that is copied and
+  pasted with mirroring switched on stays attached to the old path on the same canvas and becomes ordinary text on another
+  canvas (r63.2 left a reference to nothing there). Dragging the corner handle of several selected rectangles still aligns the
+  stored values and not the visible roundings.
+- Keyboard. The settings of a shape are reached with Enter, not with Tab, and the name of the drawing area for assistive
+  technology does not mention Enter. With a coarse pointer (touch devices, also with a keyboard attached) the two buttons of
+  the stitch order are hidden and dragging stays the only way. All these buttons have the same name, there is no status
+  message after a move, and the buttons shorten the stitch type column (the full text is in the tooltip). Above 520 px window
+  height the stitch settings are still a slit of 18 px in the stacked layout (at 900 × 521 px, calculated to stay small up
+  to about 750 px), and a phone in landscape (812 × 375 px) is not usable. With the focus on the eye or the lock of a layer
+  row that is not selected, Delete still deletes the selected shape. Group rows of the layers cannot be opened with the
+  keyboard. In right-to-left languages arrow right opens the submenu. Focus handling in the dialogs is unchanged.
+- Translations. 102 proposed corrections are disputed and not built in, 7 of them rated high. 9 cells and about 37 old terms
+  in running text are left. The pattern names of the pattern generator stay German. The 22 new texts have one translation
+  and, in part, one reading. No translation was checked by a native speaker.
+
+How it was tested: every set of changes was reviewed by a session that did not write it, most of them a second time by
+reading after the review findings were built in. The merge of the twelve sets was reviewed by reading and by calculation:
+every line of every set is in the result exactly once, and no conflict was found. Because the last state of most sets had
+never run in a browser, four test sessions that wrote none of the changes then ran them in Chrome at the merged build against
+r63.2. Embroidery core: the fixed tests pass (slit test 13 of 13, connection test 21 of 21, the two tests of the embroidery
+changes 17 of 17 and 223 of 223, stitch matrix 3 of 3, satin band test 50 of 50). With the six switches of the three embroidery
+corrections the files of slit test, connection test and stitch matrix are byte-identical to r63.2 (7 of 7, 10 of 10, 84 of
+84), and switched singly, every changed file of these tests comes from the pull compensation. The 19 cases of the satin
+corrections behave as expected, 14 of them byte-identical to the build that their review had tested. The fill fuzz test
+against r63.2 reports no new severe finding with two random seeds of 600 areas each and with its 20 fixed cases, the stitch
+path fuzz test (3000 shapes) none against its reference.
+The wheel rework was built on the merged build and reviewed with 127 wheels measured in Chrome and 71 275 calculated ones,
+without an abort or an invalid number. With its three switches the files are byte-identical to the merged build in 33 of 33
+wheels of the review, and slit test and connection test are unchanged by it (7 of 7 and 10 of 10 files). The review found
+that a wheel whose spokes are wider than its hub lost the band on the root edge of its spokes. Such wheels now keep the path
+of r63.2: 25 of 25 are byte-identical to the build before the rework.
+Editor: the nine procedures for lines from older projects pass, a
+regression for small rotations on touch that a second reading had found is fixed, and the touch cases also ran in WebKit.
+Keyboard: 50 of 50 and 49 of 50 checks, see above, and one check in Firefox (Space on a line style tile). Laser, tracer and
+formats: the five procedures of the laser corrections ran for the first time and pass except for one target value (0.070
+instead of 0.05 mm at short arcs), 364 of 364 laser test files are byte-identical to the build of the change, and 28 of 28
+embroidery files of the laser cases are byte-identical to r63.2. The test of export and import (28 export cases, 9 round
+trips, 48 imports of foreign files) passes 210 of 217 checks, where r63.2 passes 207, and the 7 misses are known
+deviations of that test. Of its files 300 are identical to r63.2, 19 differ and 5 are new, each traced to one of the
+changes named above. A partial regression in Chrome at the merged build without
+the embroidery core (33 tests against r63.2) gave 803 identical files and 32 different ones. 16 of them are tracings of
+semi-transparent test images, 7 are the two cases with "Smooth edges" (laser test and paint bucket test), which are
+byte-identical to r63.2 with the smoothing switched off, and 9 were caused by a test that set the radius slider in pixels.
+With the test corrected these are identical (176 of 176). Four language checks failed on expected wordings that the
+corrections had changed on purpose. The expectations were updated.
+The first candidate was then checked by a different AI model that had seen none of the reviews. It read the changes, wrote
+test scripts, and these ran in Chrome against r63.2. It found two faults, both fixed in this release: the radius slider with
+a mixed selection (a rounding shrank while the slider was raised) and the PEC length field in the viewer. It withdrew a third
+finding after the browser run, and two further suspicions turned out to be older behaviour that r63.3 does not make worse
+(text on a mirror copy when pasting, a narrow satin triangle). A project saved with r63.2 loaded with identical shape data
+and gave an identical DST file in its sample. Its quota ended before it gave a release verdict. The two fixes were measured in
+Chrome (radius: 24 of 24 cases, viewer: 27 of 27 files) and read by a session that did not write them.
+Not checked: real Safari, a screen reader (no change in this release was heard with VoiceOver or NVDA), real touch devices
+(touch was emulated), real browser zoom (200 % was emulated by a half-size window), the menu key on Windows, a laser, CAD
+and embroidery programs, a stitch-out on a machine. Almost all measurements are from Chrome. Firefox ran one keyboard check
+and three tracer cases, WebKit the keyboard test, the touch cases and three tracer cases. The measurements named here were
+made at the merged build of the twelve sets. The six small corrections made afterwards were measured in Chrome only at
+their own build (54 of 54 checks, 17 of 17 embroidery files byte-identical), and the 14 aligned translation cells and the
+Enter key during a drag were not measured on their own. The numbers quoted with "at the build of the change" or "at an
+earlier build" were not measured again. Embroidery was compared in DST, in part in PES. The wording of the new hint was seen
+on the picture in six languages. The Italian and Portuguese stitch test cards were not exported. No project that uses
+several of the changed features together was saved, loaded and stitched.
+
+The full regression in Chrome, Firefox and WebKit against r63.2 (94 test runs, 1 hour 10 minutes, none failed, 13 known
+deviations of older tests) ran at the release build: 1995 output files are identical, 6 differ only in a time stamp, and
+103 differ as intended, each listed with its reason. 32 are tracings of the three semi-transparent test images with their
+projects and embroidery files (Chrome and WebKit; in WebKit the cat image now gives an embroidery file where the export was
+blocked before), 21 are the cases with "Smooth edges" in the laser test and the paint bucket test, 48 are embroidery files
+with a positive pull compensation (stitch matrix, slit test, connection test), and 2 are wheel files. No
+other file changed, and none of the expected changes was missing. No test that runs longer than 10 s took more than 1.5
+times as long as with r63.2. The same run at the first candidate had given the same 103 files. The two fixes made after it
+change no output file of the regression.
+
 ## 30 December 2026 — r63.2
 
 Release build `VT-20261228-local-r63.2`, byte-identical to the tested local file
