@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261231-local-r63.4 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20270101-local-r63.5 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -39800,7 +39800,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 291; /* [r63.5-unterlage-kurz] Unterlage an flachen Teilen neben einer Haarfuge mit fehlender Deckreihe bleibt */ /* [r63.5-unterlage-fuge] Unterlage endet an einer Fuge unter 0,2 mm, in die eine Deckreihe fällt, neben der fehlenden Reihe */ /* [r63.4-raute] Füllreihen an Berührstellen und schmalen Fugen geteilt */ /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 292; /* [r63.5-kandidat] */ /* [r63.5-unterlage-kurz] Unterlage an flachen Teilen neben einer Haarfuge mit fehlender Deckreihe bleibt */ /* [r63.5-unterlage-fuge] Unterlage endet an einer Fuge unter 0,2 mm, in die eine Deckreihe fällt, neben der fehlenden Reihe */ /* [r63.4-raute] Füllreihen an Berührstellen und schmalen Fugen geteilt */ /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -40637,6 +40637,7 @@ function _r60KeyAnhang(shape, st, params) {
   if (window._vtR634RauteAus) a += '|r634t0'; /* [r634-raute] Testschalter, siehe _r634ReiheTeilen. Für jede Stichart: Auch die geschlossene Satin-Fläche läuft über _calcFillStitchV7 */
   if (window._vtR635UnterlageFugeAus) a += '|r635u0'; /* [r635-unterlage-fuge] Testschalter, siehe _r634ReiheTeilen und _calcFillUnderlayStitch */
   if (window._vtR635UnterlageKurzAus) a += '|r635k0'; /* [r635-unterlage-kurz] Testschalter, siehe Mindestlänge der Unterlage in _calcFillStitchV7. Für jede Stichart wie oben */
+  if (window._vtR636DeckreiheAus) a += '|r636d0'; /* [r636-deckreihe] Testschalter, siehe _r636Deckreihe */
   if (st.type === 'fill') {
     if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
     if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
@@ -45953,7 +45954,7 @@ function _fillSafePullCompensation(pullComp, rowLength) {
    fallen (Durchsicht F2, Buchstabenform TVT). Formen ohne eine solche Lücke und Formen aus einem einzigen Teilpfad bleiben, wie sie waren.
    schritt = Abtastschrittweite der Reihen in Einheiten. Ausgangsstand mit window._vtR634RauteAus.
    deck = nur beim Rechnen der Unterlage: Reihenabstand der Deckschicht in Einheiten, sonst 0 (siehe [r635-unterlage-fuge] unten). */
-function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck) {
+function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck, deckDa) {
   if (window._vtR634RauteAus || !outline || !segs.length || !outline.some(function (p, i) { return i > 0 && p._subpathBreak; })) return segs;
   var reihen = [], i, k, R = null;
   for (i = 0; i < segs.length; i++) { if (!R || R.row !== segs[i].row) reihen.push(R = { row: segs[i].row, o: segs[i].sx * perpX + segs[i].sy * perpY, c: [] }); }
@@ -46006,7 +46007,7 @@ function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck
            k * Abstand + 0,0013 * Abstand (firstOffset und jitter in _scanSVGFillSegmentsV7, dort mitändern), t entlang der Unterlagereihe ist
            derselbe Wert. Ausgangsstand mit window._vtR635UnterlageFugeAus (deck ist dann 0). */
         var tz = tm; ulReihe = false;
-        if (deck > 0 && schmal && fremd) { var o635 = Math.floor((c[j + 1].t - deck * 0.0013) / deck) * deck + deck * 0.0013; if (o635 > c[j].t) { tz = o635; ulReihe = true; } }
+        if (deck > 0 && schmal && fremd) { var o635 = Math.floor((c[j + 1].t - deck * 0.0013) / deck) * deck + deck * 0.0013; if (o635 > c[j].t && !(deckDa && deckDa(o635, reihen[ri].o))) { tz = o635; ulReihe = true; } }
         /* Ende oder Anfang der Strecke an der Lücke oder in ihr (in ihr: Nach dem Teilen an einer Fuge beginnt das nächste Stück 0,1 mm hinter
            deren Mitte, bei einem Splitter unter 0,1 mm liegt das schon in der nächsten Fuge) */
         var endeAn = t1 >= c[j].t - 0.05 && t1 <= c[j + 1].t + 0.05, anfangAn = t0 >= c[j].t - 0.05 && t0 <= c[j + 1].t + 0.05;
@@ -46030,6 +46031,153 @@ function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck
     return out; }
   var out = lauf(false);
   return getrennt ? lauf(true) : out;
+}
+
+/* [r636-deckreihe] Haarfugen entlang der Reihen (O-614). Sucht je Deckreihe (offs = Lage quer zu den Reihen) die Strecken, auf denen die Reihe im
+   leeren Raum zwischen zwei VERSCHIEDENEN Teilpfaden läuft und dieser quer zur Reihe schmaler als 0,2 mm ist. Nur Geometrie des Umrisses.
+   Liefert je Reihe eine Liste { a, b (Anfang, Ende entlang der Reihe), P: [[t, U, D] …] (Abstand zur Kante oben und unten, oben = Richtung perp),
+   offen (ein Ende liegt dort, wo sich die Lücke auf 0,2 mm öffnet, statt an einer Kante oder am Ende eines Teils) }. Strecken unter 0,5 mm zählen
+   nicht, offene erst ab 3 mm: Sonst gälte jede Kerbe neben einem Berührpunkt (zwei Kreise, zwei Rauten) als Fuge. */
+function _r636Fugen(outline, dirX, dirY, perpX, perpY, offs) {
+  var w = _mm2px(0.2) - 1e-4, E = 1e-3, n = offs.length, nah = new Array(n), res = new Array(n), hit = _ensureFillPathHelper().indexedHit, i, k, r, s;
+  function drin(t, o) { var q = _fillPathWorldToLocal(perpX * o + dirX * t, perpY * o + dirY * t); return hit.contains(q.x, q.y); }
+  for (i = 1, k = 0; i < outline.length; i++) { if (outline[i]._subpathBreak) { k++; continue; }
+    var a = outline[i - 1], b = outline[i], ta = a.x * dirX + a.y * dirY, tb = b.x * dirX + b.y * dirY, pa = a.x * perpX + a.y * perpY, pb = b.x * perpX + b.y * perpY, h;
+    if (tb < ta) { h = ta; ta = tb; tb = h; h = pa; pa = pb; pb = h; }
+    if (!(tb - ta > E) || Math.abs(pb - pa) > tb - ta) continue; /* steiler als 45 Grad zur Reihe: keine Kante entlang der Reihe (sonst verschöbe die Rundung neben einer Ecke das Reihenende) */
+    var m = (pb - pa) / (tb - ta), lo = Math.min(pa, pb) - w, hi = Math.max(pa, pb) + w, u = 0, v = n;
+    while (u < v) { h = (u + v) >> 1; if (offs[h] < lo) u = h + 1; else v = h; }
+    for (; u < n && offs[u] <= hi; u++) for (s = -1; s <= 1; s += 2) { /* q(t) = Abstand der Kante von der Reihe auf der Seite s, davon das Stück mit 0 <= q <= w */
+      var q0 = s * (pa - offs[u]), qm = s * m, x0 = ta, x1 = tb;
+      if (Math.abs(qm) < 1e-9) { if (q0 < 0 || q0 > w) continue; }
+      else { var z0 = ta - q0 / qm, zw = ta + (w - q0) / qm; x0 = Math.max(x0, Math.min(z0, zw)); x1 = Math.min(x1, Math.max(z0, zw)); }
+      if (x1 - x0 > E) (nah[u] = nah[u] || []).push({ a: x0, b: x1, s: s, k: k, c: q0 - qm * ta, m: qm }); } }
+  for (r = 0; r < n; r++) { var N = nah[r]; if (!N || N.length < 2 || !N.some(function (e) { return e.k !== N[0].k; })) continue;
+    N.sort(function (p, q) { return p.a - q.a; });
+    var B = []; N.forEach(function (e) { B.push(e.a, e.b); }); B.sort(function (p, q) { return p - q; });
+    var aktiv = [], z = 0, L = [], cur = null;
+    for (i = 0; i + 1 < B.length; i++) { var x = B[i], y = B[i + 1]; if (y - x < 1e-6) continue;
+      while (z < N.length && N[z].a <= x + 1e-9) aktiv.push(N[z++]);
+      var mi = (x + y) / 2, U = null, D = null, qu = Infinity, qd = Infinity; aktiv = aktiv.filter(function (e) { return e.b > x + 1e-9; });
+      for (k = 0; k < aktiv.length; k++) { var e = aktiv[k], q = e.c + e.m * mi; if (e.s > 0) { if (q < qu) { qu = q; U = e; } } else if (q < qd) { qd = q; D = e; } }
+      if (!U || !D || U.k === D.k) continue;
+      var sx = U.c + D.c + (U.m + D.m) * x, sy = U.c + D.c + (U.m + D.m) * y; if (sx >= w && sy >= w) continue;
+      if (sx >= w) x += (y - x) * (sx - w) / (sx - sy); else if (sy >= w) y -= (y - x) * (sy - w) / (sy - sx);
+      if (y - x < 1e-6) continue; mi = (x + y) / 2;
+      if (drin(mi, offs[r]) || !drin(mi, offs[r] + U.c + U.m * mi + E) || !drin(mi, offs[r] - D.c - D.m * mi - E)) continue;
+      if (!cur || x - cur.b > 2e-6 || cur.kU !== U.k || cur.kD !== D.k) L.push(cur = { a: x, b: x, kU: U.k, kD: D.k, P: [] });
+      cur.P.push([x, U.c + U.m * x, D.c + D.m * x], [y, U.c + U.m * y, D.c + D.m * y]); cur.b = y; }
+    L = L.filter(function (f) { var p = f.P[0], q = f.P[f.P.length - 1], g = Infinity; f.P.forEach(function (c) { g = Math.min(g, c[1] + c[2]); }); g = Math.max(w - 0.01, g + _mm2px(0.01)); f.offen = p[1] + p[2] > g || q[1] + q[2] > g; /* am Ende bei 0,2 mm und dort weiter als an der engsten Stelle: Eine gleichbleibende Fuge von 0,198 mm ist nicht offen */ return f.b - f.a >= _mm2px(f.offen ? 3 : 0.5); });
+    if (L.length) res[r] = L; }
+  return res;
+}
+
+/* [r636-deckreihe] Lagen der Deckreihen quer zu den Reihen, dieselbe Rechnung wie in _scanSVGFillSegmentsV7 (firstOffset, jitter, abgestufter
+   Abstand), dort mitändern. */
+function _r636Lagen(spacing, endSpacing, minPerp, maxPerp) {
+  var offs = [], j = spacing * 0.0013, stufe = typeof endSpacing === 'number' && isFinite(endSpacing) && endSpacing > 0 && Math.abs(endSpacing - spacing) > 1e-4, c = Math.max(1e-6, maxPerp - minPerp);
+  for (var o = Math.ceil((minPerp - j) / spacing) * spacing + j; o <= maxPerp + spacing * 0.5;) { offs.push(o); o += stufe ? spacing + (endSpacing - spacing) * Math.max(0, Math.min(1, (o - minPerp) / c)) : spacing; }
+  return offs;
+}
+
+/* [r636-deckreihe] Nur für die Unterlage, sie wird vor der Deckschicht gerechnet: Wo legt _r636Deckreihe wirklich eine Strecke? Rechnet die Deckreihen mit
+   Fuge wie die Deckschicht (abtasten, teilen, rücken), die übrigen nicht. Eine erkannte Fuge allein genügt nicht: Scheitert das Rücken, fehlt die
+   Reihe weiter, und die Unterlage muss den Streifen decken. Dasselbe, wenn die Reihe zwar liegt, der Streifen aber offen bleibt (zusage in _r636Deckreihe).
+   Liefert je Reihe die Strecken [Anfang, Ende]. */
+function _r636Vorschau(shape, outline, dirX, dirY, perpX, perpY, offs, spacing, stitchLen, minDir, maxDir) {
+  var F = _r636Fugen(outline, dirX, dirY, perpX, perpY, offs), segs = [], alt = window.__vtEulerUnterlage;
+  F.forEach(function (L, r) { var p = offs[r] - spacing * 0.25; _scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, p, p, stitchLen, spacing).forEach(function (s) { s.row = r; segs.push(s); }); });
+  /* Ohne ein einziges Stück in der ganzen Form rückt die Deckschicht nichts. Meist trifft schon die erste Reihe */
+  if (!segs.length && !offs.some(function (o) { var p = o - spacing * 0.25; return _scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, p, p, stitchLen, spacing).length; })) return [];
+  window.__vtEulerUnterlage = false;
+  try { return _r636Deckreihe(_r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, Math.max(1.4, Math.min(spacing * 0.9, stitchLen * 0.35, 3.5)), 0), outline, dirX, dirY, perpX, perpY, offs, spacing, spacing, F)._r636Gelegt || []; }
+  finally { window.__vtEulerUnterlage = alt; }
+}
+
+/* [r636-deckreihe] O-614: Fällt eine Deckreihe in eine Haarfuge (unter 0,2 mm) zwischen zwei Teilen, fehlte sie, und die Nachbarreihen lagen doppelt
+   so weit auseinander. Jetzt bleibt sie, um höchstens 0,12 mm an den Rand eines der zwei Teile gerückt. In der Fuge selbst kann sie nicht
+   liegen: Die Materialprüfung (_fillFinalizeMaterialSteps) macht aus jedem Stich neben der Fläche einen Sprung. Drei Fälle je Strecke:
+   - Die Reihe läuft schräg von einem Teil in den anderen: Beide Stücke werden bis 0,1 mm vor die Mitte verlängert, das Ende rückt in den eigenen Teil.
+   - Nur an einem Ende schliesst ein Stück an: Dieses wird verlängert. Reicht der Platz nicht (Ende über 0,12 mm gerückt), entsprechend kürzer.
+   - Kein Stück schliesst an, oder beide gehören zum selben Teil (Insel im Loch): neue Strecke am Rand des näheren oder des anderen Teils.
+   Neue Enden an einer Fuge stehen 0,2 mm auseinander und tragen Marken wie in _r634ReiheTeilen (kein negativer Zugausgleich). Läuft nach
+   _r634ReiheTeilen, segs ist nach Reihe und Lage geordnet. Ausgangsstand mit window._vtR636DeckreiheAus. */
+function _r636Deckreihe(segs, outline, dirX, dirY, perpX, perpY, offs, spacing, kurz, fugen) {
+  /* MIN = kürzeste neue Strecke. kurz = Schwelle von _fillDropCoveredShortRows: Kürzere Reihen verwürfe der Filter gleich wieder (1e-6 gegen Rundung).
+     H = halber Abstand zweier Enden an der Fuge (wie in _r634ReiheTeilen). EPS = so weit liegt die Reihe im Teil statt genau auf der Kante.
+     MAX = grösste Verschiebung: Zur nächsten Reihe des Teils bleiben mindestens 0,14 mm, auf der Gegenseite höchstens der Abstand plus 0,12 mm */
+  if (!outline || (!segs.length && !fugen) || !outline.some(function (p, i) { return i > 0 && p._subpathBreak; })) return segs;
+  var F = fugen || _r636Fugen(outline, dirX, dirY, perpX, perpY, offs); if (!F.some(Boolean)) return segs;
+  var H = _mm2px(0.1), EPS = _mm2px(0.01), MAX = Math.min(_mm2px(0.12), spacing - _mm2px(0.14)), MIN = Math.max(_mm2px(0.4), kurz + 1e-6), ZU = _mm2px(0.43), ZUG = _mm2px(0.2), TOL = 0.05, marken = segs._r634Fugen || {}, neuMarken = {}, zeilen = new Array(offs.length), gelegt = new Array(offs.length), i, r, anders = false;
+  function tv(s, ende) { return ende ? s.ex * dirX + s.ey * dirY : s.sx * dirX + s.sy * dirY; }
+  function pv(s, ende) { return ende ? s.ex * perpX + s.ey * perpY : s.sx * perpX + s.sy * perpY; }
+  for (i = 0, r = 0; i < segs.length; i++) { var o0 = pv(segs[i], false); while (r + 1 < offs.length && offs[r] < o0 - 0.01) r++; (zeilen[r] = zeilen[r] || []).push(segs[i]); }
+  F.forEach(function (L, r) { var o = offs[r], Z = zeilen[r] || [], M = neuMarken[r] = [], G = gelegt[r] = [], zi = 0;
+    L.forEach(function (f) { var P = f.P, A = null, B = null, C = null;
+      function q(t, s) { var u = 0, v = P.length / 2 - 1, j; while (u < v) { j = (u + v) >> 1; if (P[2 * j + 1][0] < t) u = j + 1; else v = j; } j = 2 * u; var p = P[j], p2 = P[j + 1], c = s > 0 ? 1 : 2, g = p2[0] - p[0]; return g > 1e-9 ? p[c] + (p2[c] - p[c]) * (t - p[0]) / g : p[c]; }
+      while (zi < Z.length && tv(Z[zi], true) <= f.a + TOL) zi++; /* Fugen und Stücke einer Reihe sind aufsteigend: ein laufender Zeiger */
+      if (zi > 0) A = Z[zi - 1]; if (zi < Z.length) { if (tv(Z[zi], false) >= f.b - TOL) B = Z[zi]; else C = Z[zi]; }
+      if (C) return; /* die Strecke ist schon genäht */
+      var gA = A ? f.a - tv(A, true) : Infinity, gB = B ? tv(B, false) - f.b : Infinity;
+      /* Seite des Teils, zu dem das anschliessende Stück gehört: Dort schneidet die Reihe seine Kante, der Abstand ist null. 0 = kein Anschluss */
+      function seite(p, g) { return g > TOL ? 0 : p[1] < TOL ? 1 : p[2] < TOL ? -1 : 0; }
+      var sA = seite(P[0], gA), sB = seite(P[P.length - 1], gB);
+      function setze(s, ende, t, d) { var x = dirX * t + perpX * (o + d), y = dirY * t + perpY * (o + d); if (ende) { s.ex = x; s.ey = y; } else { s.sx = x; s.sy = y; } }
+      /* Liegt die Strecke (Lage d neben der Reihe) wirklich im Material? Sonst nichts nähen: Ein Splitter kann dünner sein als die Verschiebung, und
+         eine aufliegende Form zieht die Abtastung ab (_isPointInSVGFill), auch wenn der Umriss sie nicht ausspart. */
+      function drin(t, d) { return _isPointInSVGFill(dirX * t + perpX * (o + d), dirY * t + perpY * (o + d)); }
+      function frei(ta, da, te, de) { for (var n = Math.max(2, Math.ceil(Math.abs(te - ta) / _mm2px(0.015))), j = 0; j < n; j++) { var x = (j + 0.5) / n; if (!drin(ta + (te - ta) * x, da + (de - da) * x)) return false; } return true; }
+      /* Deckzusage an die Unterlage für die Strecke von t0 (um d0 gerückt) bis t1 (um d1 gerückt): nur das Stück, auf dem der Reihenabstand plus die
+         Verschiebung höchstens 0,43 mm ist. Auf der Gegenseite bleiben dann bei 0,35 mm Faden höchstens 0,08 mm Stoff. Darüber ist der Streifen trotz
+         der Reihe offen, und die Unterlage muss wenden wie ohne sie. Die Grenze liegt so, dass bei Reihenabstand 0,3 mm die Zusage immer gilt
+         (höchstens 0,42 mm) und ab 0,4 mm nur, wo die Reihe höchstens 0,03 mm rückt.
+         ZUG = 0,2 mm Zugabe, nur an einem Ende der Reihe: Der Faden reicht dort rund 0,18 mm weiter, und zwischen zwei Stücken einer schrägen Reihe
+         (Enden 0,2 mm auseinander) soll die Unterlage nicht wenden. An der gerechneten Grenze endet kein Faden, dort gibt es keine. Am Anschluss an
+         das vorhandene Stück gilt sie, solange dessen anderes Ende (e0) nicht selbst zu weit gerückt ist. Ohne Zugabe gemessen kaum besser
+         (80 Lagen, 30 mm lange Fuge, Reihe 0,3: 6,6 auf 3,4 mm offen). Was sich berührt, wird zu einer Strecke. */
+      function zusage(t0, d0, t1, d1, e0) { var g = ZU - spacing, z0 = e0 > g ? 0 : ZUG, z1 = ZUG, h; if (t1 < t0) { h = t0; t0 = t1; t1 = h; h = d0; d0 = d1; d1 = h; h = z0; z0 = z1; z1 = h; }
+        if (d0 > g && d1 > g) return; if (d1 > g) { t1 = t0 + (t1 - t0) * (g - d0) / (d1 - d0); z1 = 0; } else if (d0 > g) { t0 = t1 - (t1 - t0) * (g - d1) / (d0 - d1); z0 = 0; }
+        if (!(t1 > t0)) return; t0 -= z0; t1 += z1; while (G.length && G[G.length - 1][1] >= t0) { h = G.pop(); t0 = Math.min(t0, h[0]); t1 = Math.max(t1, h[1]); } G.push([t0, t1]); }
+      /* Ende einer gerückten Strecke: An einem schrägen oder runden Aussenrand liegt es neben der Reihe ausserhalb. Zurück bis ins Material, höchstens
+         0,3 mm in Richtung w, sonst null */
+      function rand(t, d, w) { if (drin(t, d)) return t; var u = t, v = t + w * _mm2px(0.3); if (!drin(v, d)) return null; for (var j = 0; j < 14; j++) { var m = (u + v) / 2; if (drin(m, d)) v = m; else u = m; } return v; }
+      /* Stück s über sein Ende hinaus bis te verlängern, das neue Ende rückt so weit in den eigenen Teil, dass die Sehne darin bleibt */
+      function verlaengern(s, ende, te, si) { var von = ende ? f.a : f.b, tf = tv(s, !ende), e0 = si * (pv(s, !ende) - o);
+        for (var teil = 1; teil > 0.3; teil -= 0.1) { var t = von + (te - von) * teil, d = 0; if (Math.abs(t - von) < MIN / 2) return false;
+          for (var j = 0; j <= P.length; j++) { var tj = j < P.length ? P[j][0] : t, an = (tj - von) / (t - von); if (!(an > 1e-3) || an > 1 + 1e-9) continue; d = Math.max(d, e0 + (q(tj, si) + EPS * an - e0) * (t - tf) / (tj - tf)); }
+          if (d <= MAX) { var tr = rand(t, si * d, ende ? -1 : 1), dv = e0 + (d - e0) * (von - tf) / (tr - tf); /* Gerade bis zum wirklichen Ende tr, wie setze sie ablegt */
+             if (tr === null || !frei(von, si * dv, tr, si * d)) return false; setze(s, ende, tr, si * d); if (t !== te || Math.abs(te - (ende ? f.b : f.a)) > 1e-6) M.push(tr); zusage(von, dv, tr, d, e0); anders = true; return true; } }
+        return false; }
+      /* neue Strecke am Rand des Teils auf der Seite si zwischen ta und te: das längste Stück, auf dem die Kante höchstens MAX entfernt ist */
+      function neu(si, ta, te) { var n = Math.max(1, Math.ceil((te - ta) / H)), von = null, best = null;
+        for (var j = 0; j <= n + 1; j++) { var t = ta + (te - ta) * Math.min(j, n) / n; if (j <= n && q(t, si) + EPS <= MAX) { if (von === null) von = t; if (!best || t - von > best.b - best.a) best = { a: von, b: t }; } else von = null; }
+        if (!best || best.b - best.a < MIN) return null;
+        var qa = q(best.a, si), qb = q(best.b, si), v = 0; P.forEach(function (p) { if (p[0] > best.a && p[0] < best.b) v = Math.max(v, p[si > 0 ? 1 : 2] - qa - (qb - qa) * (p[0] - best.a) / (best.b - best.a)); });
+        v += EPS; best.max = Math.max(qa, qb) + v; best.da = si * (qa + v); best.db = si * (qb + v); if (best.max > MAX + 1e-6) return null;
+        var ra = rand(best.a, best.da, 1), rb = rand(best.b, best.db, -1); if (ra === null || rb === null || rb - ra < MIN || !frei(ra, best.da, rb, best.db)) return null;
+        best.a = ra; best.b = rb; best.len = rb - ra; return best; }
+      if (sA && sB && sA !== sB) { var m = (f.a + f.b) / 2; verlaengern(A, true, m - H, sA); verlaengern(B, false, m + H, sB); return; }
+      /* Steht an einem Ende ein Stück des Nachbarteils näher als 0,2 mm, teilen sich beide den Platz wie an jeder Haarfuge: je 0,1 mm vor die Mitte */
+      var ta, te, mA, mB, cA, cB;
+      function platz(a, b) { mA = a; mB = b; cA = a ? (f.a + tv(A, true)) / 2 : 0; cB = b ? (f.b + tv(B, false)) / 2 : 0; ta = a ? Math.max(f.a, cA + H) : f.a; te = b ? Math.min(f.b, cB - H) : f.b; }
+      platz(gA < 2 * H && (!sA || sB === sA), gB < 2 * H && (!sB || sB === sA));
+      if (sA && !sB) { if (verlaengern(A, true, te, sA)) { if (mB) { setze(B, false, Math.max(tv(B, false), cB + H), pv(B, false) - o); M.push(tv(B, false)); } return; } }
+      else if (sB && !sA) { if (verlaengern(B, false, ta, sB)) { if (mA) { setze(A, true, Math.min(tv(A, true), cA - H), pv(A, true) - o); M.push(tv(A, true)); } return; } }
+      platz(gA < 2 * H, gB < 2 * H);
+      var oben = neu(1, ta, te), unten = neu(-1, ta, te), N = sA && sA === sB ? (sA > 0 ? unten : oben) : null;
+      if (!N || N.len < 0.6 * (f.b - f.a)) N = !oben ? unten : !unten ? oben : Math.abs(oben.len - unten.len) > H ? (oben.len > unten.len ? oben : unten) : oben.max < unten.max ? oben : unten;
+      if (!N) return;
+      var s = {}; setze(s, false, N.a, N.da); setze(s, true, N.b, N.db); Z.splice(zi, 0, s); zeilen[r] = Z; zusage(N.a, Math.abs(N.da), N.b, Math.abs(N.db), 0); anders = true;
+      if (mA) { if (N.a <= ta + 1e-6) M.push(N.a); setze(A, true, Math.min(tv(A, true), cA - H), pv(A, true) - o); M.push(tv(A, true)); }
+      if (mB) { if (N.b >= te - 1e-6) M.push(N.b); setze(B, false, Math.max(tv(B, false), cB + H), pv(B, false) - o); M.push(tv(B, false)); } }); });
+  segs._r636Gelegt = gelegt; if (!anders) return segs; /* gelegt = je Reihe die Strecken, die wirklich dazugekommen sind und den Streifen schliessen (für die Unterlage, siehe zusage) */
+  /* Reihennummern: Jede ganz neue Reihe schiebt die folgenden um eins weiter, die Marken wandern mit */
+  var out = [], mk = {}, letzte = -1, plus = 0; out._r634Fugen = mk; out._r636Gelegt = gelegt;
+  zeilen.forEach(function (Z, r) { if (!Z || !Z.length) return; var alt = null; Z.forEach(function (s) { if (s.row != null) alt = s.row; });
+    if (alt === null) { plus++; letzte++; } else letzte = alt + plus;
+    Z.forEach(function (s) { s.row = letzte; out.push(s); });
+    var M = ((alt === null ? null : marken[alt]) || []).concat(neuMarken[r] || []); if (M.length) mk[letzte] = M.sort(function (p, q) { return p - q; }); });
+  return out;
 }
 
 function _calcFillStitchV7(shape, opts) {
@@ -46114,7 +46262,22 @@ function _calcFillStitchV7(shape, opts) {
     var minDir = projBounds.minDir, maxDir = projBounds.maxDir;
     var minPerp = projBounds.minPerp, maxPerp = projBounds.maxPerp;
 
-    var allSegments = hasSVGPath ? _r634ReiheTeilen(_scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, minPerp, maxPerp, stitchLen, endSpacing), outline, dirX, dirY, perpX, perpY, Math.max(1.4, Math.min(spacing * 0.9, stitchLen * 0.35, 3.5)), opts && opts.r635DeckMM > 0 ? _mm2px(opts.r635DeckMM) : 0) : []; /* [r634-raute] vorletztes Argument = sampleStep aus _scanSVGFillSegmentsV7, dort mitändern. [r635-unterlage-fuge] letztes Argument: Reihenabstand der Deckschicht, nur die Unterlage setzt ihn (_calcFillUnderlayStitch) */
+    /* [r636-deckreihe] Deckschicht: Reihen, die in eine Haarfuge fallen, an deren Rand rücken (_r636Deckreihe, nach dem Teilen). Nur Stichart Füllung
+       und wie bei der Unterlage erst über 0,225 mm Reihenabstand: Darunter bleibt auch ohne die Reihe kein Streifen, und gerückt läge sie zu dicht.
+       Unterlage: Wo die Deckreihe damit vorhanden ist, darf _r634ReiheTeilen nicht mehr um eine fehlende Reihe wenden (_r636Da). Die Wende läge
+       sonst genau unter und neben der gerückten Reihe (12 flache Stapel, acht Lagen: Unterlage auf fertiger Deckschicht 0 auf 204 Stiche), und
+       flache Teile bekämen nur an solchen Lagen Unterlage. Die zwei Regeln [r635-unterlage-fuge] und [r635-unterlage-kurz] gelten überall dort
+       weiter, wo keine Reihe gelegt wurde oder der Streifen trotz der Reihe offen bleibt: zu kurze oder sich öffnende Fugen, Reststücke langer,
+       kaum schräger Fugen, gescheitertes Rücken und Reihenabstände ab rund 0,35 mm (zusage in _r636Deckreihe). Ohne sie blieben dort bis
+       37 mm Streifen offen (zwei Teile 40 mm lang, acht Lagen). Nicht entfernen. */
+    /* [r63.5] Nicht für Formen aus dem Nachzeichner (svgTraceAffineVersion 1), sie rechnen wie r63.4: In der Fuge zwischen zwei Teilen einer Farbe
+       kann dort ein dünner Strich einer anderen Farbe liegen, und die gerückte Reihe stickte darüber (Katze in WebKit, Strich 0,1 mm). */
+    var _r636An = hasSVGPath && shape.svgTraceAffineVersion !== 1 && !window._vtR636DeckreiheAus && !window._vtR634RauteAus && !!(st && st.type === 'fill'), _r636Ul = !!(opts && opts.unifyWithUnderlay === false), _r636Da = null;
+    if (_r636An && _r636Ul && opts.r635DeckMM > 0) { var _r636g = null, _r636s = _mm2px(opts.r635DeckMM), _r636o = _r636Lagen(_r636s, _r636s, minDir, maxDir);
+      _r636Da = function (o, t) { if (!_r636g) _r636g = _r636Vorschau(shape, outline, -perpX, -perpY, dirX, dirY, _r636o, _r636s, _mm2px(params.stitchLength || 3), -maxPerp, -minPerp);
+        var L = _r636g[Math.round((o - _r636o[0]) / _r636s)], u = 0, v = L ? L.length : 0; while (u < v) { var m = (u + v) >> 1; if (L[m][1] < -t) u = m + 1; else v = m; } return !!L && u < L.length && L[u][0] <= -t; }; }
+    var allSegments = hasSVGPath ? _r634ReiheTeilen(_scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, minPerp, maxPerp, stitchLen, endSpacing), outline, dirX, dirY, perpX, perpY, Math.max(1.4, Math.min(spacing * 0.9, stitchLen * 0.35, 3.5)), opts && opts.r635DeckMM > 0 ? _mm2px(opts.r635DeckMM) : 0, _r636Da) : []; /* [r634-raute] vorletztes Argument = sampleStep aus _scanSVGFillSegmentsV7, dort mitändern. [r635-unterlage-fuge] letztes Argument: Reihenabstand der Deckschicht, nur die Unterlage setzt ihn (_calcFillUnderlayStitch) */
+    if (_r636An && !_r636Ul && Math.min(rowSpacingMM, endRowSpacingMM) > 0.225) allSegments = _r636Deckreihe(allSegments, outline, dirX, dirY, perpX, perpY, _r636Lagen(spacing, endSpacing, minPerp, maxPerp), Math.min(spacing, endSpacing), spacing);
     var _r634Fugen = allSegments._r634Fugen || null; /* [r634-fuge] Reihenenden an Fugen unter 0,2 mm, je Reihe ihre Lage entlang der Reihe (siehe _r634ReiheTeilen) */
     var usedSVGScanSegments = !!allSegments.length;
     if (!allSegments.length) {
@@ -69621,6 +69784,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2027-01-01', t:'VT-20270101-local-r63.5', c:null},
     {d:'2026-12-31', t:'VT-20261231-local-r63.4', c:null},
     {d:'2026-12-30', t:'VT-20261230-local-r63.3', c:null},
     {d:'2026-12-28', t:'VT-20261228-local-r63.2', c:null},
