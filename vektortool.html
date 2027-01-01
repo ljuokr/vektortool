@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20261230-local-r63.3 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20261231-local-r63.4 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -8519,8 +8519,18 @@ function applyTf(pt, tf) {
    (h1/h2 sind relative Deltas). Die Griff-Endpunkte werden als Punkte
    transformiert und wieder als Delta zum transformierten Anker abgelegt -
    so bleiben Spiegelungen/Rotationen der Vorschau korrekt. */
+/* [r63.4] Knotenart aus dem SVG-Import und dem Auftrennen mitnehmen. svgOutCommand sagt, ob vom Knoten eine Kurve ('C') oder eine
+   Gerade ('L') ausgeht, svgNodeExact kennzeichnet den Knoten als genau übernommen. Beides hängt nicht an der Lage und bleibt unter
+   jeder Spiegelung gleich (Bögen sind beim Import schon Kurven, es gibt keine Drehrichtung zu wenden). Ohne die Felder zeichnete
+   _buildExactTracerNodeSubpath Geraden: Eine importierte Kurve wurde beim Einfügen mit Spiegelung zum Vieleck, die Griffe blieben
+   ungenutzt. Gezeichnete Formen tragen die Felder nicht, für sie ändert sich nichts. */
+function _vtKnotenArt(np, pt) {
+  if (pt.svgNodeExact) np.svgNodeExact = true;
+  if (pt.svgOutCommand !== undefined) np.svgOutCommand = pt.svgOutCommand;
+  return np;
+}
 function applyTfWithHandles(pt, tf) {
-  var np = applyTf(pt, tf);
+  var np = _vtKnotenArt(applyTf(pt, tf), pt);
   if (pt.h1x !== undefined) {
     var e1 = applyTf({x: pt.x + pt.h1x, y: pt.y + pt.h1y}, tf);
     np.h1x = e1.x - np.x; np.h1y = e1.y - np.y;
@@ -8567,6 +8577,21 @@ function inverseTf(pt, tf) {
   if (_tl) { _tp = _vtTfRot({x: x, y: y}, tf, _tl); x = _tp.x; y = _tp.y; } /* [r51-spiegel] */
   return {x: x, y: y};
 }
+/* [r63.4] Gegenstück zu applyTfWithHandles: Knoten samt Kurvengriffen zurückrechnen. Die Griffenden gehen als Punkte durch inverseTf
+   und liegen danach wieder als Abstand zum Knoten. h1 bleibt Ausgang und h2 Eingang, weil eine Spiegelung die Reihenfolge der Knoten
+   nicht ändert. Ohne das verlor Einfügen mit Spiegelung die Griffe, die Kurve fiel auf die gerechnete Glättung zurück. */
+function inverseTfWithHandles(pt, tf) {
+  var np = _vtKnotenArt(inverseTf(pt, tf), pt);
+  if (pt.h1x !== undefined) {
+    var e1 = inverseTf({x: pt.x + pt.h1x, y: pt.y + pt.h1y}, tf);
+    np.h1x = e1.x - np.x; np.h1y = e1.y - np.y;
+  }
+  if (pt.h2x !== undefined) {
+    var e2 = inverseTf({x: pt.x + pt.h2x, y: pt.y + pt.h2y}, tf);
+    np.h2x = e2.x - np.x; np.h2y = e2.y - np.y;
+  }
+  return np;
+}
 /* [r51-spiegel] Drehung (Grad) einer parametrischen Form (Rechteck, Ellipse, Stern, Text …) nach einer Spiegelung
    mit Neigung. Nur der Mittelpunkt wird transformiert, die Form selbst über rotation. Konvention wie r50: eine
    Spiegelung macht aus r im ungeneigten System -r. Im geneigten System: r -> 2*Neigung - r, Achsspiegelung
@@ -8606,6 +8631,20 @@ function _vtR633VieleKopien(anzahl) {
   _vtR633KopienNein = Date.now();
   return false;
 }
+/* [r63.5 O-558] SVG-Pfad ohne Knoten (Bildnachzeichner, Farbeimer): Die Form steckt allein in svgD, darum trägt der Rahmen
+   Spiegelung und Drehung über flipX, flipY und rotation, wie bei «Horizontal spiegeln» (mirrorShapeAboutAxis). abb ist applyTf oder
+   inverseTf. Jede Spiegelart ist eine Drehung mit oder ohne Spiegelung: Abbildung = Drehung um w nach Umklappen (kx, ky), w liegt
+   zwischen -90 und 90 Grad. Umklappen kehrt einen schon vorhandenen Winkel um, wenn nur eine Richtung klappt. */
+function _vtNurPfadform(s) { return s.type === 'svgpath' && !(s.points && s.points.length); }
+function _vtPfadformAbbilden(s, abb) {
+  var o = abb({x: 0, y: 0}), ex = abb({x: 1, y: 0}), ey = abb({x: 0, y: 1});
+  var a = ex.x - o.x, b = ex.y - o.y, det = a * (ey.y - o.y) - b * (ey.x - o.x);
+  var kx = a < 0, ky = (det < 0) !== kx;
+  var w = Math.round(Math.atan2(kx ? -b : b, Math.abs(a)) / DEG * 1e9) / 1e9; /* Rechenrest unter 1e-9 Grad weg, sonst bliebe rotation ungleich 0 */
+  if (kx) s.flipX = !s.flipX;
+  if (ky) s.flipY = !s.flipY;
+  if (w || (kx !== ky && s.rotation)) s.rotation = normalizeAngleDeg(w + (kx !== ky ? -1 : 1) * (s.rotation || 0));
+}
 function addShapeWithMirror(base, previewKey, ohneSpiegel) {
   if (previewKey) base = _vtDeepClone(base);
   normalizeShapeSchema(base);
@@ -8643,7 +8682,8 @@ function addShapeWithMirror(base, previewKey, ohneSpiegel) {
     // For flipped transforms, negate rotation (single-axis flip mirrors rotation)
     var flipCount = ((tf.sx||1) < 0 ? 1 : 0) + ((tf.sy||1) < 0 ? 1 : 0)
                   + ((tf.gsx||1) < 0 ? 1 : 0) + ((tf.gsy||1) < 0 ? 1 : 0);
-    if (tf.tiltAngle || tf.mirAxisAngle != null) { /* [r51-spiegel] geneigte Achse */
+    if (_vtNurPfadform(s)) _vtPfadformAbbilden(s, function(p) { return applyTf(p, tf); }); /* [r63.5 O-558] */
+    else if (tf.tiltAngle || tf.mirAxisAngle != null) { /* [r51-spiegel] geneigte Achse */
       if (!(s.points && s.points.length)) s.rotation = _vtMirTiltRot(s.rotation || 0, tf);
       else if ((flipCount + (tf.mirAxisAngle != null ? 1 : 0)) % 2 === 1 && s.rotation) s.rotation = -s.rotation;
       if (s.points && s.points.length >= 2 && !s.rotation && s.x !== undefined && (_vtTfTilt(tf) || tf.mirAxisAngle != null)) { var tbb = vertsBBox(s.points); s.x = tbb.x; s.y = tbb.y; s.w = tbb.w; s.h = tbb.h; }
@@ -9415,7 +9455,8 @@ function _enableSvgPathNodeEditing(s) {
   if (!flatPoints.length || !metas.length) return false;
   s.points = flatPoints;
   s.svgNodeSubpaths = metas;
-  if (exact) { s.svgNodeExact=true; s.rotation=0; }
+  if (exact) s.svgNodeExact=true;
+  s.rotation=0; /* [r63.5] der Winkel steckt schon in den Knoten (_mapSvgPathPointFromSource), Farbeimer-Flächen drehten sonst beim Knotenwerkzeug doppelt */
   s.svgNodeSmooth = /[CSQTcsqt]/.test(s.svgD || '');
   s.svgEditable = true;
   s.closed = true;
@@ -18888,10 +18929,20 @@ function pasteClipboard() {
   }
   selIds.clear();
   selId = null;
-  var _cgmP = {}, _verwP = []; /* [r52-fixreview] */
+  var _cgmP = {}, _verwP = [], _basisP = {}; /* [r52-fixreview] */
+  /* [r63.4] Familien einmal sammeln: je gid die Basisteile, je Kopie ihre Stelle unter den Teilen mit gleicher Nummer. Vorher suchte
+     jede Kopie die ganze Zwischenablage ab, der Aufwand wuchs im Quadrat. Gleiche Auswahl wie zuvor (Map vergleicht wie ===). */
+  var _famP = new Map(), _stelleP = [];
+  if (hasMirror) clipboard.forEach(function(o, fi) {
+    var f = _famP.get(o.gid); if (!f) _famP.set(o.gid, f = { basis: [], zahl: new Map() });
+    if (o.mirrorIndex > 0) { _stelleP[fi] = f.zahl.get(o.mirrorIndex) || 0; f.zahl.set(o.mirrorIndex, _stelleP[fi] + 1); }
+    else f.basis.push(o);
+  });
   for (var i = 0; i < clipboard.length; i++) {
-    /* [r63.3 E12] Mit Spiegeln entstehen die Kopien neu: eine mitkopierte Spiegelkopie ergab sonst jede Form doppelt */
-    if (hasMirror && clipboard[i].mirrorIndex > 0 && clipboard.some(function(o) { return o.gid === clipboard[i].gid && !(o.mirrorIndex > 0); })) continue;
+    /* [r63.3 E12] Mit Spiegeln entstehen die Kopien neu: eine mitkopierte Spiegelkopie ergab sonst jede Form doppelt.
+       [r63.4 O-544] Die übersprungene Kopie gilt als ihre Basis (gleiche Stelle unter den Teilen der Familie): _basisP merkt, welche. */
+    var _basP = hasMirror && clipboard[i].mirrorIndex > 0 ? _famP.get(clipboard[i].gid).basis : [];
+    if (_basP.length) { _basisP[clipboard[i].id] = (_basP[_stelleP[i]] || _basP[0]).id; continue; }
     var ns = _vtDeepClone(clipboard[i]);
     ns.id = mkId(); ns.gid = _vtCopyGid(_cgmP, clipboard[i].gid);
     if (ns.groupId) ns.groupId = groupIdMap[ns.groupId]; if (ns.groupStack) ns.groupStack = ns.groupStack.map(function(g){ return groupIdMap[g] || (groupIdMap[g] = mkId()); }); /* innere Gruppen der Kopie eigenstaendig */
@@ -18915,7 +18966,7 @@ function pasteClipboard() {
       if (ns.mirrorTf) {
         if (ns.points) {
           for (var mi = 0; mi < ns.points.length; mi++) {
-            ns.points[mi] = inverseTf(ns.points[mi], ns.mirrorTf);
+            ns.points[mi] = inverseTfWithHandles(ns.points[mi], ns.mirrorTf); /* [r63.4] Kurvengriffe mit zurückrechnen */
           }
         }
         if (ns.x !== undefined && ns.w !== undefined) {
@@ -18923,7 +18974,17 @@ function pasteClipboard() {
           ns.x = basePt.x - ns.w/2;
           ns.y = basePt.y - ns.h/2;
         }
-        if (ns.mirrorIndex > 0) ns.rotation = 0; /* [r63.3 E12] jede gezeichnete Form trägt mirrorTf, nur Kopien haben einen gerechneten Winkel */
+        /* [r63.3 E12] jede gezeichnete Form trägt mirrorTf, nur Kopien haben einen gerechneten Winkel.
+           [r63.4] Wo der Winkel der Kopie nur der Winkel der Basis mit oder ohne Vorzeichenwechsel ist, wird er zurückgerechnet statt
+           gelöscht: Eine einzeln kopierte Kopie einer gedrehten Form verlor sonst ihren Winkel. Das gilt für Formen mit Punkten immer
+           und für Formen ohne Punkte, solange die Abbildung nur spiegelt und verschiebt (so setzt ihn addShapeWithMirror: Vorzeichen
+           wechselt bei ungerader Zahl Spiegelungen). Formen ohne Punkte bei Radial und geneigter Achse wie bisher (Winkel 0). */
+        if (_vtNurPfadform(ns)) { var _tfN = ns.mirrorTf; _vtPfadformAbbilden(ns, function(p) { return inverseTf(p, _tfN); }); } /* [r63.5 O-558] */
+        else if (ns.mirrorIndex > 0) {
+          var _tfP = ns.mirrorTf, _ungP = ((_tfP.sx || 1) < 0 ? 1 : 0) + ((_tfP.sy || 1) < 0 ? 1 : 0) + ((_tfP.gsx || 1) < 0 ? 1 : 0) + ((_tfP.gsy || 1) < 0 ? 1 : 0) + (_tfP.mirAxisAngle != null ? 1 : 0);
+          var _nurVorzeichenP = (ns.points && ns.points.length) || (!_tfP.angle && !_tfP.tiltAngle && _tfP.mirAxisAngle == null);
+          ns.rotation = _nurVorzeichenP && ns.rotation ? (_ungP % 2 ? -ns.rotation : ns.rotation) : 0;
+        }
         ns.mirrorTf = null;
         ns.mirrorIndex = 0;
       }
@@ -18935,6 +18996,9 @@ function pasteClipboard() {
       }
     }
   }
+  /* [r63.4 O-544] Pfadtext an einer übersprungenen Spiegelkopie hing nach dem Einfügen am alten Pfad (selbe Fläche) oder wurde zu
+     gewöhnlichem Text (neue Fläche). Jetzt wie Text an der Basis: Die k-te Textkopie sitzt auf der k-ten neuen Kopie des Pfads. */
+  _verwP.forEach(function(p) { if (p.neu.type === 'text' && p.neu.onPath && _basisP[p.neu.pathId]) p.neu.pathId = _basisP[p.neu.pathId]; });
   _vtKopieVerweise(_verwP); /* [r63.3 E5/E8] */
   // shift clipboard for next paste (only without mirrors)
   if (!hasMirror) {
@@ -39736,7 +39800,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 288; /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 291; /* [r63.5-unterlage-kurz] Unterlage an flachen Teilen neben einer Haarfuge mit fehlender Deckreihe bleibt */ /* [r63.5-unterlage-fuge] Unterlage endet an einer Fuge unter 0,2 mm, in die eine Deckreihe fällt, neben der fehlenden Reihe */ /* [r63.4-raute] Füllreihen an Berührstellen und schmalen Fugen geteilt */ /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -40570,6 +40634,9 @@ window._stitchRecalcAllChunkedAsync = async function(progressCb, shouldCancel) {
 function _r60KeyAnhang(shape, st, params) {
   var a = '';
   if (!window._vtR62FugeAus && window._vtR61Fuge !== false && st.type !== 'running' && st.type !== 'bean') a += '|fg2' + (Number(window._vtR61FugeSpitze) || '') + ':' + (Number(window._vtR61FugeMinWinkel) || '') + (window._vtR62FugeStartAlt ? ':sa' : ''); /* [r61-fuge] [r62-fuge] Fuge an spitzen Ecken, ab r62 Standard. Ausgeschaltet bleibt der Schluessel wie r61.1 */
+  if (window._vtR634RauteAus) a += '|r634t0'; /* [r634-raute] Testschalter, siehe _r634ReiheTeilen. Für jede Stichart: Auch die geschlossene Satin-Fläche läuft über _calcFillStitchV7 */
+  if (window._vtR635UnterlageFugeAus) a += '|r635u0'; /* [r635-unterlage-fuge] Testschalter, siehe _r634ReiheTeilen und _calcFillUnderlayStitch */
+  if (window._vtR635UnterlageKurzAus) a += '|r635k0'; /* [r635-unterlage-kurz] Testschalter, siehe Mindestlänge der Unterlage in _calcFillStitchV7. Für jede Stichart wie oben */
   if (st.type === 'fill') {
     if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
     if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
@@ -45875,6 +45942,96 @@ function _fillSafePullCompensation(pullComp, rowLength) {
   return Math.max(pullComp, -(rowLength-retained)/2);
 }
 
+/* [r634-raute] Die Reihen-Abtastung prüft die Fläche in Schritten von mindestens 1,4 Einheiten (rund 0,37 mm). Eine schmalere Lücke zwischen zwei
+   Teilflächen, wie sie neben einer Berührstelle liegt, fällt je nach Lage zwischen zwei Proben. Die Strecke läuft dann über beide Teile,
+   _fillSegmentsByDisjointRegion ordnet sie nach ihrer Mitte einem einzigen (oder, liegt die Mitte in der Lücke, einem fremden) Teil zu, und im
+   anderen Teil fehlt die Reihe. Darum jede Strecke an den genauen Schnitten mit dem Umriss teilen, wo die Lücke zwischen zwei verschiedenen
+   Teilpfaden liegt und die Zeichnung sie bestätigt. Hat eine Form in einer Reihe eine solche Lücke zwischen zwei Teilpfaden, schmaler als die
+   Abtastschrittweite (gleich ob die Abtastung sie getroffen hat oder nicht), werden dort in einem zweiten Durchgang auch die übersprungenen
+   Kerben und Schlitze desselben Teilpfads geteilt: Solange die Teile über durchlaufende Reihen zusammenhingen, plante der Zellplaner die
+   ganze Form und behielt die Reihen über einer Kerbe. Getrennt geht jeder Teil durch die Planung je Region, und die lässt solche Reihen
+   fallen (Durchsicht F2, Buchstabenform TVT). Formen ohne eine solche Lücke und Formen aus einem einzigen Teilpfad bleiben, wie sie waren.
+   schritt = Abtastschrittweite der Reihen in Einheiten. Ausgangsstand mit window._vtR634RauteAus.
+   deck = nur beim Rechnen der Unterlage: Reihenabstand der Deckschicht in Einheiten, sonst 0 (siehe [r635-unterlage-fuge] unten). */
+function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck) {
+  if (window._vtR634RauteAus || !outline || !segs.length || !outline.some(function (p, i) { return i > 0 && p._subpathBreak; })) return segs;
+  var reihen = [], i, k, R = null;
+  for (i = 0; i < segs.length; i++) { if (!R || R.row !== segs[i].row) reihen.push(R = { row: segs[i].row, o: segs[i].sx * perpX + segs[i].sy * perpY, c: [] }); }
+  for (i = 1, k = 0; i < outline.length; i++) { if (outline[i]._subpathBreak) { k++; continue; }
+    var a = outline[i - 1], b = outline[i], pa = a.x * perpX + a.y * perpY, pb = b.x * perpX + b.y * perpY, lo = Math.min(pa, pb), hi = Math.max(pa, pb), u = 0, v = reihen.length;
+    if (!(hi > lo)) continue;
+    while (u < v) { var m = (u + v) >> 1; if (reihen[m].o < lo) u = m + 1; else v = m; }
+    for (; u < reihen.length && reihen[u].o < hi; u++) { var f = (reihen[u].o - pa) / (pb - pa); reihen[u].c.push({ t: (a.x + (b.x - a.x) * f) * dirX + (a.y + (b.y - a.y) * f) * dirY, k: k }); } }
+  /* Die zwei neuen Enden bleiben mindestens 0,2 mm auseinander (H je Seite ab der Lückenmitte): Näher beieinander hält die Entstapelung sie für
+     dasselbe Nadelloch und wirft das Reihenende eines Teils weg. Ein Stück, das dabei auf nichts schrumpft, entfällt. */
+  var E = 1e-3, H = _mm2px(0.1), S = schritt > 0 ? schritt : 1.4, hit = _ensureFillPathHelper().indexedHit, ox, oy, getrennt = false, unterlage = !!window.__vtEulerUnterlage;
+  for (i = 0; i < reihen.length; i++) reihen[i].c.sort(function (p, q) { return p.t - q.t; });
+  /* Die Lücke nur gegen die Füllfläche selbst prüfen (derselbe Pfad wie der Umriss, bei bereinigter Fläche also schon ohne die abgezogenen
+     oberen Formen), nicht mit _isPointInSVGFill, das aufliegende Formen ein zweites Mal abzieht: Die Schnitte kommen aus dem Umriss. Sonst galt
+     eine schmale aufliegende Form in der Mitte zweier überlappender Teilpfade als Lücke, und die Reihe fiel über die ganze Überlappung weg. */
+  function drin(t) { var q = _fillPathWorldToLocal(ox + dirX * t, oy + dirY * t); return hit.contains(q.x, q.y); }
+  /* [r634-fuge] Enden an einer Fuge unter 0,2 mm: mittig zur Fuge, 0,2 mm auseinander, und so sollen sie in der Stickdatei stehen. Der negative
+     Zugausgleich nähme jedem Ende nochmals seinen Wert weg (mit -0,1 lagen die Enden 0,4 mm auseinander, ein Stoffstreifen entlang der ganzen Fuge,
+     wo r63.3 geschlossen war). Darum merkt sich die Funktion diese Enden je Reihe (Lage entlang der Reihe), _calcFillStitchV7 lässt sie beim
+     negativen Zugausgleich aus. Ab 0,2 mm ist es eine gezeichnete Lücke: Enden an den Kanten, Zugausgleich wie an jedem Rand. */
+  function lauf(kerben) { var out = [], ri = 0, p = 0, marken = {}, ulReihe = false, haar = false, ganz = false; out._r634Fugen = marken;
+    /* Marken der Unterlage nur an einer Fuge mit fehlender Deckreihe ([r635-unterlage-fuge] unten), sonst behält sie ihren Abzug */
+    function merke(row, t) { if (!unterlage || ulReihe) (marken[row] = marken[row] || []).push(t); }
+    for (var n = 0; n < segs.length; n++) { var s = segs[n]; while (reihen[ri].row !== s.row) { ri++; p = 0; }
+      var c = reihen[ri].c, t0 = s.sx * dirX + s.sy * dirY, t1 = s.ex * dirX + s.ey * dirY; ox = perpX * reihen[ri].o; oy = perpY * reihen[ri].o; haar = false; /* [r635-unterlage-kurz] Beginnt das nächste Stück an einer Fuge mit fehlender Deckreihe (ulReihe), vor der das vorige Stück endet? ganz = das letzte Stück der vorigen Strecke steht in out */
+      /* Schnitte und Strecken einer Reihe sind beide aufsteigend sortiert: Ein laufender Zeiger überspringt die Schnitte vor der Strecke, und
+         hinter ihrem Ende bricht die Schleife ab. Ohne das lief jede Strecke die ganze Schnittliste der Reihe ab (quadratisch bei vielen Teilen). */
+      while (p + 1 < c.length && c[p + 1].t < t0 - 0.05) p++;
+      for (var j = p; j + 1 < c.length && t1 > t0 && c[j].t <= t1 + 0.05; j++) { if (!kerben && c[j].k === c[j + 1].k) continue;
+        var ta = c[j].t - E, tb = c[j + 1].t + E, tm = (c[j].t + c[j + 1].t) / 2, rand = c[j].t <= t0 + 0.05 || c[j + 1].t >= t1 - 0.05, fremd = c[j].k !== c[j + 1].k;
+        /* Breite der Lücke = Abstand der zwei Schnitte selbst. ta und tb liegen je E im Material (für die Innenproben), mit ihnen gemessen lag
+           die Grenze bei 0,19947 statt 0,2 mm, und eine Fuge von 0,1999 mm bekam keine Marken (zweite Prüfung R3-1, dasselbe an der
+           Abtastschrittweite R3-2). G (0,0001 Einheiten = 0,00003 mm) hält eine gezeichnete Lücke von genau 0,2 mm an jeder Lage auf derselben
+           Seite, sie gilt wie bisher als gezeichnete Lücke: Pfaddaten mit fünf Nachkommastellen lassen die Breite um 0,00001 Einheiten schwanken,
+           ohne G (oder mit 1e-6) bekam dieselbe Zeichnung je nach Lage Marken oder keine. Pfade mit zwei oder drei Nachkommastellen
+           (bereinigte Fläche unter aufliegenden Formen) schwanken stärker als jeder sinnvolle Abzug. */
+        var breit = c[j + 1].t - c[j].t, G = 1e-4, schmal = breit < 2 * H - G;
+        /* [r635-unterlage-fuge] Nur Unterlage (deck > 0), ihre Reihen liegen quer zu den Deckreihen. Fällt eine Deckreihe in eine Fuge unter
+           0,2 mm, fehlt sie dort, und die zwei Nachbarreihen liegen doppelt so weit auseinander. In r63.3 lagen die Wenden der Unterlage an den
+           Fugenkanten und deckten den Streifen. Hier geteilt, auf die Fugenmitte gerichtet und um den Zugausgleich gekürzt endete die Unterlage
+           beidseits 0,2 mm vor der Fugenmitte, der Streifen blieb offen (zwei Rechtecke übereinander, Fuge 0,1 mm, acht Lagen: 0 auf 38 mm
+           Stoff). Darum stehen die zwei Enden an einer solchen Fuge 0,1 mm vor und hinter der fehlenden Deckreihe statt der Fugenmitte (nie über
+           die eigene Kante hinaus), und der Zugausgleich lässt sie stehen (Marke). Bei Reihenabstand 0,3 mm und einer Fuge in Reihenrichtung
+           deckt der Faden einer Wende den Streifen damit bis auf 0,05 mm, und die nächste Deckreihe des Nachbarteils ist 0,4 mm entfernt.
+           Beides gilt nur dort: Bei grösserem Reihenabstand bleibt mehr Stoff (0,4 mm: 0,155 mm, besser als ohne die Regel, aber nicht zu),
+           an schrägen Fugen liegt die nächste Reihe des Nachbarteils näher (gemessen rund 0,17 mm). Gedeckt ist der Streifen nur, wo eine
+           Wende liegt, je Teil also zwischen jedem zweiten Reihenpaar: Wechseln die Wenden der zwei Teile nicht ab, bleibt jedes zweite Feld
+           offen. Die Unterlage bleibt je Teil getrennt. Fällt keine Deckreihe in die Fuge, gibt es keinen Streifen, dort bleibt alles wie
+           zuvor. Unter 0,225 mm Reihenabstand setzt die Unterlage deck nicht (siehe _calcFillUnderlayStitch). Die Deckreihen stehen auf dem Raster
+           k * Abstand + 0,0013 * Abstand (firstOffset und jitter in _scanSVGFillSegmentsV7, dort mitändern), t entlang der Unterlagereihe ist
+           derselbe Wert. Ausgangsstand mit window._vtR635UnterlageFugeAus (deck ist dann 0). */
+        var tz = tm; ulReihe = false;
+        if (deck > 0 && schmal && fremd) { var o635 = Math.floor((c[j + 1].t - deck * 0.0013) / deck) * deck + deck * 0.0013; if (o635 > c[j].t) { tz = o635; ulReihe = true; } }
+        /* Ende oder Anfang der Strecke an der Lücke oder in ihr (in ihr: Nach dem Teilen an einer Fuge beginnt das nächste Stück 0,1 mm hinter
+           deren Mitte, bei einem Splitter unter 0,1 mm liegt das schon in der nächsten Fuge) */
+        var endeAn = t1 >= c[j].t - 0.05 && t1 <= c[j + 1].t + 0.05, anfangAn = t0 >= c[j].t - 0.05 && t0 <= c[j + 1].t + 0.05;
+        /* Die Strecke endet oder beginnt an der Lücke: Die Abtastung hat sie selbst gefunden. Ist sie schmaler als 0,2 mm, gilt derselbe
+           Mindestabstand, sonst wirft die Entstapelung auch hier das Reihenende eines Teils weg (Durchsicht F1, Fugen bis 0,1 mm).
+           Liegt sie zwischen zwei Teilpfaden und ist schmaler als die Abtastschrittweite, zählt sie für den zweiten Durchgang mit, auch
+           wenn hier nichts zu kürzen ist: Ob die Abtastung eine solche Lücke trifft, hängt von der Lage der Proben ab, die Form soll aber
+           an jeder Lage gleich behandelt werden. */
+        if (rand && !((endeAn || anfangAn) && (schmal || (fremd && !getrennt && breit < S - G)))) continue;
+        /* In beiden Fällen nur, wenn zwischen den zwei Schnitten wirklich leerer Raum liegt und beidseits Material: Zwei Teile mit gemeinsamer
+           Kante haben dort zwei Schnitte, aber keine Lücke (Reihe endet an der Naht wegen einer aufliegenden Form: nicht kürzen). */
+        if (drin(tm) || !drin(ta) || !drin(tb)) continue;
+        if (fremd) getrennt = true;
+        if (rand) { if (schmal) { if (endeAn) { t1 = Math.min(t1, tz - H); merke(segs[n].row, t1); } else { t0 = Math.max(t0, tz + H); merke(segs[n].row, t0); haar = ganz && ulReihe; } s = null; } continue; }
+        ta = Math.min(ta, tz - H); tb = Math.max(tb, tz + H);
+        if (schmal) { merke(segs[n].row, ta); merke(segs[n].row, tb); }
+        if (ta > t0) out.push({ row: segs[n].row, sx: ox + dirX * t0, sy: oy + dirY * t0, ex: ox + dirX * ta, ey: oy + dirY * ta, _r635Haar: haar });
+        haar = ulReihe && (haar || ta > t0); t0 = tb; s = null; j++; }
+      if (s) out.push(s); else if (t1 > t0) out.push({ row: segs[n].row, sx: ox + dirX * t0, sy: oy + dirY * t0, ex: ox + dirX * t1, ey: oy + dirY * t1, _r635Haar: haar }); ganz = !!s || t1 > t0; }
+    for (var r in marken) marken[r].sort(function (a, b) { return a - b; }); /* aufsteigend, der Zugausgleich sucht darin mit Halbierung */
+    return out; }
+  var out = lauf(false);
+  return getrennt ? lauf(true) : out;
+}
+
 function _calcFillStitchV7(shape, opts) {
   /* Overlay punch-out is now a layerable post-v7 feature. Default is ON
      (Standard für deckende Layer-Stickerei). When the flag is OFF, V7
@@ -45957,7 +46114,8 @@ function _calcFillStitchV7(shape, opts) {
     var minDir = projBounds.minDir, maxDir = projBounds.maxDir;
     var minPerp = projBounds.minPerp, maxPerp = projBounds.maxPerp;
 
-    var allSegments = hasSVGPath ? _scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, minPerp, maxPerp, stitchLen, endSpacing) : [];
+    var allSegments = hasSVGPath ? _r634ReiheTeilen(_scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, minPerp, maxPerp, stitchLen, endSpacing), outline, dirX, dirY, perpX, perpY, Math.max(1.4, Math.min(spacing * 0.9, stitchLen * 0.35, 3.5)), opts && opts.r635DeckMM > 0 ? _mm2px(opts.r635DeckMM) : 0) : []; /* [r634-raute] vorletztes Argument = sampleStep aus _scanSVGFillSegmentsV7, dort mitändern. [r635-unterlage-fuge] letztes Argument: Reihenabstand der Deckschicht, nur die Unterlage setzt ihn (_calcFillUnderlayStitch) */
+    var _r634Fugen = allSegments._r634Fugen || null; /* [r634-fuge] Reihenenden an Fugen unter 0,2 mm, je Reihe ihre Lage entlang der Reihe (siehe _r634ReiheTeilen) */
     var usedSVGScanSegments = !!allSegments.length;
     if (!allSegments.length) {
       var rowIdx = 0;
@@ -46030,13 +46188,23 @@ function _calcFillStitchV7(shape, opts) {
     }
 
     /* MIN-ROW-LENGTH FILTER (nur Underlay, explizites opts.minRowLengthMM):
-       harte Schwelle wie bisher — duenne Form-Stellen bekommen kein Underlay. */
+       harte Schwelle wie bisher — duenne Form-Stellen bekommen kein Underlay.
+       [r635-unterlage-kurz] Fällt eine Deckreihe in eine Fuge unter 0,2 mm, muss die Unterlage den Streifen decken ([r635-unterlage-fuge]).
+       Stücke, die _r634ReiheTeilen an solchen Fugen getrennt hat (_r635Haar), werden darum zusammen gemessen, vom Anfang des ersten bis
+       zum Ende des letzten, wie die ungeteilte Reihe in r63.3. Der Merker ist nicht streng (Durchsicht): Beginnt eine Strecke an einer solchen
+       Fuge, prüft er nicht, ob das vorige Stück derselben Reihe genau dort endet. Liegt dazwischen ein Splitter, den die Abtastung übersieht,
+       wird auch über eine gezeichnete Lücke gemessen (43 von 1544 gemessenen Lagen, kein Faden in der Lücke, kein Schaden gefunden).
+       Die Kette bricht an jeder Haarfuge ohne fehlende Deckreihe ab: Stapel aus mehr als zwei sehr flachen Teilen bleiben ohne Unterlage. Einzeln gemessen verloren zwei Teile von je 2 mm Höhe die ganze Unterlage,
+       und der Streifen blieb offen. An den übrigen Haarfugen gibt es keinen Streifen, dort zählt jedes Stück für sich wie an jeder anderen
+       Lücke: Auch dort zusammen gemessen bekamen die Nachzeichnungen mehr Stiche und Schnitte ohne Nutzen (Kalligraphie 634 auf 645 Schnitte).
+       Ausgangsstand mit window._vtR635UnterlageKurzAus. */
     if (minRowLengthPx > 0) {
       var filteredSegs = [];
-      for (var fsi = 0; fsi < allSegments.length; fsi++) {
-        var fseg = allSegments[fsi];
-        var fsegLen = Math.sqrt(Math.pow(fseg.ex - fseg.sx, 2) + Math.pow(fseg.ey - fseg.sy, 2));
-        if (fsegLen >= minRowLengthPx) filteredSegs.push(fseg);
+      for (var fsi = 0, fsj; fsi < allSegments.length; fsi = fsj) {
+        var fseg = allSegments[fsi], flast = fseg;
+        for (fsj = fsi + 1; !window._vtR635UnterlageKurzAus && fsj < allSegments.length && allSegments[fsj]._r635Haar && allSegments[fsj].row === fseg.row; fsj++) flast = allSegments[fsj];
+        var fsegLen = Math.sqrt(Math.pow(flast.ex - fseg.sx, 2) + Math.pow(flast.ey - fseg.sy, 2));
+        if (fsegLen >= minRowLengthPx) for (; fsi < fsj; fsi++) filteredSegs.push(allSegments[fsi]);
       }
       allSegments = filteredSegs;
       if (!allSegments.length) return pts;
@@ -46191,6 +46359,17 @@ function _calcFillStitchV7(shape, opts) {
             if (!window._vtR631SchlitzAus && !window._vtR632GlaettungAus) {
               _r63eS = Math.min(effectivePull, Math.max(0, (_r63gS - (_r63sLo ? seg._r632rLo : seg._r632rHi)) / 2));
               _r63eE = Math.min(effectivePull, Math.max(0, (_r63gE - (_r63sLo ? seg._r632rHi : seg._r632rLo)) / 2)); } } /* Durchsicht F1: Lücke kleiner als der doppelte Wert = kein Überstand an diesem Ende, sonst trafen sich zwei Enden am selben Ort und die Entstapelung verwarf eines */
+          /* [r634-fuge] Negativer Zugausgleich wirkt nicht an einem Ende, das an einer Fuge unter 0,2 mm liegt: Die zwei Enden stehen dort schon
+             0,2 mm auseinander, jeder weitere Abzug zeigt Stoff entlang der Fuge. Positiver Zugausgleich bleibt bei der Regel oben (0,2 mm Rest frei).
+             Die Unterlage behält ihren Abzug, sie soll auch an der Fuge unter der Deckreihe enden, nicht an derselben Stelle: _r634ReiheTeilen
+             gibt ihr keine Marken. Ausnahme [r635-unterlage-fuge]: Fällt eine Deckreihe in die Fuge, tragen die zwei Unterlage-Enden Marken und
+             bleiben stehen, sonst läge die Wende 0,1 mm weiter weg und der Streifen der fehlenden Reihe bliebe offen.
+             Die Marken einer Reihe sind aufsteigend sortiert: je Ende eine Suche mit Halbierung nach der ersten Marke über «Ende minus 0,05».
+             Vorher lief jedes Segment alle Marken seiner Reihe ab (zweite Prüfung R3-3: quadratisch bei vielen Teilen in einer Reihe). */
+          if (effectivePull < 0 && _r634Fugen && _r634Fugen[seg.row]) { var _r634f = _r634Fugen[seg.row];
+            for (var _r634w = 0; _r634w < 2; _r634w++) { var _r634t = _r634w ? end.x * dirX + end.y * dirY : start.x * dirX + start.y * dirY, _r634a = 0, _r634b = _r634f.length;
+              while (_r634a < _r634b) { var _r634m = (_r634a + _r634b) >> 1; if (_r634f[_r634m] <= _r634t - 0.05) _r634a = _r634m + 1; else _r634b = _r634m; }
+              if (_r634a < _r634f.length && _r634f[_r634a] < _r634t + 0.05) { if (_r634w) _r63eE = 0; else _r63eS = 0; } } }
           start = { x: start.x - pnx * _r63eS, y: start.y - pny * _r63eS };
           end = { x: end.x + pnx * _r63eE, y: end.y + pny * _r63eE };
         }
@@ -50299,7 +50478,17 @@ function _calcFillUnderlayStitch(shape, asSteps) {
      Faden auf Stoff). Das ist sauberer als das Underlay parallel zu legen:
      parallel + grober Reihenabstand erzeugt sichtbare diagonale Connector-
      STICHE (die NICHT getrimmt werden), ein getrimmter Sprung ist unsichtbar. */
+  /* [r635-unterlage-fuge] Reihenabstand der Deckschicht für _r634ReiheTeilen: nur bei Stichart Füllung, wenn die Unterlage genau quer liegt
+     (Versatz 90) und die Deckreihen auf dem festen Raster stehen (parallele Füllung, kein abgestufter Abstand: dieselben Bedingungen wie in
+     _calcFillStitchV7 und _scanSVGFillSegmentsV7). Sonst 0, die Unterlage endet dann an jeder Fuge wie im Stand davor.
+     Erst ab einem Reihenabstand über 0,225 mm: Fehlt eine Deckreihe, liegen ihre Nachbarn den doppelten Abstand auseinander, bei 0,35 mm Faden
+     bleiben bis dahin höchstens 0,1 mm Stoff (bei 0,2 mm 0,05 mm). Es gibt dann keinen Streifen zu decken, die Regel kostete dort aber Schnitte
+     (Durchsicht, 61 Formen mit 0,2 mm: Schnitte 88 auf 109, Sprünge ohne Schnitt 61 auf 75). 0,25 mm und mehr fallen unter die Regel.
+     Ausgangsstand mit window._vtR635UnterlageFugeAus. */
+  var _r635rs = Math.max(0.1, params.rowSpacing || FILL_ROWSPACING_FALLBACK_MM), _r635e = isFinite(params.endRowSpacing) ? Number(params.endRowSpacing) : _r635rs;
+  var _r635Deck = (!window._vtR635UnterlageFugeAus && _r55Auto && _r635rs > 0.225 && _ulOffset === 90 && (params.fillStyle || 'parallel') === 'parallel' && !(_r635e > 0 && Math.abs(_mm2px(_r635e) - _mm2px(_r635rs)) > 1e-4)) ? _r635rs : 0;
   var underlayOpts = {
+    r635DeckMM: _r635Deck,
     angle: angleDeg,
     rowSpacing: spacingMM,
     endRowSpacing: spacingMM,
@@ -69432,6 +69621,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2026-12-31', t:'VT-20261231-local-r63.4', c:null},
     {d:'2026-12-30', t:'VT-20261230-local-r63.3', c:null},
     {d:'2026-12-28', t:'VT-20261228-local-r63.2', c:null},
     {d:'2026-12-26', t:'VT-20261226-local-r63.1', c:null},

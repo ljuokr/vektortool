@@ -1,5 +1,192 @@
 # Changelog
 
+## 1 January 2027 — r63.4
+
+Release build `VT-20261231-local-r63.4`, byte-identical to the tested local file
+(SHA-256 `a51eb73a66134a466c71851f52d63f08c6cdedc9489987552b7caadb97231278`).
+r63.4 fixes the missing rows in filled areas of several parts, which r63.3 named under its known limits, and four faults when
+pasting with mirroring switched on. It also corrects one statement of the r63.3 entry. Embroidery files differ from r63.3 in
+these cases: a filled area whose parts touch in a point or have a narrow gap between them (with default values up to about
+0.37 mm, through the underlay also 0.4 to 0.7 mm), traced colour images (7 of 9 test motifs in Chrome, 8 of 9 in WebKit), and
+curves, traced images and paint bucket areas that are newly pasted with mirroring. In the text test 2 of 47 embroidery files
+differ. The 172 embroidery files of five fixed tests, which contain no such shapes, and the nine black and white tracings are
+byte-identical. The stitch cache version goes from 288 to 291, so every shape is recalculated once.
+
+Embroidery, fixed:
+- Rows of the top layer were missing next to a touching point and along a narrow gap between two parts of one filled area.
+  Where the gap was narrower than the sampling step of the rows, a row ran across both parts and was dropped later, and only
+  the underlay showed. Such a row is now divided at the gap. A chain of diamonds lacked 44.8 mm of rows at one position on the
+  sheet and now lacks none at all four positions of the test. In 190 shapes at six positions, calculated outside the browser,
+  the missing length fell from 1581 to 205 mm, and in 362 shapes in Chrome from 984 to 188 mm. An older fault.
+- Gaps narrower than 0.2 mm between two parts. The two row ends now lie centred on the gap and 0.2 mm apart, with every pull
+  compensation from −0.30 to +0.30 mm. In r63.3 they were 0 to 0.7 mm apart in straight and ring-shaped gaps, and in part rows
+  ran across. In the exported file of an island with a gap of 0.1 mm all 52 places now measure 0.2 mm (r63.3: 26 with 0.1 and
+  26 with 0.3 mm). From 0.2 mm on a gap counts as drawn, and the rows end at its edges like at any other edge.
+- A part with a notch next to a second part lost rows at the notch, depending on the position on the sheet. In 80 test runs
+  with a distance of 0.22 to 0.36 mm between the parts 2129 mm of rows were missing in r63.3, now none.
+- Travel stitches that ran along the rows of touching parts are gone: 1506 to 0 mm in 24 test cases.
+- Areas with very many parts are calculated faster: 1200 squares with gaps of 0.3 mm took 3.8 and 3.6 s in r63.3 and now 1.9
+  and 1.6 s. Traced photos take about as long as before (Chrome, one computer, two runs each, measured at an earlier build).
+- What changes in traced colour images: stitches by −3.5 to +1.1 percent and trims by −7 to +6 per motif. The covered area is
+  unchanged in five of the seven motifs and minimally smaller in two, see the known limits.
+
+Editor, pasting with mirroring switched on:
+- Curves lost their handles, the original included, and had a different shape afterwards (up to 24.4 px beside the copied
+  curve, at 3.78 px per mm). They now lie exactly on it, in all mirror and repeat settings tested, also after cutting.
+- Curves from an imported SVG file became polygons (10.5 to 46.8 px beside the expected line, now at most 0.001 px). The
+  project, SVG, laser, DXF and embroidery files contained the polygon as well. The DXF export stopped with two such shapes, a
+  filled ring and a traced image with node editing, and now writes the file.
+- Text on the path of a mirror copy stayed on the old path, or became ordinary text on another canvas (a known limit of
+  r63.3). Each new copy of the path now carries one text at the right place.
+- A rotated closed shape of which only one mirror copy was copied lost its angle. This is fixed for shapes with nodes in all
+  settings tested, and for rectangles and ellipses in part, see the known limits.
+- Traced images without node editing and paint bucket areas were only moved, not mirrored or rotated, so a motif of several
+  colours fell into disorder (58 to 126 px beside the expected place in the test picture). They are now mirrored and rotated
+  correctly in all eleven mirror and repeat settings tested (at most 0.0002 px beside it). The SVG, laser, DXF and embroidery
+  files of such copies change with them. Projects with the new copies show the same picture in r63.3. Copies that r63.3 pasted
+  wrongly stay as they are, pasting the original again gives correct ones.
+- The node tool rotated a paint bucket area that already had an angle a second time (up to 137.5 px away). It now stays in
+  place (at most 0.013 px).
+
+Correction to the r63.3 entry:
+- Its known limits say that dragging the corner handle of several selected rectangles aligns the stored values and not the
+  visible roundings. That is wrong: the program draws no corner handle for the rounding. The code for it exists but cannot be
+  reached. The rounding is set with the "Radius" slider and the fields in the settings.
+
+Known limits:
+- Slits and notches of a single shape. If they are narrower than the sampling step (0.37 mm with default values), rows can
+  still be missing next to them, as in r63.3. A test part with a notch and no second part lacks 1.2 to 117.6 mm of rows,
+  depending on its position. The same rule for all shapes would have changed 114 instead of 19 of 600 random areas and is left
+  for a separate step.
+- Very narrow parts. An island 0.2 mm wide gets no top layer. Edge parts 0.3 mm wide at +0.20 mm lack more rows than in r63.3
+  (14 to 32 mm, now 35 to 60 mm, measured at an earlier build).
+- Gaps between parts. A gap of 0.2 or 0.25 mm now stands in the file with 0.40 or 0.45 mm between the row ends at the default
+  pull compensation (r63.3: 0.20 and 0.25 mm, with rows missing at some positions). Parts with a gap below 0.2 mm are no longer
+  sewn together by rows that run across. Single shapes need more trims, for example rings of segments (50 to 113 in one test
+  group), while the total over the 362 shapes fell from 662 to 621. Stripes and rings 0.4 to 0.7 mm apart get less underlay,
+  and narrow stripes none, where r63.3 gave some stripes an underlay and others not.
+- Narrow gaps that run along the rows. If a row falls into a gap of up to about 0.15 mm between two parts, it is left out, as
+  in r63.3, and the neighbouring rows are 0.6 mm apart. In r63.3 the underlay covered this strip. In the first state of this
+  release it ended before the gap, and fabric up to 0.25 mm high showed along the gap. This was found in the pictures before
+  the release and is corrected for the most part: the underlay now ends right beside the missing row. Total length of the
+  open strip in r63.3, in the first state and now, counted where more than 0.1 mm of fabric is free: two rectangles 20 mm
+  wide and 8 mm high, one above the other, at eight positions 1, 38 and 0 mm with a gap of 0.05 mm, 0, 38 and 0 mm with 0.1
+  mm, 18, 58 and 0.5 mm with 0.15 mm. An island with a ring gap of 0.1 mm at six positions 4, 32 and 5 mm.
+  Flat parts, up to about 2 mm high, needed a further correction. In the second state they lost their whole underlay at such
+  a gap, because each divided underlay row was shorter than the minimum of 2 mm, and the strip stayed open across the whole
+  width. At a gap into which a row falls, the two pieces are now measured together. Open strip in r63.3, in the second state
+  and now, gap 0.1 mm, sum of eight positions, calculated outside the browser: two parts of 8 by 2 mm 1.5, 21 and 0.1 mm, two
+  parts of 20 by 2 mm 3, 57 and 0 mm, three parts of 18 by 1.6 mm 0, 86 and 0 mm.
+  What remains at flat parts: stacks of more than two very flat parts stay open, five parts of 18 by 0.7 mm with 0.5, 188 and
+  188 mm. A very flat part next to a high one is only half corrected (14 by 0.4 mm next to 14 by 9 mm: 4, 27 and 13 mm). Two
+  parts that are less than 2 mm high together get no underlay and stay open, as in r63.3. In 120 random stacks 2965, 5245 and
+  3116 mm are open. With a row spacing of 0.5 mm two parts of 20 by 2 mm have 75, 152 and 138 mm open, and a slanting
+  connecting thread shows through the loose top layer. With 0.4 mm two parts of 8 by 1.5 mm have 3, 14 and 5.5 mm. At gaps
+  that slant slightly there are more trims and jumps than in r63.3: with a rise of 0.3 mm over a width of 18 mm 26 instead of
+  14, with 1 mm 50 instead of 33 (second state 3 and 24). Only the stack whose gap a row falls into gets an underlay, so
+  equal flat stacks in one drawing can differ, where r63.3 gave all of them one. In 2 of 1544 calculated runs the open strip
+  is more than 0.5 mm longer than in the second state.
+  What remains at all heights: with gaps of 0.05 and 0.1 mm a chain of fine light strokes is left across the width where a
+  row falls into the gap, at 2 of 8 positions each. The strokes add up to 11.7 of 19 mm. They are calculated as 0.05 mm high,
+  so the 0 mm above do not count them, and they are visible in the thread view. At three of these four places r63.3 was
+  closed, wholly or except for a small gap, and at the fourth it shows strokes too. At single edges of an island, small
+  windows of about 0.55 by 0.3 mm stay open in every second space between the underlay rows. With the default row spacing of
+  0.3 mm this was so at 1 of 4 affected edges in one test and at none of 6 in another, and at 2 of 6 in the picture
+  comparison, with 0.25 mm at 3 of 7, with rows at 45 degrees at 2 of 7, with 0.4 mm at 3 of 3. A ring made of two halves
+  with a gap of 0.1 mm has such windows at 2 of 4 positions when the gap lies along the rows (at one place 0.17 mm² open,
+  first state 0.37, r63.3 0.02), and when it is divided the other way a light point of about 0.1 mm in the seam at 2 of 4
+  positions. With a row spacing of 0.4 mm a strip of 0.155 mm stays open along a gap of 0.1 mm (first state 0.254 mm, r63.3
+  0.11 mm). From a gap width of 0.2 mm on the corrections change nothing: 67 mm are open with 0.2 mm (r63.3: 58 mm), 95 mm
+  with 0.25 mm (73 mm) and 124 mm with 0.3 mm (111 mm). The six islands have 5 jumps without a trim (r63.3: 2). With rows
+  across the gap there is no strip.
+- Traced images. The butterfly and the calligraphy motif have slightly less coverage (0.9950 to 0.9948 and 0.9945 to 0.9942 of
+  the drawn area). No lost spot is larger than 0.3 mm², and the butterfly has 6 trims more.
+- Pasting with mirroring. Rotated copies of a traced image or a paint bucket area have three limits. They are new with the
+  radial mirror, whose copies were not rotated before, and existed already with a tilted axis. If the whole set is stretched
+  in one direction only, the rotated copies are distorted and the colour areas of a motif slip against each other (up to
+  18 px with the radial mirror, up to 29 px with a tilted axis). "Convert to path" refuses rotated copies and wrongly says
+  that there are no separate areas. The way around both: select the set and switch on "Nodes / direct selection (A)" first.
+  The selection frame does not enclose rotated copies. A rotated rectangle or ellipse of which only one copy was copied
+  still loses its angle with a tilted axis and at the rotated copies of the radial mirror (12 of 33 cases). With repeat and
+  radial mirror together, a shape pasted onto a new canvas lands at another place. A mirror copy that was converted to a path
+  and edited loses these edits when the whole set is pasted. If original and copy carry different texts on their paths, both
+  texts lie on each other afterwards. Copies that r63.3 saved as polygons stay polygons, copying and pasting them again
+  together with their original gives curves.
+- Image tracer, since r63.3. A light sign with dark translucent writing gives the sign with the writing as holes in outline
+  mode. To get the writing alone, open "Exclude colors" and click white. Lines with translucent edges can bring additional grey
+  colours: a cat drawing has two grey colour blocks with 98 and 35 stitches, 20 trims instead of 12 (21 in this release) and one
+  more colour change than in r63.2. "Detect colors" set to 2 removes the grey, but the outline is then open at these places.
+- Slits with a positive pull compensation, also in r63.3: in a comb with slits of 0.5 mm one of seven slits has 0.1 mm free
+  instead of 0.2 mm at +0.20 and +0.30 mm. In a comb with slits of 0.3 mm two of seven are sewn over, also without compensation.
+
+How it was tested: this release was built in three steps, called first state, second state and release build here. The first
+state was reviewed, tested and went through a full regression. Its pictures showed the open strip along narrow gaps, see the
+known limits. Two corrections followed: the underlay at such gaps, and the mirroring of traced images and paint bucket areas.
+Each was read and measured by a session that did not write it. A condition added to the underlay correction after that review
+was read by a further session. This second state went through a full regression as well. Then an additional field for a test
+stitch-out was built, and it showed that the strip was still open at flat parts. A third correction followed, again read and
+measured by a session that did not write it. After that only a comment was corrected and the stitch cache version raised.
+Where nothing else is said, the numbers below were measured at the first state or before it.
+
+Both sets of changes of the first state were reviewed by sessions that did not write them, and reviewed again after the
+findings were built in. A different AI model checked the fill change in three rounds. It has not seen the three later
+corrections. In the first round it searched for the cause without being told the suspected one. It wrote test scripts with 128 cases, which ran in Chrome. Its own main suspicion was not
+confirmed. It found a row end that was shortened without a gap, slow calculation with many parts, notches treated differently
+depending on the position, and two limits that were off by less than 0.001 mm. All are corrected. Its 47 calculation cases ran
+without an error at the last build of the fill change. The last two small corrections were read by a further reviewing
+session, not by the other model. A fourth round of the other model, on the editor changes, stopped without a verdict when
+its quota ran out.
+In its 24 cases with touching parts, wholly missing row sections stayed at 9.3 mm (measured at an earlier build).
+A new fixed test with five shapes and 31 checks passed 31 of 31 at the first state in Chrome, Firefox and WebKit, r63.3 passes
+19. It did not measure the open strip. A sixth case with eight more checks does: in Chrome r63.3 passes 27 of these 39 checks
+and the first state 37, and the second state passed 39 of 39 in Chrome, Firefox and WebKit. A seventh case with flat parts
+adds ten more checks: in Chrome r63.3 passes 37 of the 49 and the second state 45. The release build passes 49 of 49 in Chrome, Firefox and WebKit.
+At the first state the fill fuzz test against r63.3 reported no new severe finding (two random seeds of 600 areas each and 20
+fixed cases), the stitch path fuzz test (3000 shapes) none against its reference. Both were repeated at the second state with
+the same result: no new severe finding. They were repeated at the release build, again with no new severe finding.
+With the switch of the fill change, r63.3 comes back exactly in 2184 of 2184 calculated runs and 362 of 362 shapes in Chrome.
+The underlay correction has a switch of its own, which gives the first state exactly in 2184 of 2184 calculated runs. The
+third correction has one too, which gives the second state exactly in 2184 of 2184 calculated runs of its author and in 1544
+of 1544 of the reviewing session.
+Pasting was measured in 172 cases with drawn shapes and 38 with imported and traced ones in Chrome, a part of them in Firefox.
+The mirroring of traced images was measured in eleven mirror and repeat settings in Chrome and in nine cases in Firefox, not
+in WebKit, and calculated for 1000 random shapes by the reviewing session.
+Three projects saved with r63.3 load with the same drawing and the same DST file. The numbers were measured at the builds of
+the two sets, part of the fill numbers before the last small corrections: these left 2180 of 2184 calculated runs and 74 of 76
+files of the tracing test unchanged.
+A picture comparison of 14 pairs (Chrome, thread view) was made at the first state and again at the second. Against r63.3 the
+second state rated 5 better, 7 equal and 2 mixed: the island with a ring gap, which had led to the underlay correction, and
+gaps of 0.2 and 0.25 mm across the rows, which stay open while 0.15 mm is now closed. Against the first state 1 was better,
+the island, and 13 were equal. Three new cases were added: two rectangles side by side with rows at 45 degrees are better
+(missing rows 29 to 0 mm), a checkerboard of 5 mm fields is byte-identical at 0 degrees and better at 45 degrees (52 to 0
+mm), and a letter B with a ring made of two halves is mixed, see the known limits. This comparison was not repeated for the
+release build. After the third correction only the flat parts were looked at again (three sheets and two enlarged pictures in
+Chrome): the band across the whole width is gone, a few small windows remain at one position.
+Not checked: real Safari, a screen reader, real touch devices, a laser, CAD and embroidery programs, a stitch-out on a machine.
+Whether row ends 0.2 mm apart look closed on fabric is open.
+
+The full regression in Chrome, Firefox and WebKit against r63.3 (94 test runs, 1 hour 10 minutes, none failed, 13 known
+deviations of older tests) ran at the release build: 2062 output files are identical, 6 differ only in a time stamp, and 36
+differ as intended, the same 36 files as at the second state. No other file changed, and none of the expected changes was
+missing. No test that runs longer than 10 s took more than 1.5 times as long as with r63.3. Against the second state, the
+release build changes 8 of the 36 files again: the mountain photo and the cat in Chrome, the cat and the sunflower in WebKit,
+DST and PES each, by at most 20 stitches per file. All other files are identical to the second state. The files in WebKit
+had not been measured before the run. Their counts were checked after it, and no thread picture of them was looked at.
+The full regression at the second state, in Chrome, Firefox and WebKit against r63.3 (94 test runs, none failed, 13 known
+deviations of older tests): 2062 output files were identical, 6 differed only in a time stamp, and 36 differed as intended,
+each listed with its reason. 30 are embroidery files of traced colour images (seven motifs in Chrome, eight in WebKit, DST
+and PES each), 6 are the two filled texts of the text test in the three browsers. No other file changed, and none of the
+expected changes was missing. No test that runs longer than 10 s took more than 1.5 times as long as with r63.3. The same run
+had been made at the first state. There the files in Chrome had been measured before the run, and those in WebKit and Firefox
+were added to the list after it: the run reported exactly these files, and their counts were checked (in WebKit stitches by
+−1.5 to +1.8 percent and trims by −29 to +2 per motif), but no thread picture of them was looked at. Against the first state,
+the second changed 6 of the 36 files again (the mountain photo and the cat in Chrome, the cat in WebKit, DST and PES each),
+by 2 or 3 stitches in one colour block each: the underlay correction. All other files were identical. One known deviation of
+the text test in Firefox moved from 18.6 to 18.7 mm of travel with the changed file.
+The third correction was measured on the traced images in Chrome before the regression: 4 of 76 files differ from the second
+state, the mountain photo with the same number of stitches and the cat with 5815 instead of 5831 stitches and 21 instead of
+20 trims, DST and PES each.
+
 ## 31 December 2026 — r63.3
 
 Release build `VT-20261230-local-r63.3`, byte-identical to the tested local file
