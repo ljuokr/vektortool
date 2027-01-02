@@ -12,17 +12,19 @@ Examples of what can be drawn and made, with project files to open (in German): 
 
 ## Release status
 
-The 1 January 2027 release uses the tested `VT-20270101-local-r63.5` build
+The 2 January 2027 release uses the tested `VT-20270102-local-r63.6` build
 (the local identifier is retained so the released application stays byte-identical
-to the tested file; SHA-256 `21f4d10a430933d333780d0b2cb3f4a1431bd5e34ea91d822f3b7b3d854b7775`).
-r63.5 fixes a row of the top layer that was left out when it fell into a gap narrower than 0.2 mm between two parts of one
-filled area. The row now moves by at most 0.12 mm to the edge of one part, so the rows beside a straight gap are 0.31 to 0.40
-mm apart instead of 0.60 mm at the default row spacing. Embroidery files change only in filled areas with such gaps, and
-traced images are stitched as in r63.4. At gaps
-close to 0.19 mm and at slanting gaps a fine light line can remain. With a row spacing of 0.35 mm and more some shapes, above
-all long slanting gaps between flat parts, still show an open strip, in some cases a longer one than in r63.4. Some rings and
-islands need more trims or jumps, and gaps from 0.2 mm on stay open as drawn. Nothing in this release has been tested on an
-embroidery machine, on a laser, in real Safari, on a touch device or with a screen reader.
+to the tested file; SHA-256 `5f988e8fd109af10b3936d410eba8d4dd91becf698c96073e79bce9b58c2308b`).
+r63.6 keeps the row that r63.5 moves into a gap narrower than 0.2 mm from being sewn over thread of another colour. If a
+stroke, a line or an outline band of another colour lies in such a gap, the filled area is calculated as in r63.4 again.
+Without underlay the stroke then stays visible. With underlay, which is the default, the underlay of the area still covers
+most of a single stroke, as in r63.4 and r63.5. The price is that the open strips of r63.4 come back in that area. A
+background that runs on under both parts and a line that only crosses the gap do not hold the correction back. There the
+row is moved as in r63.5 and lies on them. Traced images are unchanged. A stored end row spacing of 0 no longer takes the
+underlay away from a gap without the row being moved there. Nothing in this release has been tested on an embroidery
+machine, on a laser, in real Safari, on a touch device or with a screen reader.
+r63.5, released on 1 January, fixed a row of the top layer that was left out when it fell into a gap narrower than 0.2 mm
+between two parts of one filled area. With a row spacing of 0.35 mm and more some shapes still show an open strip.
 r63.4, released earlier on the same day, fixed missing rows next to touching points and along narrow gaps in filled areas of several parts,
 and four faults when pasting with mirroring switched on: curves lost their handles, curves from imported SVG files became
 polygons, text on a path sat on the wrong copy, and traced images and paint bucket areas were only moved instead of mirrored.

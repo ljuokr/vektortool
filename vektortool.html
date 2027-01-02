@@ -1,6 +1,6 @@
 <!--
   Vektortool - vom Vektor zum Objekt
-  rev: VT-20270101-local-r63.5 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
+  rev: VT-20270102-local-r63.6 · ref: VTX-7Q31 · © 2026 Lukas Jordi · https://vektortool.app
 
   Kostenloser Vektorgrafik-Editor, der komplett im Browser läuft: ohne
   Installation, ohne Build-Step, ohne Server. Diese eine HTML-Datei enthält
@@ -39800,7 +39800,7 @@ var _STITCH_TYPE_PRESETS = {
   satincol:{ zigzagWidth: 2.5, stitchLength: 0.4, pullCompensation: 0, satinUnderlay: 'center', shortStitchInset: 0.15 },
   zigzag: { zigzagWidth: 2.5, stitchLength: 2.0 } /* [VT-STITCH-F5 v1] war 0.4 (= Satin); 2.0 mm = offenes Zickzack, sichtbar verschieden vom dichten Satin */
 };
-var _STITCH_CACHE_VERSION = 292; /* [r63.5-kandidat] */ /* [r63.5-unterlage-kurz] Unterlage an flachen Teilen neben einer Haarfuge mit fehlender Deckreihe bleibt */ /* [r63.5-unterlage-fuge] Unterlage endet an einer Fuge unter 0,2 mm, in die eine Deckreihe fällt, neben der fehlenden Reihe */ /* [r63.4-raute] Füllreihen an Berührstellen und schmalen Fugen geteilt */ /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
+var _STITCH_CACHE_VERSION = 293; /* [r63.6-kandidat] Haarfuge: keine Deckreihe über eine andere Farbe, Endabstand 0 */ /* [r63.5-kandidat] */ /* [r63.5-unterlage-kurz] Unterlage an flachen Teilen neben einer Haarfuge mit fehlender Deckreihe bleibt */ /* [r63.5-unterlage-fuge] Unterlage endet an einer Fuge unter 0,2 mm, in die eine Deckreihe fällt, neben der fehlenden Reihe */ /* [r63.4-raute] Füllreihen an Berührstellen und schmalen Fugen geteilt */ /* [r63.3-kandidat] */ /* [r63-kandidat] */ /* [r62-kandidat] */ /* [r61.1-kandidat] */ /* [r60-kandidat] */ /* [r59-kandidat] */ /* [r58.1-kandidat] Freigabestand */ /* [r57.1-kandidat] Korrekturen der Durchsicht */ /* [r57-kandidat] Schrift, Satin-Rest, Fotos, Laufstich */ /* [r56-kandidat] Insel-Planung, Paarung, Mikro-Knoten, Mindestreihe, Teilung */ /* [r56-satin-8] Satin als Zickzack, Startstich, Satin-Unterlagen */ /* [r53-determ] Glyphen-Raster immer in Software, Eckvarianten nach Prüfschritten */ /* r52: Satin-Text als Wort (verdeckte Verbindungswege, Start am vorigen Buchstabenende, Reparatur- und Fuellstuecke an Sprungstellen), Export ohne Schnittzeichen direkt nach Farbwechsel. */ /* r52: Satin-/Laengs-Text: Engine-Maske auf Pixelmitten (Versatz 0.5/S behoben). */ /* r51: Satin-Text: Zugausgleich in der App hoechstens 0.15 mm neben dem Umriss (T23 aussen <= 0.25 mm), K42-Marge 1. */ /* r49: Schrift-Satin neu (CAT-Strichzerlegung, K36-K45, TM1-TM5). */ /* Rebuild after S1: choice per part F3 or old path, reading order, fill micro jumps (S1 to S4). */
 /* Bulk controls may update live presets. Keep their original defaults for Reset. */
 var _STITCH_TYPE_DEFAULTS = {};
 Object.keys(_STITCH_TYPE_PRESETS).forEach(function(type) {
@@ -40642,6 +40642,7 @@ function _r60KeyAnhang(shape, st, params) {
     if (params.fillStyle && params.fillStyle !== 'parallel') a += '|fs:' + params.fillStyle;
     if (typeof params.fillConnect === 'string' && params.fillConnect) a += '|fc:' + params.fillConnect;
     if (params.endRowSpacing != null) a += '|ers:' + params.endRowSpacing;
+    if (isFinite(params.endRowSpacing) && !(Number(params.endRowSpacing) > 0)) a += window._vtR637EndabstandAus ? '|r637e0' : '|r637e'; /* [r637-endabstand] andere Stiche als in r63.5 */
     /* wie r58 fix-key-2: Trimm-Schwelle (Umleitung in _fillRerouteOutsideJumps) und «Spitzen glätten» (deComb) */
     var tr = window._dstTrimSettings;
     if (tr && (tr.enabled === false || tr.thresholdMM !== DST_TRIM_DEFAULT_MM)) a += '|trim:' + (tr.enabled === false ? 'aus' : tr.thresholdMM);
@@ -40666,6 +40667,27 @@ function _r60KeyAnhang(shape, st, params) {
     else if (!shape.closed && shape.fillEnabled && shape.fill && shape.fill !== 'none') a += '|fz';
   }
   return a;
+}
+/* [r637-fremdfarbe] Fingerabdruck der anderen gestickten Formen für den Schlüssel: Was über oder unter einer Haarfuge liegt, entscheidet, ob _r636Deckreihe dort eine
+   Reihe legt (_r637Fremde). Leer ohne andere Farbe in der Nähe und für Rechtecke und Ellipsen ohne etwas darüber (keine Fuge). Sonst je überlappende
+   Form Kennung, vor oder nach dieser Form, Reihenfolge, Sticktyp, Farben, Breite von Linie und Umrissband, Nachzeichner-Merkmal und eine Prüfsumme ihrer Geometrie. Der
+   Schlüssel entsteht in jeder Rechenscheibe: Die Summe ist gemerkt, und ein Pfad ohne bearbeitbare Knoten wird an seinem Text erkannt, ohne ihn neu zusammenzusetzen. */
+var _r637Summen = new WeakMap();
+function _r637Summe(o, b, allein) {
+  if (o.type === 'text') return [b.x, b.y, b.w, b.h].join(':'); /* von Text zählt nur der Rahmen */
+  var pfad = o.type === 'svgpath' && !o.svgEditable, d = pfad ? o.svgD || '' : _stitchGeometryCacheKey(o), m = _r637Summen.get(o);
+  if (!m || m.d !== d) { for (var h = d.length, g = 5381, i = 0; i < d.length; i++) { var c = d.charCodeAt(i); h = (Math.imul(h, 31) + c) | 0; g = (Math.imul(g, 33) ^ c) | 0; } _r637Summen.set(o, m = { d: d, s: d.length + '.' + h + '.' + g }); }
+  var z = allein ? null : _r58SaeulePartner(o), schiene = (o.satinRail2 ? ':R' + o.satinRail2.map(function (p) { return p.x + ' ' + p.y; }).join(' ') : '') + (z ? ':P' + _r637Summe(z, null, true) : ''); /* zweite Linie einer Satinsäule */
+  return (pfad ? [m.s, o.x, o.y, o.w, o.h, o.rotation || 0, o.flipX ? 1 : 0, o.flipY ? 1 : 0, o.svgFillRule || '', o.svgOrigX, o.svgOrigY, o.svgOrigW, o.svgOrigH].join(':') : m.s + ':' + (o.svgFillRule || '')) + schiene;
+}
+function _r637Kurz(shape, overlayKey) {
+  if (window._vtR637FremdfarbeAus) return '|r637a0';
+  if (shape.svgTraceAffineVersion === 1 || (!overlayKey && (shape.type === 'rect' || shape.type === 'ellipse'))) return ''; /* Nachzeichnungen bekommen die Deckreihe nie (_r636An in _calcFillStitchV7) */
+  var farbe = _r637FormFarbe(shape), fremd = false, mein = (window.shapes || []).indexOf(shape), k = '';
+  _r637Andere(shape).forEach(function (q) { var o = q.o, f = _r637FormFarbe(o), r = q.band ? _r637Farbe(o.stroke) : farbe; if (f !== farbe || r !== farbe) fremd = true;
+    k += '~' + [o.id, q.i < mein ? 0 : 1, o.stitch.order, f, q.band ? r + q.band : '', q.flaeche ? 'f' : '', q.linie, o.svgTraceAffineVersion === 1 ? 'n' : '', _r637Summe(o, q.b)].join(','); });
+  if (fremd && window._vtR637HintergrundAus) k += '|h0'; if (fremd && window._vtR637RandMM) k += '|h' + window._vtR637RandMM;
+  return fremd ? '|r637:' + farbe + k : '';
 }
 function _stitchCacheKey(shape, st) {
   if (!shape || !st) return '';
@@ -40789,7 +40811,7 @@ function _stitchCacheKey(shape, st) {
      oder eine Ellipse ohne darüberliegende Form hat keine solche Stelle und behält ihren Schlüssel. Alle anderen Füllformen rechnet die App nach dem
      Update einmal neu. Mit einem der Schalter entfällt der Zusatz, der Schlüssel ist dann der von r63.1. */
   var r632i = (st.type === 'fill' && shape.type !== 'text' && !window._vtR631VerbindungAus && !window._vtR631SchnittAus && !window._vtR632InnenwegAus && !(overlayKey === '' && (shape.type === 'rect' || shape.type === 'ellipse'))) ? '|r632i' : '';
-  return _STITCH_CACHE_VERSION + '|restfix1|' + st.type + '|' + paramKey + '|' + geomKey + '|OV:' + overlayKey + '|' + tipKey+'|min:'+((window._stitchGlobal||{}).minStitchLenUnits||0)+'|style:'+window._fillStyle+'|connect:'+window._fillConnect + r632i;
+  return _STITCH_CACHE_VERSION + '|restfix1|' + st.type + '|' + paramKey + '|' + geomKey + '|OV:' + overlayKey + '|' + tipKey+'|min:'+((window._stitchGlobal||{}).minStitchLenUnits||0)+'|style:'+window._fillStyle+'|connect:'+window._fillConnect + r632i + (st.type === 'fill' ? _r637Kurz(shape, overlayKey) + (shape.svgTraceAffineVersion === 1 ? '|nz' : '') : ''); /* [r637-fremdfarbe] dazu das Merkmal des Nachzeichners (O-638): mit ihm rechnet die Form anders */
 }
 
 var _stitchTypeRefreshTimer = 0;
@@ -46033,12 +46055,123 @@ function _r634ReiheTeilen(segs, outline, dirX, dirY, perpX, perpY, schritt, deck
   return getrennt ? lauf(true) : out;
 }
 
+/* [r637-fremdfarbe] O-635: Die Reihe aus _r636Deckreihe darf keinen Strich einer anderen Farbe übersticken, der in derselben Haarfuge liegt. Massgeblich ist,
+   was die STICKEREI in der Fuge zuoberst zeigt (Ordnung wie beim Abziehen: stitch.order, dann Listenplatz): Liegt dort etwas Gesticktes in anderer Farbe (Füllung, Linie, Umrissband), bleibt die Fuge beim Stand r63.4. Ist
+   dort nichts oder eine Form gleicher Farbe, gilt die Korrektur. Wo die andere Form ihre Stiche setzt, wird bewusst nicht nachgerechnet: Das hängt an ihrem
+   Winkel, Reihenabstand, Zugausgleich und an ihrer Bereinigung, und jede Abweichung der Nachbildung liess den Strich durch.
+   Ausnahme: Läuft eine andere FLÄCHE unter beiden Teilen durch (sie deckt quer zur Reihe alles von 0,5 mm neben dem einen bis 0,5 mm neben dem anderen Fugenrand), ist sie
+   Hintergrund und die Fuge nur eine Lücke in der Deckung. Nur die zwei Aussenpunkte zu fragen reicht nicht: In einer Nachzeichnung ist jede Farbe eine einzige Form, und bei
+   einer Schraffur träfen sie die Nachbarlinien. Dann gilt die Korrektur. Ohne diese Ausnahme: window._vtR637HintergrundAus.
+   Eine LINIE (auch Satin- und Umrissband) sperrt nur, wo sie der Fuge entlang läuft: wenn sie am Stück mehr als 1,5 mal ihre Breite plus 0,35 mm davon belegt
+   oder eine kürzere Fuge ganz. Mehrere Linien hintereinander zählen zusammen. Kürzer
+   quert sie nur, und die eigene Reihe liegt bloss auf ihrer Breite darüber. Sonst nähme jede Konturlinie über zwei Flächen der ganzen Form die Korrektur. Ihr Winkel
+   taugt nicht als Mass: Eine gezackte Linie läuft der Fuge entlang, obwohl jede ihrer Strecken quert.
+   Gesperrt wird immer die ganze eigene Form, sie rechnet dann genau wie r63.4. Zwischenstufen waren schlechter: Ohne nur das belegte Stück fuhr der Faden dem
+   Rand entlang zurück, doppelt über den Strich (5 mm Strich, acht Lagen: 41 auf 83 mm), und ohne nur die belegten Strecken plante die Form ihre Reihen anders als
+   in beiden Ständen und blieb offener als in r63.4 (Bogenfuge: 1,8 auf 16,9 mm). Ausgangsstand: window._vtR637FremdfarbeAus. */
+var _R637_RAND_MM = 0.5; /* so weit neben den Fugenrändern muss ein Hintergrund liegen */
+function _r637Farbe(c) { try { return _stitchNormColor(c); } catch (e) { return '?'; } } /* ungültige Farbwerte melden andere Stellen, hier gelten sie als fremd */
+function _r637FormFarbe(o) { try { return _r637Farbe(_stitchShapeColor(o)); } catch (e) { return '?'; } }
+function _r637Satin(o) { return ['satin', 'satincol', 'zigzag'].indexOf(o.stitch.type) >= 0; }
+/* Halbe Breite der gestickten Linie, mindestens der halbe Faden (0,35 mm). band = Umrissband einer gefüllten Form */
+function _r637Halb(o, band) { var p = o.stitch.params || {}, st = o.stitch, w = band || st._strokeBand || _r637Satin(o) || p.runStyle === 'zigzag' ? Number(o.strokeWidth) || 0 : 0; if (!band && _r637Satin(o) && !st._strokeBand) w = Math.max(w, _mm2px(p.zigzagWidth || 2.5)); return Math.max(_mm2px(0.175), w / 2); }
+/* Drehpunkt einer FLÄCHE, wie in _setupFillPath: Formmitte, ohne x/y die Mitte der Ankerpunkte. Linien drehen ohne x/y um andere Punkte, siehe _r637Zug */
+function _r637Mitte(o) { if (o.x != null && o.y != null) return { x: o.x + (o.w || 0) / 2, y: o.y + (o.h || 0) / 2 }; var b = _stitchPointsBBox(o.points); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: 0, y: 0 }; }
+function _r637Dazu(K, x0, y0, x1, y1) { return K ? [Math.min(K[0], x0), Math.min(K[1], y0), Math.max(K[2], x1), Math.max(K[3], y1)] : [x0, y0, x1, y1]; }
+/* Rahmen der Form, um mehr vergrössert. _shapeBBox kennt bei gezeichneten Linien nur die Ankerpunkte, eine Kurve kann weit darüber hinausgehen. Darum dazu der Rahmen des
+   aufgebauten Pfads, desselben wie im Treffertest, gemerkt je Geometrie. Scheitert der Aufbau, gelten Anker und Griffe, um ihre Diagonale vergrössert, und das wird nicht
+   gemerkt. Eine Satinsäule stickt bis zu ihrer zweiten Linie (satinRail2 oder Partnerform), die gehört dazu (allein = ohne Partner, damit zwei Formen, die sich
+   gegenseitig als Partner nennen, nicht im Kreis laufen). Für Schutz und Schlüssel. Gedreht: Umkreis um den Drehpunkt, ohne x/y der um seine Diagonale vergrösserte
+   Kasten (jeder mögliche Drehpunkt liegt in ihm), lieber zu gross */
+var _r637Kasten = new WeakMap();
+function _r637Rahmen(o, mehr, allein) { var b = _shapeBBox(o), K = b ? [b.x, b.y, b.x + b.w, b.y + b.h] : null;
+  if (['rect', 'text', 'gear', 'wheel'].indexOf(o.type) < 0) { var g = _r637Summe(o, null, true), m = _r637Kasten.get(o), k = null;
+    if (m && m.g === g) k = m.k;
+    else try { _stitchFlattenContours(_stitchBuildShapePathD(o)).forEach(function (t) { var q = _stitchPointsBBox(t.pts); if (q) k = _r637Dazu(k, q.x, q.y, q.x + q.w, q.y + q.h); }); _r637Kasten.set(o, { g: g, k: k }); }
+    catch (e) { k = null; (o.points || []).forEach(function (p) { [[0, 0], [p.h1x || 0, p.h1y || 0], [p.h2x || 0, p.h2y || 0]].forEach(function (h) { k = _r637Dazu(k, p.x + h[0], p.y + h[1], p.x + h[0], p.y + h[1]); }); }); if (k) { var d = Math.hypot(k[2] - k[0], k[3] - k[1]); k = [k[0] - d, k[1] - d, k[2] + d, k[3] + d]; } }
+    if (k) K = _r637Dazu(K, k[0], k[1], k[2], k[3]); }
+  if (K && o.rotation) { var p = _r637Mitte(o), r; if (o.x != null && o.y != null) { r = Math.hypot(Math.max(p.x - K[0], K[2] - p.x), Math.max(p.y - K[1], K[3] - p.y)); K = [p.x - r, p.y - r, p.x + r, p.y + r]; } else { r = Math.hypot(K[2] - K[0], K[3] - K[1]); K = [K[0] - r, K[1] - r, K[2] + r, K[3] + r]; } }
+  (o.satinRail2 || []).forEach(function (p) { K = _r637Dazu(K, p.x, p.y, p.x, p.y); });
+  var z = allein ? null : _r58SaeulePartner(o), q = z ? _r637Rahmen(z, 0, true) : null; if (q) K = _r637Dazu(K, q.x, q.y, q.x + q.w, q.y + q.h);
+  return K ? { x: K[0] - mehr, y: K[1] - mehr, w: K[2] - K[0] + 2 * mehr, h: K[3] - K[1] + 2 * mehr } : null; }
+/* Vorfilter: Liegt die Form sicher ausserhalb des Kastens B? Nur für ungedrehte gezeichnete Linien und für bearbeitbare SVG-Pfade mit
+   Teilpfadliste (nur dann liegen ihre Punkte schon an ihrem Ort, dieselbe Bedingung wie in _stitchSvgSourceMatrix), aus Ankern und Griffen, um ihre Diagonale vergrössert. Die
+   Steuerpunkte einer geglätteten Kurve liegen höchstens zwei Drittel des längsten Stücks neben ihrem Anker, also sicher darin. Ohne ihn brauchte jeder Schlüssel
+   die Geometriesumme jeder Form auf dem Blatt (300 Punktformen: 24 auf 728 ms für einen Durchgang ganz aus dem Cache). */
+function _r637Fern(o, B, mehr) { var P = o.points; if (o.rotation || !P || !P.length || o.satinRail2 || o.stitch.satinSaeule || (o.type === 'svgpath' ? !(o.svgEditable && o.svgNodeSubpaths && o.svgNodeSubpaths.length) : o.type !== 'freehand' && o.type !== 'path' && o.type !== 'line' && o.type !== 'arrow')) return false;
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, r;
+  function dazu(x, y) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (var i = 0; i < P.length; i++) { var p = P[i]; dazu(p.x, p.y); if (p.h1x || p.h1y) dazu(p.x + (p.h1x || 0), p.y + (p.h1y || 0)); if (p.h2x || p.h2y) dazu(p.x + (p.h2x || 0), p.y + (p.h2y || 0)); }
+  r = Math.hypot(x1 - x0, y1 - y0) + mehr; return x1 + r < B.x || x0 - r > B.x + B.w || y1 + r < B.y || y0 - r > B.y + B.h; }
+/* Alles andere Gestickte mit überlappendem Rahmen, in Listenfolge (i = Listenplatz): flaeche = Füllung (auch eine geschlossene Satinfläche), linie, band (Umriss in
+   eigener Farbe). Auch für den Stichcache-Schlüssel (_r637Kurz) */
+function _r637Andere(shape) {
+  var B = window._vtR637FremdfarbeAus ? null : _r637Rahmen(shape, 0), out = []; if (!B) return out;
+  (window.shapes || []).forEach(function (o, i) { if (!o || o === shape || o.id === shape.id || !o.stitch) return; var e = _stitchExportEligibility(o); if (!e.eligible) return;
+    var flaeche = e.main && (o.stitch.type === 'fill' || (_r637Satin(o) && !o.stitch._strokeBand && (o.closed || ['rect', 'ellipse', 'polygon', 'star', 'gear', 'wheel', 'svgpath'].indexOf(o.type) >= 0)));
+    var q = { o: o, i: i, flaeche: flaeche, linie: e.main && o.stitch.type !== 'fill' ? _r637Halb(o, false) : 0, band: e.outline ? _r637Halb(o, true) : 0 }, mehr = Math.max(q.linie, q.band), b = _r637Fern(o, B, mehr) ? null : _r637Rahmen(o, mehr);
+    if (b && b.x + b.w >= B.x && b.x <= B.x + B.w && b.y + b.h >= B.y && b.y <= B.y + B.h) { q.b = b; out.push(q); } });
+  return out;
+}
+/* Abstand zu einem Linienzug: liefert nah(x, y, r) = liegt ein Stück näher als r? Gedreht wie in der Stichrechnung: Laufstich und Bohne drehen jeden Teilpfad für sich
+   (_r57LaufstichInk), ein Satin- oder Umrissband (breit) alle Punkte gemeinsam (_getStitchPathPoints) oder wie die Fläche (_r58UmrissRinge). Ohne x/y sind das
+   verschiedene Drehpunkte, beim Band zählen darum beide Lagen. Strecken nach Höhe in Zeilen von 1 mm */
+function _r637Zug(o, d, breit) { var Z = new Map(), h = _mm2px(1), C = _stitchFlattenContours(d), W = [];
+  if (breit && o.rotation && (o.x == null || o.y == null)) { var alle = _stitchRotatePoints(o, [].concat.apply([], C.map(function (c) { return c.pts; }))), i0 = 0, m = _r637Mitte(o); C.forEach(function (c) { W.push({ pts: alle.slice(i0, i0 += c.pts.length), closed: c.closed }, { pts: c.pts.map(function (p) { return _stitchRotatePoint(p, m.x, m.y, o.rotation); }), closed: c.closed }); }); }
+  else C.forEach(function (c) { W.push({ pts: _stitchRotatePoints(o, c.pts), closed: c.closed }); });
+  (_vtR632Zusatzkonturen(o) || []).forEach(function (c) { if (c.pts) W.push(c); }); /* Rasterlinien eines Rechtecks, Speichen, Nabe und Bohrung sticken mit, stehen aber nicht im Pfad */
+  W.forEach(function (c) { var p = c.pts, n = p.length; for (var i = 0; i < (c.closed ? n : n - 1); i++) { var a = p[i], b = p[(i + 1) % n]; for (var z = Math.floor(Math.min(a.y, b.y) / h), y = Math.floor(Math.max(a.y, b.y) / h); z <= y; z++) { var L = Z.get(z); if (!L) Z.set(z, L = []); L.push([a.x, a.y, b.x - a.x, b.y - a.y]); } } });
+  return function (x, y, r) { for (var z = Math.floor((y - r) / h); z <= Math.floor((y + r) / h); z++) { var L = Z.get(z); if (L) for (var i = 0; i < L.length; i++) { var s = L[i], l = s[2] * s[2] + s[3] * s[3], t = l ? Math.max(0, Math.min(1, ((x - s[0]) * s[2] + (y - s[1]) * s[3]) / l)) : 0; if (Math.hypot(x - s[0] - t * s[2], y - s[1] - t * s[3]) <= r) return true; } } return false; }; }
+var _r637Merk = new WeakMap(); /* je Form Treffertest (ungedreht) und Linienzug (gedreht) zu ihrer Geometrie */
+/* Die anderen Formen von oben nach unten, dieselbe Ordnung wie beim Abziehen in _stitchCollectOverlayPolys (stitch.order, dann Listenplatz), ein Umrissband über seiner
+   Füllung. trifft(x, y) prüft die rohe Fläche mit der Füllregel dieser Form oder den Abstand zur Linie. deckt = verdeckt, was unter ihr liegt (nur eine genaue
+   Füllung). grund = Treffertest der Fläche, falls sie Hintergrund sein kann, sonst null. Linien und Bänder sind nie Hintergrund: Mehrere Linien einer Form nebeneinander täuschten
+   sonst eine Fläche vor. lang = so weit darf eine Linie der Fuge entlang treffen, ohne zu sperren, 0 = jeder Treffer sperrt. Von Text und von einer Satinsäule aus zwei Linien zählt nur der Rahmen, von Zahnrad und Rad die volle Scheibe, und scheitert der Aufbau, ebenfalls der Rahmen:
+   Solche Formen sperren, wenn sie fremd sind, decken nichts zu und gelten nie als Hintergrund. Im Zweifel also Sperre. Leer, wenn keine andere Farbe dabei ist. */
+function _r637Fremde(shape) {
+  var farbe = _r637FormFarbe(shape), out = [];
+  _r637Andere(shape).forEach(function (q) { var o = q.o, b = q.b, rang = isFinite(o.stitch.order) ? o.stitch.order : 999999, fremd = _r637FormFarbe(o) !== farbe, bandFremd = q.band > 0 && _r637Farbe(o.stroke) !== farbe, m = null, w = o.rotation || 0, mitte, rund = o.type === 'gear' || o.type === 'wheel';
+    function drin(x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
+    function dreh(f) { return function (x, y) { if (!drin(x, y)) return false; if (w) { var p = _stitchRotatePoint({ x: x, y: y }, mitte.x, mitte.y, -w); x = p.x; y = p.y; } return f(x, y); }; }
+    if (o.type !== 'text' && !(o.satinRail2 && o.satinRail2.length > 1) && !_r58SaeulePartner(o)) try { var d = _stitchBuildShapePathD(o), regel = o.svgFillRule || (['freehand', 'path', 'line', 'arrow'].indexOf(o.type) >= 0 ? 'evenodd' : 'nonzero'); if (!d || d.length < 4) throw new Error('kein Pfad');
+      m = _r637Merk.get(o); var breit = q.band > 0 || _r637Satin(o), lage = [regel, w, o.x, o.y, o.w, o.h, breit, _vtR632Raster(o, true), _vtR632Rad(o, true)].join(':'); if (!m || m.d !== d || m.lage !== lage) _r637Merk.set(o, m = { d: d, lage: lage }); if (q.flaeche && !m.hit) m.hit = _vtStitchBuildIndexedHit(d, regel); if ((q.linie || q.band) && !m.nah) m.nah = _r637Zug(o, d, breit);
+      mitte = _r637Mitte(o);
+    } catch (e) { m = null; }
+    function rein(t, deckt, grund, f, r) { if (f || deckt) out.push({ rang: rang, i: q.i, trifft: t, deckt: deckt, grund: grund, fremd: f, r: r, lang: 0 }); } /* eine Linie gleicher Farbe sperrt nicht und deckt nicht */
+    function zug(halb, f, r) { if (f) out.push({ rang: rang, i: q.i, trifft: function (x, y) { return drin(x, y) && m.nah(x, y, halb); }, deckt: false, grund: null, fremd: true, r: r, lang: 3 * halb + _mm2px(0.35) }); }
+    if (!m) { rein(drin, false, null, fremd || bandFremd, 1); return; }
+    var innen = q.flaeche ? dreh(function (x, y) { return m.hit.contains(x, y); }) : null, grund = rund ? null : innen;
+    zug(q.band, bandFremd, 1);
+    if (q.flaeche && !q.linie) rein(innen, !rund, grund, fremd, 0);
+    else if (q.linie) { zug(q.flaeche ? _mm2px(0.175) : q.linie, fremd, 0); if (q.flaeche) rein(innen, false, grund, fremd, 0); } });
+  return out.some(function (q) { return q.fremd; }) ? out.sort(function (p, q) { return q.rang - p.rang || q.i - p.i || q.r - p.r; }) : [];
+}
+/* Zeigt die Stickerei irgendwo in der Fugenstrecke f der Reihe o zuoberst etwas Fremdes, das weder Hintergrund ist noch nur quert? Proben alle 0,1 mm, an beiden Enden 0,02 mm
+   innerhalb (sonst zählte eine Form, die dort nur anstösst), je drei quer zur Fuge, damit auch ein Strich am Fugenrand zählt. von, bis = laufender
+   Treffer je Linie in Probenlagen, ab, zu = derselbe für ALLE fremden Linien zusammen (eine Reihe kurzer Linien füllt die Fuge wie eine lange), lang = die Schwelle der
+   breitesten darin. Beide zählen: Nur gemeinsam gälte für eine dünne Linie längs die hohe Schwelle eines breiten Bands, das sie berührt. Eine einzelne Lage ohne Treffer trennt nicht (Kamm, dicht liegende Querlinien). Reicht der Treffer von einem Ende der Strecke zum andern (eine Lage Spiel), sperrt er auch unter der Schwelle. */
+function _r637Belegt(f, o, dirX, dirY, perpX, perpY, fremd) {
+  var P = f.P, rand = Math.min(_mm2px(0.02), (f.b - f.a) / 4), a = f.a + rand, n = Math.ceil((f.b - f.a - 2 * rand) / _mm2px(0.1)), j = 0, weit = window._vtR637HintergrundAus ? 0 : _mm2px(Number(window._vtR637RandMM) || _R637_RAND_MM);
+  var von = [], bis = [], ab = 0, zu = -9, lang = 0, schritt = (f.b - f.a - 2 * rand) / n;
+  for (var k = 0; k <= n; k++) { var t = a + (f.b - f.a - 2 * rand) * k / n; while (j + 2 < P.length && P[j + 1][0] < t) j += 2;
+    var p = P[j], q = P[j + 1], g = q[0] - p[0], u = g > 1e-9 ? (t - p[0]) / g : 0, U = p[1] + (q[1] - p[1]) * u, D = p[2] + (q[2] - p[2]) * u, tx = dirX * t, ty = dirY * t, ho = o + U + weit, hu = o - D - weit;
+    for (var s = 1; s <= 5; s += 2) { var h = o - D + (U + D) * s / 6;
+      for (var i = 0; i < fremd.length; i++) { var F = fremd[i]; if (!F.trifft(tx + perpX * h, ty + perpY * h)) continue;
+        if (F.lang) { if (!(k - bis[i] <= 2)) von[i] = k; bis[i] = k; if (k - zu > 2) { ab = k; lang = 0; } zu = k; lang = Math.max(lang, F.lang);
+          if ((k - von[i]) * schritt > F.lang || (k - ab) * schritt > lang || (ab <= 1 && k >= n - 1)) return true; continue; }
+        if (F.fremd) { var z = -1, zn = weit && F.grund ? Math.ceil((ho - hu) / _mm2px(0.1)) : 0; if (zn) for (z = 0; z <= zn && F.grund(tx + perpX * (hu + (ho - hu) * z / zn), ty + perpY * (hu + (ho - hu) * z / zn)); z++); if (z <= zn) return true; }
+        if (F.deckt) break; } } }
+  return false;
+}
+
 /* [r636-deckreihe] Haarfugen entlang der Reihen (O-614). Sucht je Deckreihe (offs = Lage quer zu den Reihen) die Strecken, auf denen die Reihe im
    leeren Raum zwischen zwei VERSCHIEDENEN Teilpfaden läuft und dieser quer zur Reihe schmaler als 0,2 mm ist. Nur Geometrie des Umrisses.
    Liefert je Reihe eine Liste { a, b (Anfang, Ende entlang der Reihe), P: [[t, U, D] …] (Abstand zur Kante oben und unten, oben = Richtung perp),
    offen (ein Ende liegt dort, wo sich die Lücke auf 0,2 mm öffnet, statt an einer Kante oder am Ende eines Teils) }. Strecken unter 0,5 mm zählen
-   nicht, offene erst ab 3 mm: Sonst gälte jede Kerbe neben einem Berührpunkt (zwei Kreise, zwei Rauten) als Fuge. */
-function _r636Fugen(outline, dirX, dirY, perpX, perpY, offs) {
+   nicht, offene erst ab 3 mm: Sonst gälte jede Kerbe neben einem Berührpunkt (zwei Kreise, zwei Rauten) als Fuge.
+   Mit shape: Zeigt die Stickerei in einer der Strecken eine andere Farbe, ist das Ergebnis leer ([r637-fremdfarbe] oben). Deckschicht und Unterlage fragen
+   hier mit denselben Reihenlagen, darum gilt für beide dasselbe Urteil. */
+function _r636Fugen(outline, dirX, dirY, perpX, perpY, offs, shape) {
   var w = _mm2px(0.2) - 1e-4, E = 1e-3, n = offs.length, nah = new Array(n), res = new Array(n), hit = _ensureFillPathHelper().indexedHit, i, k, r, s;
   function drin(t, o) { var q = _fillPathWorldToLocal(perpX * o + dirX * t, perpY * o + dirY * t); return hit.contains(q.x, q.y); }
   for (i = 1, k = 0; i < outline.length; i++) { if (outline[i]._subpathBreak) { k++; continue; }
@@ -46069,7 +46202,8 @@ function _r636Fugen(outline, dirX, dirY, perpX, perpY, offs) {
       cur.P.push([x, U.c + U.m * x, D.c + D.m * x], [y, U.c + U.m * y, D.c + D.m * y]); cur.b = y; }
     L = L.filter(function (f) { var p = f.P[0], q = f.P[f.P.length - 1], g = Infinity; f.P.forEach(function (c) { g = Math.min(g, c[1] + c[2]); }); g = Math.max(w - 0.01, g + _mm2px(0.01)); f.offen = p[1] + p[2] > g || q[1] + q[2] > g; /* am Ende bei 0,2 mm und dort weiter als an der engsten Stelle: Eine gleichbleibende Fuge von 0,198 mm ist nicht offen */ return f.b - f.a >= _mm2px(f.offen ? 3 : 0.5); });
     if (L.length) res[r] = L; }
-  return res;
+  var fremd = shape && res.some(Boolean) ? _r637Fremde(shape) : [];
+  return fremd.length && res.some(function (L, r) { return L.some(function (f) { return _r637Belegt(f, offs[r], dirX, dirY, perpX, perpY, fremd); }); }) ? new Array(n) : res;
 }
 
 /* [r636-deckreihe] Lagen der Deckreihen quer zu den Reihen, dieselbe Rechnung wie in _scanSVGFillSegmentsV7 (firstOffset, jitter, abgestufter
@@ -46085,7 +46219,7 @@ function _r636Lagen(spacing, endSpacing, minPerp, maxPerp) {
    Reihe weiter, und die Unterlage muss den Streifen decken. Dasselbe, wenn die Reihe zwar liegt, der Streifen aber offen bleibt (zusage in _r636Deckreihe).
    Liefert je Reihe die Strecken [Anfang, Ende]. */
 function _r636Vorschau(shape, outline, dirX, dirY, perpX, perpY, offs, spacing, stitchLen, minDir, maxDir) {
-  var F = _r636Fugen(outline, dirX, dirY, perpX, perpY, offs), segs = [], alt = window.__vtEulerUnterlage;
+  var F = _r636Fugen(outline, dirX, dirY, perpX, perpY, offs, shape), segs = [], alt = window.__vtEulerUnterlage;
   F.forEach(function (L, r) { var p = offs[r] - spacing * 0.25; _scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, p, p, stitchLen, spacing).forEach(function (s) { s.row = r; segs.push(s); }); });
   /* Ohne ein einziges Stück in der ganzen Form rückt die Deckschicht nichts. Meist trifft schon die erste Reihe */
   if (!segs.length && !offs.some(function (o) { var p = o - spacing * 0.25; return _scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, p, p, stitchLen, spacing).length; })) return [];
@@ -46102,12 +46236,12 @@ function _r636Vorschau(shape, outline, dirX, dirY, perpX, perpY, offs, spacing, 
    - Kein Stück schliesst an, oder beide gehören zum selben Teil (Insel im Loch): neue Strecke am Rand des näheren oder des anderen Teils.
    Neue Enden an einer Fuge stehen 0,2 mm auseinander und tragen Marken wie in _r634ReiheTeilen (kein negativer Zugausgleich). Läuft nach
    _r634ReiheTeilen, segs ist nach Reihe und Lage geordnet. Ausgangsstand mit window._vtR636DeckreiheAus. */
-function _r636Deckreihe(segs, outline, dirX, dirY, perpX, perpY, offs, spacing, kurz, fugen) {
+function _r636Deckreihe(segs, outline, dirX, dirY, perpX, perpY, offs, spacing, kurz, fugen, shape) {
   /* MIN = kürzeste neue Strecke. kurz = Schwelle von _fillDropCoveredShortRows: Kürzere Reihen verwürfe der Filter gleich wieder (1e-6 gegen Rundung).
      H = halber Abstand zweier Enden an der Fuge (wie in _r634ReiheTeilen). EPS = so weit liegt die Reihe im Teil statt genau auf der Kante.
      MAX = grösste Verschiebung: Zur nächsten Reihe des Teils bleiben mindestens 0,14 mm, auf der Gegenseite höchstens der Abstand plus 0,12 mm */
   if (!outline || (!segs.length && !fugen) || !outline.some(function (p, i) { return i > 0 && p._subpathBreak; })) return segs;
-  var F = fugen || _r636Fugen(outline, dirX, dirY, perpX, perpY, offs); if (!F.some(Boolean)) return segs;
+  var F = fugen || _r636Fugen(outline, dirX, dirY, perpX, perpY, offs, shape); if (!F.some(Boolean)) return segs;
   var H = _mm2px(0.1), EPS = _mm2px(0.01), MAX = Math.min(_mm2px(0.12), spacing - _mm2px(0.14)), MIN = Math.max(_mm2px(0.4), kurz + 1e-6), ZU = _mm2px(0.43), ZUG = _mm2px(0.2), TOL = 0.05, marken = segs._r634Fugen || {}, neuMarken = {}, zeilen = new Array(offs.length), gelegt = new Array(offs.length), i, r, anders = false;
   function tv(s, ende) { return ende ? s.ex * dirX + s.ey * dirY : s.sx * dirX + s.sy * dirY; }
   function pv(s, ende) { return ende ? s.ex * perpX + s.ey * perpY : s.sx * perpX + s.sy * perpY; }
@@ -46270,14 +46404,17 @@ function _calcFillStitchV7(shape, opts) {
        weiter, wo keine Reihe gelegt wurde oder der Streifen trotz der Reihe offen bleibt: zu kurze oder sich öffnende Fugen, Reststücke langer,
        kaum schräger Fugen, gescheitertes Rücken und Reihenabstände ab rund 0,35 mm (zusage in _r636Deckreihe). Ohne sie blieben dort bis
        37 mm Streifen offen (zwei Teile 40 mm lang, acht Lagen). Nicht entfernen. */
-    /* [r63.5] Nicht für Formen aus dem Nachzeichner (svgTraceAffineVersion 1), sie rechnen wie r63.4: In der Fuge zwischen zwei Teilen einer Farbe
+    /* [r63.5] Nicht für Formen aus dem Nachzeichner (svgTraceAffineVersion 1, auch in _r637Kurz), sie rechnen wie r63.4: In der Fuge zwischen zwei Teilen einer Farbe
        kann dort ein dünner Strich einer anderen Farbe liegen, und die gerückte Reihe stickte darüber (Katze in WebKit, Strich 0,1 mm). */
     var _r636An = hasSVGPath && shape.svgTraceAffineVersion !== 1 && !window._vtR636DeckreiheAus && !window._vtR634RauteAus && !!(st && st.type === 'fill'), _r636Ul = !!(opts && opts.unifyWithUnderlay === false), _r636Da = null;
     if (_r636An && _r636Ul && opts.r635DeckMM > 0) { var _r636g = null, _r636s = _mm2px(opts.r635DeckMM), _r636o = _r636Lagen(_r636s, _r636s, minDir, maxDir);
       _r636Da = function (o, t) { if (!_r636g) _r636g = _r636Vorschau(shape, outline, -perpX, -perpY, dirX, dirY, _r636o, _r636s, _mm2px(params.stitchLength || 3), -maxPerp, -minPerp);
         var L = _r636g[Math.round((o - _r636o[0]) / _r636s)], u = 0, v = L ? L.length : 0; while (u < v) { var m = (u + v) >> 1; if (L[m][1] < -t) u = m + 1; else v = m; } return !!L && u < L.length && L[u][0] <= -t; }; }
     var allSegments = hasSVGPath ? _r634ReiheTeilen(_scanSVGFillSegmentsV7(shape, dirX, dirY, perpX, perpY, spacing, minDir, maxDir, minPerp, maxPerp, stitchLen, endSpacing), outline, dirX, dirY, perpX, perpY, Math.max(1.4, Math.min(spacing * 0.9, stitchLen * 0.35, 3.5)), opts && opts.r635DeckMM > 0 ? _mm2px(opts.r635DeckMM) : 0, _r636Da) : []; /* [r634-raute] vorletztes Argument = sampleStep aus _scanSVGFillSegmentsV7, dort mitändern. [r635-unterlage-fuge] letztes Argument: Reihenabstand der Deckschicht, nur die Unterlage setzt ihn (_calcFillUnderlayStitch) */
-    if (_r636An && !_r636Ul && Math.min(rowSpacingMM, endRowSpacingMM) > 0.225) allSegments = _r636Deckreihe(allSegments, outline, dirX, dirY, perpX, perpY, _r636Lagen(spacing, endSpacing, minPerp, maxPerp), Math.min(spacing, endSpacing), spacing);
+    /* [r637-endabstand] Endabstand 0, negativ oder null (Number(null) ist 0) heisst beim Scanner und bei der Unterlage «nicht abgestuft». Hier ergab er einen zu kleinen
+       Abstand: Die Unterlage zog sich zurück, und die zugesagte Deckreihe kam nicht. Schalter: window._vtR637EndabstandAus */
+    var _r637e = endRowSpacingMM > 0 || window._vtR637EndabstandAus ? endRowSpacingMM : rowSpacingMM;
+    if (_r636An && !_r636Ul && Math.min(rowSpacingMM, _r637e) > 0.225) allSegments = _r636Deckreihe(allSegments, outline, dirX, dirY, perpX, perpY, _r636Lagen(spacing, endSpacing, minPerp, maxPerp), Math.min(spacing, _mm2px(_r637e)), spacing, null, shape);
     var _r634Fugen = allSegments._r634Fugen || null; /* [r634-fuge] Reihenenden an Fugen unter 0,2 mm, je Reihe ihre Lage entlang der Reihe (siehe _r634ReiheTeilen) */
     var usedSVGScanSegments = !!allSegments.length;
     if (!allSegments.length) {
@@ -69784,6 +69921,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var REPO = 'https://github.com/ljuokr/vektortool';
   var RAW  = 'https://raw.githubusercontent.com/ljuokr/vektortool';
   var ENTRIES = [
+    {d:'2027-01-02', t:'VT-20270102-local-r63.6', c:null},
     {d:'2027-01-01', t:'VT-20270101-local-r63.5', c:null},
     {d:'2026-12-31', t:'VT-20261231-local-r63.4', c:null},
     {d:'2026-12-30', t:'VT-20261230-local-r63.3', c:null},

@@ -1,5 +1,179 @@
 # Changelog
 
+## 2 January 2027 — r63.6
+
+Release build `VT-20270102-local-r63.6`, byte-identical to the tested local file
+(SHA-256 `5f988e8fd109af10b3936d410eba8d4dd91becf698c96073e79bce9b58c2308b`).
+r63.6 keeps the row that r63.5 moves into a gap narrower than 0.2 mm from being sewn over thread of another colour. r63.5 had
+named this as open for thin filled shapes. The checks for this release showed that it is wider: a running stitch line, a satin
+line or an outline band of another colour in such a gap was sewn over as well, and in these cases r63.5 was worse than r63.4.
+Embroidery files differ from r63.5 only in filled areas that have such a gap with something of another colour stitched in
+it, and in shapes with a stored end row spacing of 0. Traced images are unchanged. With underlay, which is the default,
+the release changes little at a single stroke in the gap, because the underlay of the area covers most of it in r63.4,
+r63.5 and now. The correction has a price, which is named below: the filled area concerned is calculated as in r63.4
+again, so the open strips of r63.4 come back there. The stitch cache version goes from 292 to 293, so every shape is
+recalculated once.
+
+Embroidery, fixed:
+- Another colour in the gap. If the embroidery shows something stitched in another colour on top in a gap below 0.2 mm
+  between two parts of one filled area, the whole area is calculated as in r63.4: no row is moved into its gaps and the
+  underlay stays where r63.4 had it. Counted are filled shapes and closed satin areas (by their area), and running stitch,
+  bean stitch, satin lines, satin columns, outline bands, the grid lines of a rectangle and the spokes and bore of a wheel or
+  gear (by the distance to their path, half the stitched width and at least half a thread of 0.35 mm). Own thread on thread of
+  the other colour in r63.4, r63.5 and now, sum of eight positions with 160 mm of gap, row spacing 0.3 mm, no underlay,
+  calculated outside the browser: a filled stroke 5 mm long 0, 41.5 and 0 mm, a running stitch line along the gap 0, 147 and
+  0 mm, a satin line of 0.8 mm 71, 219 and 71 mm, an outline band of 1.5 mm 0, 73 and 0 mm, a satin column made of two lines
+  131, 262 and 131 mm, a grid line of a rectangle 2, 161 and 2 mm.
+- In the app in Chrome, 3000 drawings from 14 templates were stitched. In 1463 of them another shape stitches in the gap.
+  r63.5 moved the row in every one of them. Now 787 are held back, 63 are backgrounds and 605 are lines that only cross the
+  gap (both see below), and 8 are not recognised (see the limits).
+- End row spacing of 0. With a stored end row spacing of 0, a negative or an empty value, r63.5 did not move the row into
+  the gap at all, but the underlay withdrew as if it had. With underlay 5.2 instead of 2.2 mm were open in one measured
+  shape and 3.0 instead of 2.4 mm in another (r63.5 and r63.4), without underlay the strip stayed open as in r63.4 (19.7 mm
+  of 20 in the picture comparison, now 0). Such a shape is now calculated like one without end row spacing (32 of 32
+  positions per value). Whether the interface can produce this value was not checked, a stored project can carry it.
+
+What changes in embroidery files and what does not:
+- The rule decides for the whole filled area, not for the single gap. Holding back only the occupied piece made the thread
+  run back along the gap and twice over the stroke (82.9 mm on a stroke of 5 mm, where r63.5 had 41.5 mm). Holding back only the
+  occupied gaps gave the area a row plan that neither r63.4 nor r63.5 has, with more fabric open than in both (one curved
+  gap: 16.9 instead of 1.8 mm). With the rule for the whole area every shape is stitch-identical either to r63.5 or to r63.5
+  with the correction switched off, which is the calculation of r63.4 (1109 of 1109 random shapes of the review, 206 of 206
+  of the author). No shape has more fabric open than the worse of r63.4 and r63.5.
+- A background does not hold the correction back. If a filled shape of another colour runs on under both parts (it covers
+  everything across the rows from 0.5 mm beside one edge of the gap to 0.5 mm beside the other), the gap counts as a gap in
+  the cover and the row is moved as in r63.5. With 0.3 mm instead of 0.5 mm a stripe of 1 mm passed as background, 0.5 and
+  1.0 mm gave the same results. Lines and bands never count as background.
+- A line that only crosses the gap does not hold the correction back. A line or band counts as lying in the gap when it
+  occupies the gap in one piece for more than 1.5 times its stitched width plus 0.35 mm, or a shorter gap from end to end.
+  Several lines one after the other are counted together. Without this exception every contour line over two areas took the
+  correction from the whole area (154 instead of 0 mm open without underlay in the measured case).
+- The order that decides what is on top is the stitch order that also decides which fill is cut out of which, not the order
+  in the drawing.
+- Unchanged against r63.5: filled areas without another colour in a gap (400 of 400 calculated cases stitch-identical) and
+  shapes made by the tracer of the app, which stay excluded from the correction as in r63.5 (391 of 391 and 975 of 975
+  calculated shapes with the mark of the tracer stitch-identical to r63.5, at the last and at an earlier build, also beside
+  shapes of other colours and with an end row spacing of 0). For the files of the tests see the regression at the end.
+
+Worse than in r63.5, or still open:
+- With underlay, which is the default, the rule changes little at a single stroke or line in the gap. The underlay of the
+  area itself runs along such a gap and lies on the other colour, in r63.4, r63.5 and now (on 17.7 of 20 mm in the picture
+  comparison). Own thread on a stroke over the whole width with underlay, sum of eight positions: 459, 567 and 459 mm in
+  r63.4, r63.5 and now. So the stroke is not made visible there, the rule only takes the additional row away again. What it
+  protects in full is the case without underlay and shapes with several thin lines between their parts, see the picture
+  comparison below. The underlay in such a gap was not changed.
+- Fabric open again where the rule holds back. An area that is held back shows the strips of r63.4 at all of its gaps, also
+  at gaps without another colour. The test drawings of the review were built to have something of another colour at one gap.
+  Open fabric in r63.4, r63.5 and with the rule, without underlay: 600 drawings with one gap 3235, 260 and 1842 mm, 300
+  drawings with three gaps 5081, 280 and 2976 mm (holding back single gaps would have left 1804 mm). With underlay 230, 44
+  and 134 mm and 199, 32 and 124 mm. These sums were measured at an earlier build and are not typical, they show the price
+  per area concerned.
+- A background with the same row grid is still sewn over, as in r63.5. If the background has the same angle and the same
+  row spacing, one of its rows falls into the gap as well and closes it. The moved row then lies on it: 1.7, 120.5 and
+  120.5 mm of own thread on background thread in r63.4, r63.5 and now, with no fabric open in all three. r63.4 was better
+  here. The same holds for a background at 45 degrees, which fills the gap with its own rows (4.7, 162.9 and 162.9 mm in
+  another set of shapes), and a filled stripe of another colour from about 1.1 mm width on counts as background. It was left
+  like this, because holding back would open the fabric wherever the background row in the gap is dropped.
+- A line that crosses is sewn over on its width. Most per position measured: 8.2 mm at a satin band of 5 mm crossing at 40
+  degrees, 3.5 mm at a band of 2 mm, 0.8 mm at a running stitch line at 30 degrees. In the drawings stitched in Chrome the
+  mean was 2.1 mm, 62 of 605 were above 4 mm. A comb of lines 0.5 mm apart or more counts as crossing (12.8 of 16 mm sewn
+  over), as does a dashed line with gaps of 0.8 mm (10.8 mm). Five running stitch lines of 0.5 mm side by side stay free (14
+  instead of 7 mm).
+- Lines close together hold back although each only crosses: two satin lines of 2 mm crossing side by side take the
+  correction from the area (15.3 mm open instead of 0 in six positions of the review, 146 mm in eight positions of another
+  shape of the author), and so does a single crossing running stitch line if the gap is only about 0.5 mm long.
+- A stroke shorter than the gap. The whole area is held back, so the gap is open beside the stroke as in r63.4 (14.4 of 20
+  mm without underlay at a stroke of 5 mm). If that stroke is stitched after the area, r63.5 was better: the row under it
+  did no harm. The rule does not use the stitch order between the area and the stroke, because the order can still be
+  regrouped by colour afterwards (read in the source, no example was calculated).
+- A gap that slants with a line in it. At a gap of 0.1 mm rising by 2.3 and 3 mm over 20 mm the area is held back, and the
+  rows of r63.4 lie on the line more than those of r63.5 did (356 instead of 298 mm and 314 instead of 291 mm).
+- Not recognised: the mitre tip of a satin band reaches beyond the width that is tested (0.58 mm at most), and an outline
+  band of another colour that belongs to an area of the own colour underneath is also stitched along the cut edge, which
+  the rule does not see (7 of 1463 drawings, two of them looked at). The band along the cut edge is older behaviour.
+- Too careful: text holds back with its whole frame, a satin column made of two lines with its frame plus 1.25 mm. A
+  background with a hole 0.2 mm beside the gap, or made of two shapes that meet in the gap, does not count as background
+  (118.2 mm open in six positions at an angle of 90 degrees).
+- Sizes that cannot be stitched: the gap is tested every 0.1 mm along and at three places across, its ends are left out on
+  0.02 mm. A filled shape thinner than about 0.03 mm at the edge of the gap can lie between the test points.
+- Traced images still do not get the correction of r63.5. Giving it back to them was built and dropped: with the rule as it
+  then was, a hatching of black lines 0.55 mm apart in a traced image would have had 321.6 instead of 4.8 mm of white on
+  black. The rule was corrected, the exclusion was kept. A traced shape that has lost its mark (united or cut with another
+  shape, pasted into another tab, exchanged as plain SVG) is now protected by the rule like a drawn one (the cat of r63.5
+  without the mark: 0 instead of 1.9 mm of white on black).
+- Calculation time. 300 shapes with such gaps took about 3.54 instead of 3.39 s in Chrome (an earlier build), 300 imported
+  SVG paths 28.9 instead of 28.5 s, 300 drawn shapes 25.4 instead of 25.0 s. For 401 SVG paths that cannot be edited, all
+  stitch cache keys once took 270 instead of 53 ms outside the browser (an earlier build, not measured again).
+- Older and unchanged: if a fill has no angle stored, the top layer uses 45 degrees and the underlay 0, so the underlay
+  does not see the rows of the top layer at such gaps. And r63.5 leaves more fabric open than r63.4 in 2 of 560 random
+  drawings of the review (14 and 27 mm, 0.3 and 2.9 mm, both at a row spacing of 0.4 mm), which fits the limits named for
+  r63.5.
+
+How this was checked: the rule was built in several rounds, and each round was read by someone who did not write it. A
+different AI model read the first version, which tried to calculate where the other shape stitches, and refuted it with two
+examples. The rule was then changed to ask what lies on top in the gap. The same model read the second and third version
+and found real faults each time: a curved line was dropped because its frame only used the anchor points, separate parts of
+one shape passed as background, a satin column with a second rail was not seen, several lines side by side passed as
+background. All were reproduced with the real stitch calculation and corrected. Its fourth round broke off after two of
+five points, it named three further special cases, which were corrected, and gave no final verdict. It did not read the last
+three changes (crossing lines, counting lines together, gaps occupied from end to end).
+A session that wrote none of the code reviewed every version with its own shapes and the real stitch calculation, and the
+last version with 1109 random shapes, 391 shapes with the mark of the tracer and the 3000 drawings in Chrome named above. It
+found the cause of the row plan that was worse than r63.4, the lines that were not protected in r63.5, the jagged line that
+passed the first rule for crossing lines, and the two cases closed by the last change. Its verdict on the last version: no
+known fault that speaks against it, with the limits named above. It changed a neighbouring shape in Chrome step by step
+(moved, recoloured, hidden, deleted, stitch type and width changed, only a curve handle dragged): the area was recalculated
+correctly every time.
+The numbers in this entry come from the author and from this review. Most were calculated outside the browser with the
+stitch calculation of the app. Where «an earlier build» is said, the shapes concerned are stitch-identical between that
+build and the release build in the comparisons made (248 values of the drawn cases, 400 calculated cases).
+
+A picture comparison in the thread view (Chrome, rows at 0 degrees, gap 0.1 mm, row spacing 0.3 mm, two positions per case)
+was made at the release build by a session that wrote none of the code, with r63.4 and r63.5 beside it. The stitch files of
+the 32 cases of the comparison for r63.5 are byte-identical at the release build, and the 2 pictures of curves are
+pixel-identical. Of 31 new cases, against r63.5 6 are better, 17 equal (15 byte-identical), 1 mixed, 6 slightly worse and 1
+worse. Against r63.4 24 are equal (16 byte-identical), 4 better, 3 mixed and none worse. Better than r63.5: without underlay a
+stroke over the whole width, a running stitch line and a satin line (own thread on the other colour on 20 mm of gap 20.2 to
+0.4 mm, 18.3 to 0 mm and 36.6 to 18.3 mm), a drawn hatching with and without underlay (black visible 7.0 instead of 1.7 mm²
+and 11.6 instead of 1.7 mm²), and an end row spacing of 0 without underlay. Equal: crossing lines, backgrounds, a hatching
+with the mark of the tracer, a comb of 1 mm. Slightly worse than r63.5: with underlay a stroke of 5 mm, a stroke over the
+whole width, a running stitch line, a satin line, a jagged line and a dense comb in the gap. The underlay covers most of them
+in every version, as named above, and the release build leaves separate pieces of the stroke where r63.5 left a thin line with
+windows (0.32 instead of 0.47 mm² visible at the stroke over the whole width, 0.20 instead of 0.29 mm² at the stroke of 5 mm).
+Worse than r63.5: the stroke of 5 mm stitched after the area, without underlay, named above. The same stroke stitched before
+the area is mixed: it is visible in full, and 14.4 of 20 mm of the gap are open. Against r63.4 the backgrounds without
+underlay are mixed: the strip of background in the gap shrinks to about a third of its width, and the gain that is the reason
+for the exception for backgrounds showed in one of three drawings with a background at 90 degrees, in the other two the
+background thread already ran through the gap. Not every picture was looked at singly, and the page of the comparison was only
+checked for its links, not opened in a browser.
+
+The fixed test of r63.5 for such gaps passes unchanged at the release build, with 103 of 103 checks in Chrome and 92 of 92
+each in WebKit and Firefox, in a single run and again in the regression. A new fixed test measures the rule in the app at 18
+points: a filled stroke of 5 and of 1 mm and a running stitch line in the gap are not sewn over. Five lines side by side, a
+jagged line, a dense comb, a chain of 30 short lines and a line through a gap of 0.85 mm hold the area back. A line crossing
+at 90 and at 60 degrees, a background at 90 and at 45 degrees, a stroke of the own colour and a hidden stroke do not. An area
+that is held back is stitch-identical to the calculation without the correction in 16 of 16 positions, with and without
+underlay. An end row spacing of 0, a negative and an empty one give the stitches of no end row spacing in 24 of 24. A shape
+with the mark of the tracer gets no row in 16 of 16, the same shape without it does. The release build passes 18 of 18 in
+Chrome, Firefox and WebKit, r63.5 passes 8 of 18 in Chrome. The test belongs to the regression from now on. In a single run
+before the regression the 76 files of the tracing test were byte-identical to r63.5 in Chrome and in WebKit.
+
+The two fuzz tests contain no shape on which the rule works. They only show whether anything else changed. At the release
+build the fill fuzz test against r63.5 reported no new severe finding (two random seeds of 600 areas each and 20 fixed cases,
+no page error), the stitch path fuzz test (3000 shapes) none against its reference.
+
+Not checked: a stitch-out on a machine and on fabric, real Safari, touch devices, a laser. Also not checked: how often
+these cases occur in real drawings, arrows, another shape on top of the area, loading older projects, row spacing above
+0.5 mm. The filter that leaves out distant shapes when the stitch cache key is built was calculated at 20000 editable SVG
+paths and 20000 drawn shapes, none was left out wrongly, but not at smoothed SVG paths.
+
+The full regression in Chrome, Firefox and WebKit against r63.5 (100 test runs, 1 hour 12 minutes) ran once at the release
+build and passed: 2170 output files are identical to r63.5, 6 differ only in a time stamp and none differs otherwise, in all
+three browsers and including the traced images. No change had been entered as expected. The run reported the 13 known
+deviations of older tests as at r63.5 and nothing else. The two fixed tests passed in it as stated above. Of 97 test times 96
+lie between 0.92 and 1.10 times those of r63.5, and one test that runs outside the browser took 2 instead of 1 s. The computer
+was on battery power for part of the run and did not sleep.
+
 ## 1 January 2027 — r63.5
 
 Release build `VT-20270101-local-r63.5`, byte-identical to the tested local file
